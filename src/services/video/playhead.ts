@@ -13,6 +13,13 @@ import { snapToFrame } from '@/lib/time-utils'
 
 const PUBLISH_INTERVAL_MS = 120
 
+/**
+ * How far past the asked position a seek aims. Browsers cut a position to
+ * microseconds and containers round frame times, MKV to the millisecond, so
+ * a seek to the exact start of a frame can show the frame before it.
+ */
+const SEEK_LEAD_SECONDS = 0.001
+
 /** The parts of the video element the playhead reads and seeks; `HTMLVideoElement` satisfies it. */
 export interface PlayheadMedia {
   currentTime: number
@@ -84,8 +91,13 @@ export class Playhead {
     return this.segments.rangeById.get(offer.id)?.segment ?? null
   }
 
-  /** The live element position. */
-  getCurrentTime = (): number => this.media.current?.currentTime ?? 0
+  /** The live position; where a seek left the element, the position it asked for. */
+  getCurrentTime = (): number => {
+    const time = this.media.current?.currentTime ?? 0
+    const { currentTime } = this.timeline
+    const isAtSeek = Math.abs(time - SEEK_LEAD_SECONDS - currentTime) < 1e-5
+    return isAtSeek ? currentTime : time
+  }
 
   /** The live position snapped to the source's frames, for timestamps. */
   getSnappedTime = (): number =>
@@ -96,7 +108,7 @@ export class Playhead {
     if (!media) return
 
     this.clearPublishTimer()
-    media.currentTime = seconds
+    media.currentTime = seconds + SEEK_LEAD_SECONDS
     this.lastPublishAt = performance.now()
     this.publish({ currentTime: seconds })
   }
@@ -181,9 +193,8 @@ export class Playhead {
   }
 
   private readonly handleTimeUpdate = () => {
-    const media = this.media.current
-    if (!media) return
-    const time = media.currentTime
+    if (!this.media.current) return
+    const time = this.getCurrentTime()
     this.trackSegments(time)
 
     if (this.publishTimer !== null) return
@@ -197,10 +208,9 @@ export class Playhead {
 
     this.publishTimer = setTimeout(() => {
       this.publishTimer = null
-      const latest = this.media.current?.currentTime
-      if (latest === undefined) return
+      if (!this.media.current) return
       this.lastPublishAt = performance.now()
-      this.publish({ currentTime: latest })
+      this.publish({ currentTime: this.getCurrentTime() })
     }, PUBLISH_INTERVAL_MS - elapsed)
   }
 

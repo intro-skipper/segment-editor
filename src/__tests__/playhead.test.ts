@@ -98,7 +98,7 @@ describe('Playhead timeline', () => {
     playTo(video, 1.05)
 
     playhead.seek(30)
-    expect(video.currentTime).toBe(30)
+    expect(video.currentTime).toBeCloseTo(30, 2)
     expect(playhead.getTimeline().currentTime).toBe(30)
 
     video.currentTime = 31
@@ -175,22 +175,52 @@ describe('Playhead position', () => {
     expect(playhead.getSnappedTime()).toBe(5.5)
   })
 
+  it('lands inside every frame it steps to, and publishes where that frame starts', () => {
+    const { video, playhead } = createPlayhead()
+    const frameStep = 1001 / 24000
+    playhead.frameStepSeconds = frameStep
+    // As measured in Chrome, which cuts a position to microseconds, with an
+    // MKV file, which stores frame times in milliseconds.
+    let position = 0
+    Object.defineProperty(video, 'currentTime', {
+      get: () => position,
+      set: (seconds: number) => {
+        position = Math.trunc(seconds * 1e6) / 1e6
+      },
+    })
+    const storedStart = (frame: number) =>
+      Math.round(frame * frameStep * 1000) / 1000
+
+    for (let frame = 1; frame <= 48; frame++) {
+      playhead.stepFrame(1)
+      expect(position).toBeGreaterThanOrEqual(storedStart(frame))
+      expect(position).toBeLessThan(storedStart(frame + 1))
+
+      vi.advanceTimersByTime(200)
+      video.dispatchEvent(new Event('timeupdate'))
+      expect(playhead.getTimeline().currentTime).toBeCloseTo(
+        frame * frameStep,
+        8,
+      )
+    }
+  })
+
   it('steps one frame from the live position, snapped and clamped to [0, duration]', () => {
     const { video, playhead } = createPlayhead()
     playTo(video, 3)
     video.currentTime = 3.1
 
     playhead.stepFrame(1)
-    expect(video.currentTime).toBe(3.5)
+    expect(video.currentTime).toBeCloseTo(3.5, 2)
     expect(playhead.getTimeline().currentTime).toBe(3.5)
 
     video.currentTime = 99.9
     playhead.stepFrame(1)
-    expect(video.currentTime).toBe(100)
+    expect(video.currentTime).toBeCloseTo(100, 2)
 
     video.currentTime = 0.2
     playhead.stepFrame(-1)
-    expect(video.currentTime).toBe(0)
+    expect(video.currentTime).toBeCloseTo(0, 2)
   })
 
   it('skips by the chosen size, snapped and clamped to [0, duration]', () => {
@@ -200,18 +230,18 @@ describe('Playhead position', () => {
 
     video.currentTime = 40.2
     playhead.skip(1, fiveSeconds)
-    expect(video.currentTime).toBe(45)
+    expect(video.currentTime).toBeCloseTo(45, 2)
 
     playhead.skip(-1, oneFrame)
-    expect(video.currentTime).toBe(44.5)
+    expect(video.currentTime).toBeCloseTo(44.5, 2)
 
     video.currentTime = 97
     playhead.skip(1, fiveSeconds)
-    expect(video.currentTime).toBe(100)
+    expect(video.currentTime).toBeCloseTo(100, 2)
 
     video.currentTime = 3
     playhead.skip(-1, fiveSeconds)
-    expect(video.currentTime).toBe(0)
+    expect(video.currentTime).toBeCloseTo(0, 2)
   })
 })
 
@@ -230,7 +260,7 @@ describe('Playhead segment skip', () => {
     expect(listener).toHaveBeenCalled()
 
     playhead.skipSegment(intro)
-    expect(video.currentTime).toBe(20)
+    expect(video.currentTime).toBeCloseTo(20, 2)
     expect(playhead.getSkipOffer()).toBeNull()
   })
 
@@ -277,13 +307,13 @@ describe('Playhead segment skip', () => {
     const { video, playhead } = createPlayhead([intro])
 
     playTo(video, 12)
-    expect(video.currentTime).toBe(20)
+    expect(video.currentTime).toBeCloseTo(20, 2)
     expect(playhead.getTimeline().currentTime).toBe(20)
     expect(playhead.getSkipOffer()).toBeNull()
 
     playTo(video, 20)
     playTo(video, 15)
-    expect(video.currentTime).toBe(20)
+    expect(video.currentTime).toBeCloseTo(20, 2)
   })
 
   it('in skip mode seeks past a segment once even when the seek lands inside it', () => {
@@ -291,7 +321,7 @@ describe('Playhead segment skip', () => {
     const { video } = createPlayhead([credits])
 
     playTo(video, 95)
-    expect(video.currentTime).toBe(120)
+    expect(video.currentTime).toBeCloseTo(120, 2)
 
     // The browser clamps that seek to the duration.
     playTo(video, 100)
@@ -306,7 +336,7 @@ describe('Playhead segment skip', () => {
     useAppStore.getState().setSegmentSkipMode('skip')
     expect(playhead.getSkipOffer()).toBeNull()
     playTo(video, 13)
-    expect(video.currentTime).toBe(20)
+    expect(video.currentTime).toBeCloseTo(20, 2)
 
     playTo(video, 20)
     playTo(video, 95)

@@ -685,7 +685,11 @@ export class PlaybackEngine<
 
   private captureCarry() {
     const media = this.media.current
-    if (media) this.carry = { time: media.currentTime, paused: media.paused }
+    if (!media) return
+    this.carry = {
+      time: this.playhead.getCurrentTime(),
+      paused: media.paused,
+    }
   }
 
   private unload() {
