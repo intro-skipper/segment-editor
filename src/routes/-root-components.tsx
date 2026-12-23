@@ -14,6 +14,7 @@ import { ErrorCard } from '../components/ui/error-card'
 import { cn } from '../lib/utils'
 
 import { useConnectionInit } from '../hooks/use-connection-init'
+import { useIsPageShown } from '../hooks/use-is-page-shown'
 import { useMountedUntilClosed } from '../hooks/use-mounted-until-closed'
 import { isPluginMode } from '../services/jellyfin/core'
 import { useSessionStore } from '../stores/session-store'
@@ -112,6 +113,7 @@ export function NotFoundComponent() {
 export function RootComponent() {
   const { t } = useTranslation()
   const showSkipToMain = !pluginMode
+  const isPageShown = useIsPageShown()
 
   const { showWizard } = useConnectionInit()
   const settingsOpen = useSessionStore(selectSettingsOpen)
@@ -138,7 +140,8 @@ export function RootComponent() {
   }
 
   return (
-    <HotkeysProvider>
+    // `enabled` has no effect without a scope name.
+    <HotkeysProvider scope="editor" enabled={isPageShown}>
       <div className="flex min-h-dvh flex-col">
         {showSkipToMain ? (
           <a
