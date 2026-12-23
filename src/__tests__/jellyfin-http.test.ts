@@ -74,6 +74,44 @@ describe('jellyfin http helper', () => {
     ).rejects.toMatchObject({ code: ErrorCodes.FORBIDDEN, status: 403 })
   })
 
+  it.each([
+    [
+      'a JSON string',
+      '"End is too early, token=abc"',
+      'End is too early, [REDACTED]',
+    ],
+    [
+      'a string with a spaced token',
+      '"End is too early, authorization: Bearer abc"',
+      'End is too early, [REDACTED]',
+    ],
+    ['problem details', '{"title":"Validation failed"}', 'Request failed'],
+    ['an empty JSON string', '""', 'Request failed'],
+    ['nothing', '', 'Request failed'],
+  ])('words a 400 whose body is %s', async (_body, body, message) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(body, { status: 400 }),
+    )
+
+    await expect(
+      jellyfinFetchEmpty({ ...baseOptions, method: 'POST' }),
+    ).rejects.toMatchObject({ code: ErrorCodes.VALIDATION_ERROR, message })
+  })
+
+  it('stays a cancellation when aborted while a 400 explains itself', async () => {
+    const aborted = new DOMException('Aborted', 'AbortError')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        new ReadableStream({ pull: (stream) => stream.error(aborted) }),
+        { status: 400 },
+      ),
+    )
+
+    await expect(
+      jellyfinFetchEmpty({ ...baseOptions, method: 'POST' }),
+    ).rejects.toBe(aborted)
+  })
+
   it('normalizes network failures through recoverable AppError', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(
       new TypeError('fetch failed'),
