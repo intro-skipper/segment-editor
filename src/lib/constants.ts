@@ -160,7 +160,8 @@ export const SEGMENT_COLORS = {
 export const DEFAULT_SEGMENT_COLOR = SEGMENT_COLORS.Unknown
 
 /**
- * All available segment types.
+ * The types a user can choose. Intro Skipper rejects a save that contains
+ * 'Unknown', which other segment providers may still return.
  */
 export const SEGMENT_TYPES: ReadonlyArray<MediaSegmentType> = [
   'Intro',
@@ -168,5 +169,4 @@ export const SEGMENT_TYPES: ReadonlyArray<MediaSegmentType> = [
   'Preview',
   'Recap',
   'Commercial',
-  'Unknown',
 ] as const

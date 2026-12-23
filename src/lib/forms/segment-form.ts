@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import type { Segment, ValidationResult } from '@/types/segment'
 import type { MediaSegmentType } from '@/types/jellyfin'
-import { SEGMENT_TYPES } from '@/lib/constants'
+import { MediaSegmentTypeSchema } from '@/lib/schemas'
 import { maxEndSeconds, rangeError } from '@/lib/segment-range'
 
 const SEGMENT_TIME_TEXT_REGEX = /^-?[\d:.eE+\- ]+$/
@@ -152,7 +152,7 @@ function getSegmentDraftRange(
 export function createSegmentFormSchema(maxDuration?: number | null) {
   return z
     .object({
-      type: z.enum(SEGMENT_TYPES),
+      type: MediaSegmentTypeSchema,
       startText: z.string(),
       endText: z.string(),
     })

@@ -94,6 +94,16 @@ async function readJson<T>(response: Response): Promise<T> {
   }
 }
 
+/** Intro Skipper explains a rejected request with a JSON string as the body. */
+async function rejectionError(response: Response): Promise<AppError> {
+  const body: unknown = await response.json().catch(() => undefined)
+  return AppError.fromStatus(
+    response.status,
+    undefined,
+    typeof body === 'string' ? body : undefined,
+  )
+}
+
 async function jellyfinRequest<T>(options: RequestOptions): Promise<T> {
   const { accessToken, body, expectJson, method, signal, timeout } = options
 
@@ -120,7 +130,7 @@ async function jellyfinRequest<T>(options: RequestOptions): Promise<T> {
     )
 
     options.onResponse?.(response)
-    if (!response.ok) throw AppError.fromStatus(response.status)
+    if (!response.ok) throw await rejectionError(response)
     if (!expectJson) {
       // SAFETY: callers that pass `expectJson: false` declare `T` as void or
       // undefined, because these Jellyfin endpoints answer with an empty body.

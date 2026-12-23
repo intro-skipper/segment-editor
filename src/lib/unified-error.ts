@@ -215,7 +215,12 @@ export class AppError extends Error {
     )
   }
 
-  static fromStatus(status: number, cause?: unknown): AppError {
+  /** `reason` is the server's own explanation, shown when the status has no fixed message. */
+  static fromStatus(
+    status: number,
+    cause?: unknown,
+    reason?: string,
+  ): AppError {
     const mapped = lookup(STATUS_MAP, status)
     if (mapped)
       return new AppError(
@@ -235,7 +240,7 @@ export class AppError extends Error {
       )
     if (status >= 400)
       return new AppError(
-        'Request failed',
+        reason === undefined ? 'Request failed' : sanitizeErrorMessage(reason),
         ErrorCodes.VALIDATION_ERROR,
         false,
         status,

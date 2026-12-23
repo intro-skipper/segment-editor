@@ -74,6 +74,24 @@ describe('jellyfin http helper', () => {
     ).rejects.toMatchObject({ code: ErrorCodes.FORBIDDEN, status: 403 })
   })
 
+  it.each([
+    [
+      'a JSON string',
+      '"End is too early, token=abc"',
+      'End is too early, [REDACTED]',
+    ],
+    ['problem details', '{"title":"Validation failed"}', 'Request failed'],
+    ['nothing', '', 'Request failed'],
+  ])('words a 400 whose body is %s', async (_body, body, message) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(body, { status: 400 }),
+    )
+
+    await expect(
+      jellyfinFetchEmpty({ ...baseOptions, method: 'POST' }),
+    ).rejects.toMatchObject({ code: ErrorCodes.VALIDATION_ERROR, message })
+  })
+
   it('normalizes network failures through recoverable AppError', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(
       new TypeError('fetch failed'),
