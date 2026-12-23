@@ -1,10 +1,10 @@
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
 import type { Segment } from '@/types/segment'
 import {
   introSkipperClipboardTextToSegments,
   segmentsToIntroSkipperClipboardText,
-  segmentsToIntroSkipperPayload,
 } from '@/services/plugins/intro-skipper'
 
 describe('Intro Skipper clipboard import', () => {
@@ -203,69 +203,70 @@ describe('Intro Skipper clipboard import', () => {
     expect(result.segments[2]?.type).toBe('Outro')
   })
 
-  it('exports segments back into Intro Skipper JSON structure', () => {
-    const segments = [
-      {
-        id: 'a',
-        itemId: 'item-1',
-        type: 'Recap' as const,
-        startSeconds: 7,
-        endSeconds: 120,
-      },
-      {
-        id: 'b',
-        itemId: 'item-1',
-        type: 'Intro' as const,
-        startSeconds: 121,
-        endSeconds: 174,
-      },
-      {
-        id: 'c',
-        itemId: 'item-1',
-        type: 'Outro' as const,
-        startSeconds: 3673,
-        endSeconds: 10_000,
-      },
-      // Should be ignored
-      {
-        id: 'd',
-        itemId: 'item-1',
-        type: 'Preview' as const,
-        startSeconds: 1,
-        endSeconds: 2,
-      },
-    ] satisfies Array<Segment>
+  it('gives back every copied segment, to the millisecond', () => {
+    const TICKS_PER_SECOND = 10_000_000
+    const runtimeArb = fc.integer({ min: 100, max: 100_000_000_000 })
+    fc.assert(
+      fc.property(
+        runtimeArb.chain((runtimeTicks) =>
+          fc.record({
+            runtimeTicks: fc.constant(runtimeTicks),
+            // Most Outros end where the media does.
+            ranges: fc.array(
+              fc.tuple(
+                fc.constantFrom(
+                  'Intro',
+                  'Outro',
+                  'Preview',
+                  'Recap',
+                  'Commercial',
+                ),
+                fc.integer({ min: 0, max: runtimeTicks }),
+                fc.constantFrom(runtimeTicks, Math.ceil(runtimeTicks / 2)),
+              ),
+              { minLength: 1, maxLength: 6 },
+            ),
+          }),
+        ),
+        ({ runtimeTicks, ranges }) => {
+          const segments = ranges
+            .map(([type, start, end], index) => ({
+              id: String(index),
+              type,
+              startSeconds: start / TICKS_PER_SECOND,
+              endSeconds: end / TICKS_PER_SECOND,
+            }))
+            .filter((s) => s.endSeconds - s.startSeconds > 0.002)
+          fc.pre(segments.length > 0)
 
-    const result = segmentsToIntroSkipperPayload(segments)
-    expect(result.payload).toHaveLength(3)
-    expect(result.excludedCount).toBe(1)
-    expect(result.excludedTypes).toContain('Preview')
+          const pasted = introSkipperClipboardTextToSegments(
+            segmentsToIntroSkipperClipboardText(segments),
+            {
+              itemId: 'item-1',
+              maxDurationSeconds: runtimeTicks / TICKS_PER_SECOND,
+            },
+          )
 
-    expect(result.payload[0]).toMatchObject({
-      eventType: 'Recap',
-      startTimeMs: 7000,
-      endTimeMs: 120000,
-    })
+          const describeAll = (list: Array<Segment>) =>
+            list
+              .map(
+                (s) =>
+                  `${s.type} ${Math.round(s.startSeconds * 1000)}-${Math.round(s.endSeconds * 1000)}`,
+              )
+              .toSorted()
+          expect(describeAll(pasted.segments)).toEqual(describeAll(segments))
+        },
+      ),
+    )
+  })
 
-    expect(result.payload[1]).toMatchObject({
-      eventType: 'Intro',
-      startTimeMs: 121000,
-      endTimeMs: 174000,
-    })
+  it('runs an Outro without an end to the end of the media', () => {
+    const { segments } = introSkipperClipboardTextToSegments(
+      '[{"startTimeMs":1200000,"eventType":"Outro"}]',
+      { itemId: 'item-1', maxDurationSeconds: 1440 },
+    )
 
-    // Outro omits endTimeMs (assumed to run until end)
-    expect(result.payload[2]).toMatchObject({
-      eventType: 'Outro',
-      startTimeMs: 3673000,
-    })
-    const outro = result.payload[2]
-    expect('endTimeMs' in outro).toBe(false)
-
-    // Clipboard text should be parseable JSON
-    const clipboardResult = segmentsToIntroSkipperClipboardText(segments)
-    const reparsed = JSON.parse(clipboardResult.text)
-    expect(Array.isArray(reparsed)).toBe(true)
-    expect(clipboardResult.excludedCount).toBe(1)
+    expect(segments).toMatchObject([{ startSeconds: 1200, endSeconds: 1440 }])
   })
 
   it('tracks unknown event types during import', () => {

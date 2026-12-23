@@ -367,24 +367,13 @@ function useRenderPlayerEditor({
     }
 
     try {
-      const result = segmentsToIntroSkipperClipboardText(segmentsToCopy)
-      await navigator.clipboard.writeText(result.text)
-
-      if (result.excludedCount > 0) {
-        const excludedInfo = result.excludedTypes.join(', ')
-        showNotification({
-          type: 'positive',
-          message: t(
-            'editor.copyWithExcluded',
-            `Copied all (${result.excludedCount} ${excludedInfo} excluded)`,
-          ),
-        })
-      } else {
-        showNotification({
-          type: 'positive',
-          message: t('editor.copiedAllAsJson', 'Copied all segments as JSON'),
-        })
-      }
+      await navigator.clipboard.writeText(
+        segmentsToIntroSkipperClipboardText(segmentsToCopy),
+      )
+      showNotification({
+        type: 'positive',
+        message: t('editor.copiedAllAsJson', 'Copied all segments as JSON'),
+      })
     } catch {
       showNotification({
         type: 'negative',
