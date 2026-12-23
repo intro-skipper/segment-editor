@@ -100,6 +100,7 @@ const EVENT_TYPE_TO_SEGMENT_TYPE = {
   RECAP: 'Recap',
   PREVIEW: 'Preview',
   COMMERCIAL: 'Commercial',
+  UNKNOWN: 'Unknown',
 } satisfies Record<string, MediaSegmentType>
 
 /** True for a duration the caller actually knows. */
@@ -340,7 +341,7 @@ export const segmentsToIntroSkipperClipboardText = (
     segments.toSorted(sortSegmentsByStart).map((segment) => ({
       startTimeMs: secondsToMs(segment.startSeconds),
       endTimeMs: secondsToMs(segment.endSeconds),
-      eventType: segment.type,
+      eventType: segment.type ?? 'Unknown',
     })),
     null,
     '\t',

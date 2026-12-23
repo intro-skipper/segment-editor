@@ -203,10 +203,10 @@ describe('Intro Skipper clipboard import', () => {
     expect(result.segments[2]?.type).toBe('Outro')
   })
 
-  it('gives back every copied segment, to the millisecond', () => {
+  it('gives back every copied segment, to the millisecond', async () => {
     const TICKS_PER_SECOND = 10_000_000
     const runtimeArb = fc.integer({ min: 100, max: 100_000_000_000 })
-    fc.assert(
+    await fc.assert(
       fc.property(
         runtimeArb.chain((runtimeTicks) =>
           fc.record({
@@ -220,6 +220,8 @@ describe('Intro Skipper clipboard import', () => {
                   'Preview',
                   'Recap',
                   'Commercial',
+                  'Unknown',
+                  undefined,
                 ),
                 fc.integer({ min: 0, max: runtimeTicks }),
                 fc.constantFrom(runtimeTicks, Math.ceil(runtimeTicks / 2)),
@@ -251,7 +253,7 @@ describe('Intro Skipper clipboard import', () => {
             list
               .map(
                 (s) =>
-                  `${s.type} ${Math.round(s.startSeconds * 1000)}-${Math.round(s.endSeconds * 1000)}`,
+                  `${s.type ?? 'Unknown'} ${Math.round(s.startSeconds * 1000)}-${Math.round(s.endSeconds * 1000)}`,
               )
               .toSorted()
           expect(describeAll(pasted.segments)).toEqual(describeAll(segments))
