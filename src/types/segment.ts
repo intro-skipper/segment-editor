@@ -45,13 +45,3 @@ export interface TimestampUpdate {
   /** Whether to update the start (true) or end (false) timestamp */
   start: boolean
 }
-
-/**
- * Result of segment validation.
- */
-export interface ValidationResult {
-  /** Whether the segment is valid */
-  valid: boolean
-  /** Error message if invalid */
-  error?: string
-}

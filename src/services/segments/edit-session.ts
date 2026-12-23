@@ -6,6 +6,7 @@
 
 import * as React from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import type { CreateSegmentData, Segment } from '@/types/segment'
 import type { SegmentSnapshot } from './store'
 import { UNREAD_SNAPSHOT, replaceSegments } from './store'
@@ -18,12 +19,20 @@ import {
   getSegmentsSortedByStart,
   sortSegmentsByStart,
 } from '@/lib/segment-utils'
-import { elementAt } from '@/lib/utils'
+import { elementAt, lookup } from '@/lib/utils'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { placeRange } from '@/lib/segment-range'
 import { showError, showSuccess } from '@/lib/notifications'
 import { AppError, ErrorCodes } from '@/lib/unified-error'
 import { handleQueryError } from '@/hooks/queries/query-error-handling'
+
+const SAVE_ERROR_KEYS = {
+  [ErrorCodes.CONFLICT]: 'editor.saveConflict',
+  [ErrorCodes.PARTIAL_SAVE]: 'editor.savePartial',
+  [ErrorCodes.UNAUTHORIZED]: 'error.unauthorized',
+  [ErrorCodes.FORBIDDEN]: 'error.forbidden',
+  [ErrorCodes.NOT_FOUND]: 'error.notFound',
+} as const
 
 /**
  * The segment a command acts on. Prefer `id`: the list re-sorts after every
@@ -203,6 +212,7 @@ export function useSegmentEditSession(
   const [draft, setDraft] = React.useState(() => emptyDraft(itemId))
   if (draft.itemId !== itemId) setDraft(emptyDraft(itemId))
 
+  const { t } = useTranslation()
   const saveMutation = useMutation({
     mutationFn: async ({
       identity: savedAs,
@@ -228,16 +238,17 @@ export function useSegmentEditSession(
         segmentsKeys.list(savedAs, id),
         saved,
       )
-      showSuccess('All segments saved')
+      showSuccess(t('editor.saved'))
     },
     onError: (cause) => {
       const error = AppError.from(cause)
       if (error.code === ErrorCodes.CANCELLED) return
       handleQueryError(error, { operation: 'Save segments' })
-      showError(
-        'Save segments failed',
-        error.recoverable ? 'Please try again' : error.message,
-      )
+      const key = error.recoverable
+        ? 'editor.saveRetry'
+        : lookup(SAVE_ERROR_KEYS, error.code)
+      // Without a key, the message is the server's own explanation.
+      showError(t('editor.saveFailed'), key ? t(key) : error.message)
     },
     onSettled: (_saved, _error, { identity: savedAs, itemId: id }) => {
       void queryClient.invalidateQueries({

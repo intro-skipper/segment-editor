@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { BaseItemKind } from '@/types/jellyfin'
 import { lookup } from '@/lib/utils'
@@ -8,13 +9,17 @@ const MEDIA_ITEM_LABEL_KEY_MAP = {
   [BaseItemKind.MusicAlbum]: 'accessibility.mediaCard.viewAlbum',
   [BaseItemKind.Movie]: 'accessibility.mediaCard.playMovie',
   [BaseItemKind.Episode]: 'accessibility.mediaCard.playEpisode',
-} satisfies Partial<Record<BaseItemKind, string>>
+} as const satisfies Partial<Record<BaseItemKind, ParseKeys>>
 
 /** The translate call these labels make: a key plus its interpolation values. */
-type TranslateWith<TParams> = (key: string, options: TParams) => string
+type TranslateWith<TKey, TParams> = (key: TKey, options: TParams) => string
 
 export function getMediaItemLabel(
-  t: TranslateWith<{ name: string }>,
+  t: TranslateWith<
+    | (typeof MEDIA_ITEM_LABEL_KEY_MAP)[keyof typeof MEDIA_ITEM_LABEL_KEY_MAP]
+    | 'accessibility.mediaCard.play',
+    { name: string }
+  >,
   item: BaseItemDto,
 ): string {
   const name = item.Name ?? 'Unknown'
@@ -33,7 +38,10 @@ export function getMediaItemLabel(
  * or when the server did not provide counts.
  */
 export function getSeriesCountLabel(
-  t: TranslateWith<{ count: number }>,
+  t: TranslateWith<
+    'items.seasonCount' | 'items.episodeCount',
+    { count: number }
+  >,
   item: BaseItemDto,
 ): string | null {
   if (item.Type !== BaseItemKind.Series) return null

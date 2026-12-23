@@ -108,25 +108,6 @@ interface ParsedImportResult {
   unknownTypes: Array<string>
 }
 
-function buildImportInfoSuffix({
-  skipped,
-  unknownTypes,
-}: Pick<ParsedImportResult, 'skipped' | 'unknownTypes'>): string {
-  const infoParts: Array<string> = []
-  if (skipped > 0) {
-    infoParts.push(`${skipped} skipped`)
-  }
-  if (unknownTypes.length > 0) {
-    infoParts.push(`unknown: ${unknownTypes.join(', ')}`)
-  }
-
-  if (infoParts.length === 0) {
-    return ''
-  }
-
-  return ` (${infoParts.join('; ')})`
-}
-
 interface PendingDelete {
   id: string
   type?: MediaSegmentType
@@ -150,6 +131,23 @@ function useRenderPlayerEditor({
   className,
 }: PlayerEditorProps) {
   const { t } = useTranslation()
+
+  const showImported = (
+    message: string,
+    { skipped, unknownTypes }: ParsedImportResult,
+  ) => {
+    const notes = [
+      skipped > 0 && t('editor.importSkipped', { count: skipped }),
+      unknownTypes.length > 0 &&
+        t('editor.importUnknownTypes', { types: unknownTypes.join(', ') }),
+    ].filter((note) => note !== false)
+    showNotification({
+      type: 'positive',
+      message:
+        notes.length === 0 ? message : `${message} (${notes.join('; ')})`,
+    })
+  }
+
   const showVideoPlayer = useAppStore((state) => state.showVideoPlayer)
   const setShowVideoPlayer = useAppStore((state) => state.setShowVideoPlayer)
 
@@ -330,7 +328,7 @@ function useRenderPlayerEditor({
         if (result.segments.length === 0) {
           showNotification({
             type: 'negative',
-            message: result.error ?? t('editor.noSegmentInClipboard'),
+            message: t(result.error ?? 'editor.noSegmentInClipboard'),
           })
           return
         }
@@ -341,17 +339,15 @@ function useRenderPlayerEditor({
         }
 
         importSegments(result.segments, 'replace')
-
-        const infoSuffix = buildImportInfoSuffix(result)
-        showNotification({
-          type: 'positive',
-          message: `Imported ${result.segments.length} segments${infoSuffix}`,
-        })
+        showImported(
+          t('editor.imported', { count: result.segments.length }),
+          result,
+        )
       })
       .catch(() => {
         showNotification({
           type: 'negative',
-          message: t('editor.noSegmentInClipboard', 'No segment in clipboard'),
+          message: t('editor.noSegmentInClipboard'),
         })
       })
   }
@@ -361,7 +357,7 @@ function useRenderPlayerEditor({
     if (segmentsToCopy.length === 0) {
       showNotification({
         type: 'negative',
-        message: t('editor.noSegments', 'No segments to copy'),
+        message: t('editor.noSegments'),
       })
       return
     }
@@ -372,12 +368,12 @@ function useRenderPlayerEditor({
       )
       showNotification({
         type: 'positive',
-        message: t('editor.copiedAllAsJson', 'Copied all segments as JSON'),
+        message: t('editor.copiedAllAsJson'),
       })
     } catch {
       showNotification({
         type: 'negative',
-        message: t('editor.copyFailed', 'Clipboard access denied'),
+        message: t('editor.copyFailed'),
       })
     }
   }
@@ -391,13 +387,10 @@ function useRenderPlayerEditor({
     if (!pending) return
 
     importSegments(pending.segments, 'replace')
-
-    const infoSuffix = buildImportInfoSuffix(pending)
-    showNotification({
-      type: 'positive',
-      message: `Replaced with ${pending.segments.length} segments${infoSuffix}`,
-    })
-
+    showImported(
+      t('editor.importReplaced', { count: pending.segments.length }),
+      pending,
+    )
     dismissImportDialog()
   }
 
@@ -406,13 +399,10 @@ function useRenderPlayerEditor({
     if (!pending) return
 
     importSegments(pending.segments, 'merge')
-
-    const infoSuffix = buildImportInfoSuffix(pending)
-    showNotification({
-      type: 'positive',
-      message: `Added ${pending.segments.length} segments${infoSuffix}`,
-    })
-
+    showImported(
+      t('editor.importAdded', { count: pending.segments.length }),
+      pending,
+    )
     dismissImportDialog()
   }
 

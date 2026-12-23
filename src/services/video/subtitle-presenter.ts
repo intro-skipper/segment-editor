@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next'
 import type { BaseItemDto } from '@/types/jellyfin'
 import type {
   TrackSwitchOptions,
@@ -95,7 +96,7 @@ function waitForVideoMetadata(
   })
 }
 
-function errorMessageKey(cause: unknown): string {
+function errorMessageKey(cause: unknown): ParseKeys {
   const msg = cause instanceof Error ? cause.message.toLowerCase() : ''
   if (msg.includes('timeout')) return 'player.subtitle.error.timeout'
   if (msg.includes('wasm') || msg.includes('worker'))
@@ -123,7 +124,7 @@ export class SubtitlePresenter {
 
   constructor(
     private readonly media: { readonly current: HTMLVideoElement | null },
-    private readonly t: (key: string) => string,
+    private readonly t: (key: ParseKeys) => string,
   ) {}
 
   subscribe = (listener: () => void): (() => void) => {

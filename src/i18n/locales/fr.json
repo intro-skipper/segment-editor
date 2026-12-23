@@ -5,6 +5,10 @@
     "seekToStart": "Aller au temps de début",
     "seekToEnd": "Aller au temps de fin",
     "playPause": "Lire ou mettre en pause la vidéo",
+    "skipToMain": "Aller au contenu principal",
+    "mainContent": "Contenu principal",
+    "navigation": "Navigation principale",
+    "loading": "Chargement du contenu",
     "pagination": {
       "previous": "Aller à la page précédente",
       "next": "Aller à la page suivante",
@@ -17,9 +21,19 @@
       "playMovie": "Lire le film : {{name}}",
       "playEpisode": "Lire l'épisode : {{name}}",
       "play": "Lire : {{name}}"
-    }
+    },
+    "player": {
+      "progressLabel": "Progression de la vidéo",
+      "videoProgress": "{{current}} sur {{total}}",
+      "muted": "Son coupé"
+    },
+    "playerSettings": "Paramètres du lecteur"
   },
   "login": {
+    "connect": "Se connecter au serveur",
+    "connect_success": "Connexion au serveur réussie",
+    "disconnected": "Déconnecté du serveur",
+    "not_connected": "Connecté à aucun serveur",
     "http_warning": {
       "title": "Avertissement de connexion HTTP",
       "message": "Firefox a des problèmes connus avec les connexions HTTP. Pour une meilleure expérience, veuillez utiliser Google Chrome ou Microsoft Edge.",
@@ -49,9 +63,15 @@
       "card": "Carte",
       "list": "Liste"
     },
+    "name": "Segment Editor",
     "title": "Éditeur de segment"
   },
   "connection": {
+    "notConnected": "Non connecté",
+    "notConnectedDescription": "Configurez la connexion à votre serveur Jellyfin pour commencer",
+    "openSettings": "Ouvrir les paramètres",
+    "connecting": "Connexion...",
+    "connectingDescription": "Connexion au serveur Jellyfin en cours",
     "error": {
       "authenticationFailed": "Échec de l'authentification",
       "discoveryFailed": "Échec de la découverte du serveur",
@@ -60,7 +80,8 @@
   },
   "items": {
     "filter": {
-      "collection": "Collection"
+      "collection": "Collection",
+      "selectCollection": "Sélectionner une collection"
     },
     "seasonCount_one": "{{count}} saison",
     "seasonCount_other": "{{count}} saisons",
@@ -69,7 +90,13 @@
     "mediaGrid": "Éléments multimédias",
     "mediaList": "Éléments multimédias",
     "loadingMediaItems": "Chargement des éléments multimédias",
-    "perPage": "Éléments par page"
+    "selectLibrary": "Sélectionnez une bibliothèque",
+    "selectLibraryDescription": "Choisissez une bibliothèque pour parcourir votre collection",
+    "selectLibraryButton": "Parcourir la bibliothèque {{name}}",
+    "showing": "Éléments {{start}} à {{end}} sur {{total}}",
+    "noItems": "Aucun élément trouvé",
+    "perPage": "Éléments par page",
+    "loadError": "Impossible de charger les éléments multimédias"
   },
   "editor": {
     "videoVersion": "Version vidéo",
@@ -77,6 +104,8 @@
     "deleteSure": "Êtes-vous sûr de supprimer le segment '{{Type}}' ?",
     "deleteSureTitle": "Supprimer un segment",
     "newSegment": "Nouveau segment",
+    "actions": "Actions sur le segment",
+    "paste": "Coller",
     "slider": {
       "title": "Éditeur de Slider"
     },
@@ -98,7 +127,35 @@
     "setStartToBeginning": "Définir le début à zéro",
     "setEndToDuration": "Définir la fin à la durée",
     "segmentCount_one": "{{count}} segment",
-    "segmentCount_other": "{{count}} segments"
+    "segmentCount_other": "{{count}} segments",
+    "saved": "Tous les segments ont été enregistrés",
+    "saveFailed": "Échec de l'enregistrement des segments",
+    "saveRetry": "Veuillez réessayer",
+    "saveConflict": "Les segments ont changé sur le serveur depuis leur chargement. Vos modifications sont conservées. Enregistrez à nouveau pour les remplacer.",
+    "savePartial": "Seule une partie des modifications a été enregistrée. Vos modifications sont conservées. Enregistrez à nouveau pour terminer.",
+    "clipboardEmpty": "Le presse-papiers est vide",
+    "clipboardNotJson": "Le presse-papiers ne contient pas de JSON valide",
+    "clipboardNoSegments": "Aucun segment importable trouvé",
+    "imported_one": "{{count}} segment importé",
+    "imported_other": "{{count}} segments importés",
+    "importReplaced_one": "Remplacé par {{count}} segment",
+    "importReplaced_other": "Remplacé par {{count}} segments",
+    "importAdded_one": "{{count}} segment ajouté",
+    "importAdded_other": "{{count}} segments ajoutés",
+    "importSkipped": "{{count}} ignoré(s)",
+    "importUnknownTypes": "inconnu : {{types}}",
+    "importTitle": "Importer des segments",
+    "importDescription_one": "Vous avez {{count}} segment existant. Voulez-vous le remplacer ou le fusionner avec les segments importés ?",
+    "importDescription_other": "Vous avez {{count}} segments existants. Voulez-vous les remplacer ou les fusionner avec les segments importés ?",
+    "importMerge": "Fusionner",
+    "importReplace": "Remplacer",
+    "copy": "Copier",
+    "copyAll": "Tout copier",
+    "copiedAllAsJson": "Tous les segments copiés en JSON",
+    "copyFailed": "Accès au presse-papiers refusé",
+    "setStartTime": "Définir le début depuis le lecteur",
+    "setEndTime": "Définir la fin depuis le lecteur",
+    "delete": "Supprimer"
   },
   "yes": "Oui",
   "no": "Non",
@@ -118,13 +175,25 @@
     }
   },
   "validation": {
-    "StartEnd": "Le début est toujours avant la fin"
+    "startNotNumber": "L'heure de début doit être un nombre valide",
+    "endNotNumber": "L'heure de fin doit être un nombre valide",
+    "startNegative": "L'heure de début ne peut pas être négative",
+    "endNegative": "L'heure de fin ne peut pas être négative",
+    "startNotBeforeEnd": "L'heure de début doit précéder l'heure de fin",
+    "endAfterMedia": "L'heure de fin dépasse la durée du média"
   },
   "close": "Fermer",
   "back": "Retour",
   "error": {
     "not_found": "Page non trouvée",
-    "not_found_description": "La page que vous recherchez n'existe pas ou a été déplacée."
+    "not_found_description": "La page que vous recherchez n'existe pas ou a été déplacée.",
+    "something_went_wrong": "Une erreur s'est produite",
+    "generic_description": "Une erreur inattendue s'est produite. Veuillez réessayer.",
+    "feature_error": "Erreur : {{feature}}",
+    "feature_description": "Cette fonctionnalité a rencontré une erreur. Vous pouvez réessayer ou aller ailleurs.",
+    "unauthorized": "Authentification requise",
+    "forbidden": "Accès refusé",
+    "notFound": "Ressource introuvable"
   },
   "common": {
     "cancel": "Annuler",
@@ -146,9 +215,13 @@
     "retry": "Réessayer",
     "selectEpisode": "Sélectionner un épisode",
     "nextEpisode": "Épisode suivant",
+    "controls": "Commandes du lecteur vidéo",
+    "recovering": "Reprise de la lecture",
     "strategy": {
       "direct": "Lecture directe - Qualité originale, sans transcodage",
-      "hls": "Streaming HLS - Transcodé pour la compatibilité"
+      "hls": "Streaming HLS - Transcodé pour la compatibilité",
+      "directLabel": "Lecture directe",
+      "hlsLabel": "Transcodage HLS"
     },
     "notification": {
       "switchedToTranscode": "Basculé vers la lecture transcodée"
@@ -163,7 +236,8 @@
       "error": {
         "jassubInit": "Échec de l'initialisation du moteur de sous-titres",
         "loadFailed": "Échec du chargement du fichier de sous-titres",
-        "wasmFailed": "Échec du chargement du module de sous-titres"
+        "wasmFailed": "Échec du chargement du module de sous-titres",
+        "timeout": "L'initialisation du moteur de sous-titres a pris trop de temps"
       }
     },
     "tracks": {
@@ -221,7 +295,20 @@
     "noEpisodes": "Aucun épisode trouvé",
     "loadingEpisodes": "Chargement des épisodes pour {{season}}...",
     "episodeLoadError": "Échec du chargement des épisodes",
-    "episodes": "Épisodes"
+    "episodes": "Épisodes",
+    "loadError": "Impossible de charger les épisodes",
+    "episode": "Épisode"
+  },
+  "search": {
+    "open": "Ouvrir la recherche",
+    "title": "Recherche",
+    "placeholder": "Rechercher un média...",
+    "clear": "Effacer la recherche",
+    "results": "Résultats de la recherche",
+    "no_results": "Aucun résultat",
+    "start_typing": "Saisissez du texte pour rechercher...",
+    "includeEpisodes": "Inclure les épisodes dans les résultats",
+    "includeEpisodesLabel": "Épisodes"
   },
   "settings": {
     "open": "Ouvrir les paramètres",
@@ -236,7 +323,12 @@
       "enabled": "Activé - synchroniser la position et l'état vu",
       "disabled": "Désactivé - garder la lecture privée",
       "description": "Lorsqu'il est activé, Jellyfin peut afficher la lecture en cours, enregistrer la position de reprise et marquer les médias comme lus."
-    }
+    },
+    "privacyPolicy": "Politique de confidentialité"
+  },
+  "navigation": {
+    "back": "Retour",
+    "home": "Aller à la bibliothèque"
   },
   "segmentType": {
     "Intro": "Introduction",

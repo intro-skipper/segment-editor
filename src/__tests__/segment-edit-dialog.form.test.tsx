@@ -23,6 +23,8 @@ const clipboardWriteTextMock = vi.fn<(text: string) => Promise<void>>()
 
 const translations = {
   close: 'Close',
+  'editor.copy': 'Copy',
+  'editor.delete': 'Delete',
   'editor.saveSegment': 'Save segment',
   'editor.slider.title': 'Segment details',
   'segment.duration': 'Duration',
@@ -141,7 +143,7 @@ describe('SegmentEditDialog TanStack Form migration', () => {
       target: { value: '5' },
     })
 
-    await screen.findByText('Start time must be less than end time')
+    await screen.findByText('validation.startNotBeforeEnd')
 
     const saveButton = asElement(
       screen.getByRole('button', { name: 'Save segment' }),

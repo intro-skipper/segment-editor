@@ -38,7 +38,7 @@ export function MediaSourceSelector({
           <Button
             variant="player"
             size="icon-xl"
-            aria-label={t('accessibility.player.videoVersion', 'Video version')}
+            aria-label={t('editor.videoVersion')}
           />
         }
       >
@@ -53,7 +53,7 @@ export function MediaSourceSelector({
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <Layers3 className="size-4" aria-hidden="true" />
-            {t('editor.videoVersion', 'Video version')}
+            {t('editor.videoVersion')}
           </DropdownMenuLabel>
 
           {sources.map((source, index) => {

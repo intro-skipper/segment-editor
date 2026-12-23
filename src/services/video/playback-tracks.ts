@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next'
 import type { PlaybackStrategy } from '@/services/video/api'
 import type {
   HlsReloadRequest,
@@ -137,7 +138,7 @@ export class PlaybackTracks {
     private readonly media: { readonly current: PlaybackTrackMedia | null },
     private readonly hls: { readonly current: HlsTrackController | null },
     private readonly reloadHls: (reload: HlsReloadRequest) => Promise<void>,
-    private readonly t: (key: string) => string,
+    private readonly t: (key: ParseKeys) => string,
     private readonly subtitles: SubtitlePresenter,
   ) {}
 

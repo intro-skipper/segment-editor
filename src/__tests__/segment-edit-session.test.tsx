@@ -11,6 +11,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
 import type * as Notifications from '@/lib/notifications'
+import i18n from '@/i18n/config'
 import type { RangeRules } from '@/lib/segment-range'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { useSegmentEditSession } from '@/services/segments/edit-session'
@@ -282,6 +283,21 @@ describe('segment edit session', () => {
     expect(types(server.stored())).toEqual(['Recap'])
   })
 
+  it('words a failed save in the chosen language', async () => {
+    const server = fakeSegmentServer({ itemId: ITEM_ID, bulk: true })
+    const { result } = await renderLoadedSession()
+    await act(() => i18n.changeLanguage('fr'))
+    act(() => result.current.importSegments([INTRO], 'replace'))
+    server.changeElsewhere([RECAP])
+    await act(() => result.current.save())
+    await act(() => i18n.changeLanguage('en-US'))
+
+    expect(showErrorMock).toHaveBeenCalledWith(
+      "Échec de l'enregistrement des segments",
+      expect.stringContaining('Les segments ont changé'),
+    )
+  })
+
   it('reports a partial delete-then-create and finishes it on the next save', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,
@@ -296,7 +312,7 @@ describe('segment edit session', () => {
 
     expect(showErrorMock).toHaveBeenCalledWith(
       'Save segments failed',
-      expect.stringContaining('Only 2 of 3'),
+      expect.stringContaining('Only some of the changes'),
     )
     expect(result.current.isDirty).toBe(true)
 

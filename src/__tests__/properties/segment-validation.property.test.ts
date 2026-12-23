@@ -53,7 +53,7 @@ describe('Segment Timestamp Validation', () => {
           }
 
           const result = validateSegmentValues(segment)
-          return result.valid === true && result.error === undefined
+          return result.valid
         },
       ),
       { numRuns: 100 },
@@ -83,7 +83,7 @@ describe('Segment Timestamp Validation', () => {
           const result = validateSegmentValues(segment)
           return (
             result.valid === false &&
-            result.error === 'Start time must be less than end time'
+            result.error === 'validation.startNotBeforeEnd'
           )
         },
       ),
@@ -113,7 +113,7 @@ describe('Segment Timestamp Validation', () => {
           const result = validateSegmentValues(segment)
           return (
             result.valid === false &&
-            result.error === 'Start time must be less than end time'
+            result.error === 'validation.startNotBeforeEnd'
           )
         },
       ),
@@ -144,7 +144,7 @@ describe('Segment Timestamp Validation', () => {
           const result = validateSegmentValues(segment)
           return (
             result.valid === false &&
-            result.error === 'Start time cannot be negative'
+            result.error === 'validation.startNegative'
           )
         },
       ),
@@ -174,8 +174,7 @@ describe('Segment Timestamp Validation', () => {
 
           const result = validateSegmentValues(segment)
           return (
-            result.valid === false &&
-            result.error === 'End time cannot be negative'
+            result.valid === false && result.error === 'validation.endNegative'
           )
         },
       ),
@@ -290,7 +289,7 @@ describe('Segment Timestamp Validation', () => {
           const result = validateSegmentValues(segment, maxDuration)
           return (
             result.valid === false &&
-            result.error === 'End time exceeds media duration'
+            result.error === 'validation.endAfterMedia'
           )
         },
       ),
