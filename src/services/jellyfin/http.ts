@@ -94,14 +94,18 @@ async function readJson<T>(response: Response): Promise<T> {
   }
 }
 
-/** Intro Skipper explains a rejected request with a JSON string as the body. */
-async function rejectionError(response: Response): Promise<AppError> {
-  const body: unknown = await response.json().catch(() => undefined)
-  return AppError.fromStatus(
-    response.status,
-    undefined,
-    typeof body === 'string' ? body : undefined,
-  )
+/** Intro Skipper explains a 400 with a JSON string as the body. */
+async function rejectionReason(
+  response: Response,
+): Promise<string | undefined> {
+  if (response.status !== 400) return undefined
+  const text = await response.text()
+  try {
+    const body: unknown = JSON.parse(text)
+    return typeof body === 'string' && body.trim() !== '' ? body : undefined
+  } catch {
+    return undefined
+  }
 }
 
 async function jellyfinRequest<T>(options: RequestOptions): Promise<T> {
@@ -130,7 +134,10 @@ async function jellyfinRequest<T>(options: RequestOptions): Promise<T> {
     )
 
     options.onResponse?.(response)
-    if (!response.ok) throw await rejectionError(response)
+    if (!response.ok) {
+      const reason = await rejectionReason(response)
+      throw AppError.fromStatus(response.status, undefined, reason)
+    }
     if (!expectJson) {
       // SAFETY: callers that pass `expectJson: false` declare `T` as void or
       // undefined, because these Jellyfin endpoints answer with an empty body.
