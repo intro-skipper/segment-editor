@@ -140,6 +140,42 @@ describe('segment store', () => {
     expect(server.stored()).toMatchObject([{ type: 'Outro' }])
   })
 
+  it('leaves an unchanged segment alone on older providers', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: false,
+      segments: [INTRO, OUTRO],
+    })
+    const snapshot = await readSegments(ITEM_ID)
+
+    const saved = await replaceSegments(ITEM_ID, snapshot, [
+      { ...INTRO, startSeconds: 400 },
+      OUTRO,
+    ])
+
+    expect(server.writes()).toEqual([
+      `DELETE MediaSegmentsApi/${INTRO.id}`,
+      `POST MediaSegmentsApi/${ITEM_ID}`,
+    ])
+    expect(server.stored()).toMatchObject([
+      { type: 'Intro', startSeconds: 400 },
+      { type: 'Outro' },
+    ])
+    expect(saved.segments).toHaveLength(2)
+  })
+
+  it('stores one copy when the reply to a create is lost and the save is repeated', async () => {
+    const server = fakeSegmentServer({ itemId: ITEM_ID, bulk: false })
+    server.loseReply('POST')
+
+    await expect(
+      replaceSegments(ITEM_ID, await readSegments(ITEM_ID), [INTRO]),
+    ).rejects.toMatchObject({ code: ErrorCodes.NETWORK_ERROR })
+    await replaceSegments(ITEM_ID, await readSegments(ITEM_ID), [INTRO])
+
+    expect(server.stored()).toMatchObject([{ type: 'Intro' }])
+  })
+
   it('creates each segment as a Jellyfin DTO with its Id and item, in ticks', async () => {
     const server = fakeSegmentServer({ itemId: ITEM_ID, bulk: false })
     const snapshot = await readSegments(ITEM_ID)

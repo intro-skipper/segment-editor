@@ -16,6 +16,7 @@ import { useQueryIdentity } from '@/hooks/queries/query-identity'
 import {
   generateUUID,
   getSegmentsSortedByStart,
+  isSameSegment,
   sortSegmentsByStart,
 } from '@/lib/segment-utils'
 import { elementAt } from '@/lib/utils'
@@ -171,15 +172,9 @@ function isSameSegmentSet(
 ): boolean {
   if (a.length !== b.length) return false
   const sortedB = b.toSorted(compareCanonical)
-  return a.toSorted(compareCanonical).every((segment, index) => {
-    const other = sortedB[index]
-    return (
-      segment.id === other.id &&
-      segment.type === other.type &&
-      segment.startSeconds === other.startSeconds &&
-      segment.endSeconds === other.endSeconds
-    )
-  })
+  return a
+    .toSorted(compareCanonical)
+    .every((segment, index) => isSameSegment(segment, sortedB[index]))
 }
 
 /**

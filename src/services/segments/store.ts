@@ -3,10 +3,11 @@
  *
  * A read returns a snapshot whose version decides how the next replace
  * writes: providers with Intro-Skipper's editor endpoint get one atomic PUT
- * guarded by the read's ETag, older providers get delete-then-create. Times
- * are seconds on this side and ticks on the wire. Every failure rejects with
- * an AppError: a stale snapshot with CONFLICT, and a delete-then-create that
- * changed only part of the set with PARTIAL_SAVE.
+ * guarded by the read's ETag, older providers get delete-then-create for the
+ * segments that changed. Times are seconds on this side and ticks on the
+ * wire. Every failure rejects with an AppError: a stale snapshot with
+ * CONFLICT, and a delete-then-create that changed only part of the set with
+ * PARTIAL_SAVE.
  */
 
 import type { MediaSegmentDto } from '@/types/jellyfin'
@@ -16,7 +17,7 @@ import type { JellyfinFetchOptions } from '@/services/jellyfin/http'
 import { withApi } from '@/services/jellyfin'
 import { jellyfinFetchEmpty, jellyfinFetchJson } from '@/services/jellyfin/http'
 import { secondsToTicks, ticksToSeconds } from '@/lib/time-utils'
-import { generateUUID } from '@/lib/segment-utils'
+import { generateUUID, isSameSegment } from '@/lib/segment-utils'
 import { API_CONFIG } from '@/lib/constants'
 import { withRetry } from '@/lib/retry-utils'
 import {
@@ -231,13 +232,23 @@ async function putSegments(
   }
 }
 
+/**
+ * Unchanged segments are left alone: Intro Skipper 10.11 marks every created
+ * segment as user-made and then stops updating it.
+ */
 async function recreateSegments(
   server: Server,
   itemId: string,
   existing: Array<Segment>,
   segments: Array<Segment>,
 ): Promise<SegmentSnapshot> {
-  const total = existing.length + segments.length
+  const isUnchanged = (segment: Segment) =>
+    existing.some((other) => isSameSegment(segment, other))
+  const added = segments.filter((segment) => !isUnchanged(segment))
+  const removed = existing.filter(
+    (segment) => !segments.some((other) => isSameSegment(segment, other)),
+  )
+  const total = removed.length + added.length
   let written = 0
   const settle = async <T>(writes: Array<Promise<T>>): Promise<Array<T>> => {
     const results = await Promise.allSettled(writes)
@@ -262,31 +273,32 @@ async function recreateSegments(
   }
 
   // A failed delete stops the save before any create could duplicate it.
-  await settle(existing.map((segment) => deleteSegment(server, segment)))
+  await settle(removed.map((segment) => deleteSegment(server, segment)))
   const created = await settle(
-    segments.map((segment) => createSegment(server, itemId, segment)),
+    added.map((segment) => createSegment(server, itemId, segment)),
   )
-  return { segments: created, version: { kind: 'legacy' } }
+  return {
+    segments: [...segments.filter(isUnchanged), ...created],
+    version: { kind: 'legacy' },
+  }
 }
 
+// Not retried: when only the reply was lost, the MediaSegments API plugin would
+// store a second copy. The next save reads the server first and finishes.
 async function createSegment(
   server: Server,
   itemId: string,
   segment: Segment,
 ): Promise<Segment> {
   const serverSegment = toServerSegment(segment)
-  await withRetry(
-    () =>
-      jellyfinFetchEmpty({
-        ...server,
-        body: serverSegment,
-        endpoint: editorEndpoint(itemId),
-        method: 'POST',
-        query: new URLSearchParams({ providerId: DEFAULT_SEGMENT_PROVIDER_ID }),
-        timeout: API_CONFIG.SEGMENT_TIMEOUT_MS,
-      }),
-    writeRetry,
-  )
+  await jellyfinFetchEmpty({
+    ...server,
+    body: serverSegment,
+    endpoint: editorEndpoint(itemId),
+    method: 'POST',
+    query: new URLSearchParams({ providerId: DEFAULT_SEGMENT_PROVIDER_ID }),
+    timeout: API_CONFIG.SEGMENT_TIMEOUT_MS,
+  })
   return toSegment(serverSegment)
 }
 
