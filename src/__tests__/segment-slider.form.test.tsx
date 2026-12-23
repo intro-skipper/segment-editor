@@ -186,17 +186,20 @@ describe('SegmentSlider TanStack Form migration', () => {
     })
   })
 
-  it('accepts a time typed as minutes and seconds', async () => {
+  it.each([
+    ['minutes and seconds', '22:11', 1331],
+    ['a decimal comma', '22:11,5', 1331.5],
+  ])('accepts a time typed with %s', async (_format, typed, end) => {
     const { onUpdate } = renderSlider(createSegment({ endSeconds: 1500 }), {
       runtimeSeconds: 2000,
     })
 
-    fireEvent.change(getEndInput(), { target: { value: '22:11' } })
+    fireEvent.change(getEndInput(), { target: { value: typed } })
     fireEvent.blur(getEndInput())
 
     await waitFor(() => {
       expect(onUpdate).toHaveBeenCalledWith({
-        end: 1331,
+        end,
         id: 'segment-1',
         start: 10,
       })
