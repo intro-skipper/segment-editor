@@ -95,18 +95,18 @@ describe('createJassubRenderer', () => {
     )
   })
 
-  it('draws the frame a paused video shows, at the start and after an offset change', async () => {
+  it('draws the line a delay moves to the paused frame, at the start and after a change', async () => {
     const renderer = await createJassubRenderer({
       video: videoAt(5),
       track: subtitleTrack('ass'),
       item: ITEM,
       mediaSourceId: 'extended',
+      userOffset: 2,
     })
-    expect(drawn.mock.calls).toEqual([[5]])
+    expect(drawn.mock.calls).toEqual([[3]])
 
-    renderer.setTimeOffset(0, 1.5)
-    expect(drawn).toHaveBeenCalledTimes(2)
-    expect(drawn).not.toHaveBeenLastCalledWith(5)
+    renderer.setTimeOffset(0, -1.5)
+    expect(drawn.mock.calls).toEqual([[3], [6.5]])
   })
 
   it.each([

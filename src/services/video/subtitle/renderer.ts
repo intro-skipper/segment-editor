@@ -92,9 +92,12 @@ function getEmbeddedFonts(
   }, [])
 }
 
-/** Calculates time offset combining transcoding and user offset. */
+/**
+ * JASSUB adds this to the video time to find the line to draw, so a user
+ * offset that delays the subtitles counts against it.
+ */
 function calcTimeOffset(transcodingTicks: number, userOffset: number): number {
-  return transcodingTicks / TICKS_PER_SECOND + userOffset
+  return transcodingTicks / TICKS_PER_SECOND - userOffset
 }
 
 // ============================================================================
