@@ -61,14 +61,14 @@ describe('SegmentTimeline', () => {
       <SegmentTimeline
         segments={[
           segment(0, 90, MediaSegmentType.Intro),
-          segment(1200, 1440, MediaSegmentType.Outro),
+          segment(1080, 1440, MediaSegmentType.Outro),
         ]}
         runtimeSeconds={1440}
       />,
     )
 
     const timeline = screen.getByRole('img', {
-      name: 'Segments: Intro 0:00 – 1:30, Outro 20:00 – 24:00',
+      name: 'Segments: Intro 0:00 – 1:30, Outro 18:00 – 24:00',
     })
 
     const regions = Array.from(timeline.children).map((child) =>
@@ -81,7 +81,7 @@ describe('SegmentTimeline', () => {
     expect(regions[0].style.backgroundColor).toBe('var(--segment-intro)')
     expect(regions[0].title).toBe('Intro 0:00 – 1:30')
 
-    expect(regions[1].style.insetInlineStart).toBe(`${(1200 / 1440) * 100}%`)
+    expect(regions[1].style.insetInlineStart).toBe('75%')
     expect(regions[1].style.backgroundColor).toBe('var(--segment-outro)')
   })
 
