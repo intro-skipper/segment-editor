@@ -41,8 +41,8 @@ const validSelectedServerAddressArb = fc.webUrl()
 
 describe('Property: Input Validation Rejection', () => {
   describe('ConnectionAuthSchema', () => {
-    it('rejects whitespace-only passwords', () => {
-      fc.assert(
+    it('rejects whitespace-only passwords', async () => {
+      await fc.assert(
         fc.property(whitespaceOnlyArb, (password) => {
           const result = ConnectionAuthSchema.safeParse({
             address: 'demo.local',
@@ -76,8 +76,8 @@ describe('Property: Input Validation Rejection', () => {
       ).toBe(true)
     })
 
-    it('rejects empty or whitespace-only usernames', () => {
-      fc.assert(
+    it('rejects empty or whitespace-only usernames', async () => {
+      await fc.assert(
         fc.property(invalidUsernameArb, (username) => {
           const result = ConnectionAuthSchema.safeParse({
             address: 'demo.local',
@@ -98,8 +98,8 @@ describe('Property: Input Validation Rejection', () => {
       )
     })
 
-    it('rejects empty or whitespace-only API keys', () => {
-      fc.assert(
+    it('rejects empty or whitespace-only API keys', async () => {
+      await fc.assert(
         fc.property(invalidApiKeyArb, (apiKey) => {
           const result = ConnectionAuthSchema.safeParse({
             address: 'demo.local',
@@ -120,8 +120,8 @@ describe('Property: Input Validation Rejection', () => {
       )
     })
 
-    it('validates only the active apiKey credentials', () => {
-      fc.assert(
+    it('validates only the active apiKey credentials', async () => {
+      await fc.assert(
         fc.property(
           validApiKeyArb,
           validSelectedServerAddressArb,
@@ -145,8 +145,8 @@ describe('Property: Input Validation Rejection', () => {
       )
     })
 
-    it('validates only the active userPass credentials', () => {
-      fc.assert(
+    it('validates only the active userPass credentials', async () => {
+      await fc.assert(
         fc.property(
           validUsernameArb,
           validPasswordArb,

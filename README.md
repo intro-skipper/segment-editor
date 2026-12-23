@@ -37,7 +37,9 @@ https://intro-skipper.org/manifest.json
 
 ## Requirements
 
-- Jellyfin Server 10.10+
+- Jellyfin Server:
+  - Plugin mode: 10.11.5 or later, and on Jellyfin 12, 12.4 or later
+  - Standalone mode: 10.10 or later
 - A segments provider that exposes segment read/write endpoints:
   - [Intro Skipper](https://github.com/intro-skipper/intro-skipper) (Jellyfin 10.10.2+)
   - [MediaSegments API](https://github.com/intro-skipper/jellyfin-plugin-ms-api) (Jellyfin 10.10.0 / 10.10.1)
@@ -48,8 +50,8 @@ https://intro-skipper.org/manifest.json
 ### Plugin mode
 
 - Open Jellyfin Web UI -> Dashboard -> "Segment Editor".
-- Direct URL: `http://myserver:8096/SegmentEditor`
 - Authentication is inherited from the Jellyfin web UI (no manual API key entry).
+- Direct URL: `http://myserver:8096/SegmentEditor`. It signs in by itself only after the editor was opened from the Dashboard once in the same browser.
 
 Plugin packaging repo: https://github.com/intro-skipper/segment-editor-plugin
 
