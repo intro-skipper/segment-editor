@@ -4,7 +4,7 @@
  * SegmentDeleteConfirmDialog from SegmentEditDialog.
  */
 
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -25,6 +25,7 @@ function EditorAlertDialog({
   onDismiss,
   title,
   description,
+  popupRef,
   initialFocus,
   children,
 }: {
@@ -33,6 +34,7 @@ function EditorAlertDialog({
   onDismiss: () => void
   title: ReactNode
   description: ReactNode
+  popupRef?: RefObject<HTMLDivElement | null>
   /** The first button unless set. */
   initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
@@ -44,7 +46,7 @@ function EditorAlertDialog({
         if (!nextOpen) onDismiss()
       }}
     >
-      <AlertDialogContent initialFocus={initialFocus}>
+      <AlertDialogContent ref={popupRef} initialFocus={initialFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -112,9 +114,16 @@ export function UnsavedChangesDialog({
   onSaveAndLeave: () => void
 }) {
   const { t } = useTranslation()
-  const primaryRef = useRef<HTMLButtonElement>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
   // A finished save closes the dialog, which keeps its text while it fades.
   const showSaving = useValueWhileOpen(open, isSaving)
+  // No button has the focus during a save, so that holding Enter on "Save &
+  // leave" cannot press "Leave" before the save has succeeded.
+  const focusRef = showSaving ? popupRef : saveRef
+  useEffect(() => {
+    focusRef.current?.focus()
+  }, [focusRef])
 
   return (
     <EditorAlertDialog
@@ -133,7 +142,8 @@ export function UnsavedChangesDialog({
             )
           : t('editor.unsavedDescription')
       }
-      initialFocus={primaryRef}
+      popupRef={popupRef}
+      initialFocus={focusRef}
     >
       {!showSaving && (
         <AlertDialogAction
@@ -152,11 +162,11 @@ export function UnsavedChangesDialog({
         // the existing segments before recreating them, so an abort between
         // the two phases would wipe the item's segments remotely. Leaving
         // lets the in-flight save finish in the background.
-        <AlertDialogAction ref={primaryRef} onClick={onLeave}>
+        <AlertDialogAction onClick={onLeave}>
           {t('editor.leave', 'Leave')}
         </AlertDialogAction>
       ) : (
-        <AlertDialogAction ref={primaryRef} onClick={onSaveAndLeave}>
+        <AlertDialogAction ref={saveRef} onClick={onSaveAndLeave}>
           {t('editor.saveAndLeave')}
         </AlertDialogAction>
       )}

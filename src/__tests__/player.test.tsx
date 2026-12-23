@@ -712,15 +712,26 @@ describe('leaving PlayerEditor with an unsaved Intro', () => {
     const { server, saveAndLeave, path } = await leaveUnsavedIntro()
     server.fail('POST', 400)
     const release = server.hold('POST')
+    const start = asElement(
+      screen.getByLabelText('segment.start:'),
+      HTMLInputElement,
+    )
+    const typedStart = start.value
 
     fireEvent.click(saveAndLeave)
-    await screen.findByText('Save in progress')
+    await screen.findByRole('button', { name: 'Leave' })
+    // Holding Enter must not leave before the save has succeeded.
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('role')).toBe('alertdialog')
+    })
+    expect(server.writes()).toHaveLength(1)
     release()
     await screen.findByText('editor.unsavedTitle')
 
     expect(path()).toBe('/')
+    expect(document.activeElement).toBe(button('editor.saveAndLeave'))
     fireEvent.click(button('Cancel'))
-    expect(screen.getByLabelText('segment.start:')).toBeTruthy()
+    expect(start.value).toBe(typedStart)
   })
 })
 
