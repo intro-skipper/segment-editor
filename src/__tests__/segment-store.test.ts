@@ -89,6 +89,36 @@ describe('segment store', () => {
     ])
   })
 
+  it('reports a PUT that was applied as saved when its reply was lost', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const snapshot = await readSegments(ITEM_ID)
+    server.loseReply('PUT')
+
+    const saved = await replaceSegments(ITEM_ID, snapshot, [OUTRO, INTRO])
+    await replaceSegments(ITEM_ID, saved, [OUTRO])
+
+    expect(server.stored()).toMatchObject([{ type: 'Outro' }])
+  })
+
+  it('rejects a PUT over a change made elsewhere as a conflict', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const snapshot = await readSegments(ITEM_ID)
+    server.changeElsewhere([{ ...INTRO, startSeconds: 400 }])
+
+    await expect(
+      replaceSegments(ITEM_ID, snapshot, [INTRO, OUTRO]),
+    ).rejects.toMatchObject({ code: ErrorCodes.CONFLICT })
+    expect(server.stored()).toMatchObject([{ startSeconds: 400 }])
+  })
+
   it('reads the core endpoint and saves by delete-then-create for older providers', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

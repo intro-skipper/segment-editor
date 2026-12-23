@@ -62,6 +62,16 @@ const toServerSegment = (segment: Segment): MediaSegmentDto => ({
   EndTicks: secondsToTicks(segment.endSeconds),
 })
 
+/** Same types and times in any order. The server may assign its own Ids. */
+const isSameContent = (
+  a: Array<MediaSegmentDto>,
+  b: Array<MediaSegmentDto>,
+): boolean => {
+  const keys = (segments: Array<MediaSegmentDto>) =>
+    segments.map((s) => `${s.Type}:${s.StartTicks}:${s.EndTicks}`).toSorted()
+  return keys(a).join() === keys(b).join()
+}
+
 const toSnapshot = (
   segments: Array<MediaSegmentDto>,
   version: SegmentVersion,
@@ -192,6 +202,11 @@ async function putSegments(
     )
   } catch (error) {
     if (AppError.from(error).status !== 412) throw error
+    // The ETag is also stale when this PUT was applied but its reply was lost.
+    const current = await readSegments(itemId)
+    if (isSameContent(current.segments.map(toServerSegment), body)) {
+      return current
+    }
     throw new AppError(
       'Segments changed on the server since they were loaded. Your edits are kept; save again to replace them.',
       ErrorCodes.CONFLICT,
