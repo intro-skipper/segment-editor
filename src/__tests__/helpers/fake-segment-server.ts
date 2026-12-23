@@ -71,6 +71,7 @@ export function fakeSegmentServer({
     times: number
   }> = []
   const holds = new Map<Method, Promise<void>>()
+  const lostReplies = new Set<Method>()
 
   const respond = (
     method: Method,
@@ -128,7 +129,9 @@ export function fakeSegmentServer({
     const headers = new Headers(init?.headers)
     requests.push({ method, path, ifMatch: headers.get('If-Match'), body })
     await holds.get(method)
-    return respond(method, path, body, headers.get('If-Match'))
+    const response = respond(method, path, body, headers.get('If-Match'))
+    if (lostReplies.delete(method)) throw new TypeError('Failed to fetch')
+    return response
   })
 
   return {
@@ -153,6 +156,10 @@ export function fakeSegmentServer({
       { after = 0, times = Number.POSITIVE_INFINITY } = {},
     ) => {
       failures.push({ method, status, after, times })
+    },
+    /** Applies the next `method` request, but its reply never arrives. */
+    loseReply: (method: Method) => {
+      lostReplies.add(method)
     },
     /** Holds every `method` request until the returned release is called. */
     hold: (method: Method) => {

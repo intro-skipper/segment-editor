@@ -107,8 +107,8 @@ describe('Property: Authentication Persistence Round-Trip', () => {
    * storing the credentials via the API store and then reading them back
    * SHALL return the same access token value.
    */
-  it('round-trips access token through store and localStorage', () => {
-    fc.assert(
+  it('round-trips access token through store and localStorage', async () => {
+    await fc.assert(
       fc.property(
         serverAddressArb,
         successfulAuthResultArb,
@@ -150,8 +150,8 @@ describe('Property: Authentication Persistence Round-Trip', () => {
    * For any successful authentication with user info,
    * storing and reading back SHALL preserve userId and username.
    */
-  it('round-trips user info through store', () => {
-    fc.assert(
+  it('round-trips user info through store', async () => {
+    await fc.assert(
       fc.property(
         serverAddressArb,
         authResultWithUserInfoArb,
@@ -177,8 +177,8 @@ describe('Property: Authentication Persistence Round-Trip', () => {
    * For any successful authentication with server version,
    * storing and reading back SHALL preserve the server version.
    */
-  it('round-trips server version through store', () => {
-    fc.assert(
+  it('round-trips server version through store', async () => {
+    await fc.assert(
       fc.property(
         serverAddressArb,
         fc.record<AuthResult>({
@@ -211,8 +211,8 @@ describe('Property: Authentication Persistence Round-Trip', () => {
    * For any failed authentication result (success: false),
    * storeAuthResult SHALL NOT modify the store.
    */
-  it('does not store failed authentication results', () => {
-    fc.assert(
+  it('does not store failed authentication results', async () => {
+    await fc.assert(
       fc.property(
         serverAddressArb,
         fc.record<AuthResult>({
@@ -251,8 +251,8 @@ describe('Property: Authentication Persistence Round-Trip', () => {
    * For any successful authentication, the persisted state in localStorage
    * SHALL contain the access token for restoration on app reload.
    */
-  it('persists access token to localStorage for app reload', () => {
-    fc.assert(
+  it('persists access token to localStorage for app reload', async () => {
+    await fc.assert(
       fc.property(
         serverAddressArb,
         successfulAuthResultArb,

@@ -66,8 +66,8 @@ describe('Discovery Results Sorting', () => {
    * For any list of discovered servers with varying scores, the sorted result
    * SHALL have servers in descending order by score (highest score first).
    */
-  it('sorts servers by score in descending order', () => {
-    fc.assert(
+  it('sorts servers by score in descending order', async () => {
+    await fc.assert(
       fc.property(serverListArb, (servers) => {
         const sorted = sortServersByScore(servers)
 
@@ -89,8 +89,8 @@ describe('Discovery Results Sorting', () => {
   /**
    * Property: Sorting preserves all elements (no elements lost or duplicated).
    */
-  it('preserves all elements after sorting', () => {
-    fc.assert(
+  it('preserves all elements after sorting', async () => {
+    await fc.assert(
       fc.property(serverListArb, (servers) => {
         const sorted = sortServersByScore(servers)
 
@@ -117,8 +117,8 @@ describe('Discovery Results Sorting', () => {
   /**
    * Property: For servers with equal scores, HTTPS addresses come before HTTP.
    */
-  it('prefers HTTPS over HTTP for equal scores', () => {
-    fc.assert(
+  it('prefers HTTPS over HTTP for equal scores', async () => {
+    await fc.assert(
       fc.property(serverListArb, (servers) => {
         const sorted = sortServersByScore(servers)
 
@@ -151,8 +151,8 @@ describe('Discovery Results Sorting', () => {
   /**
    * Property: Sorting is idempotent (sorting twice gives same result).
    */
-  it('is idempotent - sorting twice gives same result', () => {
-    fc.assert(
+  it('is idempotent - sorting twice gives same result', async () => {
+    await fc.assert(
       fc.property(serverListArb, (servers) => {
         const sortedOnce = sortServersByScore(servers)
         const sortedTwice = sortServersByScore(sortedOnce)
@@ -181,8 +181,8 @@ describe('Discovery Results Sorting', () => {
   /**
    * Property: Single element array returns same element.
    */
-  it('returns same element for single-element array', () => {
-    fc.assert(
+  it('returns same element for single-element array', async () => {
+    await fc.assert(
       fc.property(serverInfoArb, (server) => {
         const result = sortServersByScore([server])
         expect(result.length).toBe(1)
@@ -197,8 +197,8 @@ describe('Discovery Results Sorting', () => {
   /**
    * Property: Original array is not mutated.
    */
-  it('does not mutate the original array', () => {
-    fc.assert(
+  it('does not mutate the original array', async () => {
+    await fc.assert(
       fc.property(serverListArb, (servers) => {
         // Create a deep copy of addresses and scores for comparison
         const originalAddresses = servers.map((s) => s.address)
@@ -220,8 +220,8 @@ describe('Discovery Results Sorting', () => {
    * Property: findBestServer is the head of the sorted list, or null when
    * there is nothing to choose from.
    */
-  it('picks the first sorted server as the best, or null for an empty list', () => {
-    fc.assert(
+  it('picks the first sorted server as the best, or null for an empty list', async () => {
+    await fc.assert(
       fc.property(serverListArb, (servers) => {
         const best = findBestServer(servers)
         if (servers.length === 0) {

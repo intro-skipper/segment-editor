@@ -16,8 +16,8 @@ describe('Exponential Backoff Calculation', () => {
    * Property: Backoff delay is always positive
    * For any attempt number and configuration, the delay SHALL be > 0.
    */
-  it('always returns a positive delay', () => {
-    fc.assert(
+  it('always returns a positive delay', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 20 }),
         fc.integer({ min: 1, max: 10000 }),
@@ -35,8 +35,8 @@ describe('Exponential Backoff Calculation', () => {
    * Property: Backoff delay never exceeds maxDelay
    * For any attempt number, the delay SHALL not exceed maxDelay.
    */
-  it('never exceeds maxDelay', () => {
-    fc.assert(
+  it('never exceeds maxDelay', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 100 }),
         fc.integer({ min: 100, max: 1000 }),
@@ -55,8 +55,8 @@ describe('Exponential Backoff Calculation', () => {
    * For any attempt, the delay SHALL be within ±25% of the base exponential value,
    * capped at maxDelay.
    */
-  it('delay is within jitter bounds of exponential base', () => {
-    fc.assert(
+  it('delay is within jitter bounds of exponential base', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 10 }),
         fc.integer({ min: 100, max: 1000 }),
@@ -115,8 +115,8 @@ describe('Exponential Backoff Calculation', () => {
    * When called with only attempt number, default baseDelay=500 and maxDelay=8000
    * SHALL be used.
    */
-  it('uses correct default parameters', () => {
-    fc.assert(
+  it('uses correct default parameters', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 20 }), (attempt) => {
         const delay = calculateBackoffDelay(attempt)
 
@@ -132,8 +132,8 @@ describe('Exponential Backoff Calculation', () => {
    * Property: First attempt (attempt=0) is close to baseDelay
    * For attempt 0, the delay SHALL be approximately baseDelay (±25% jitter).
    */
-  it('first attempt delay is approximately baseDelay', () => {
-    fc.assert(
+  it('first attempt delay is approximately baseDelay', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 100, max: 5000 }),
         fc.integer({ min: 10000, max: 60000 }),
@@ -153,8 +153,8 @@ describe('Exponential Backoff Calculation', () => {
    * Property: High attempts are capped at maxDelay
    * For very high attempt numbers, the delay SHALL be capped at maxDelay.
    */
-  it('high attempts are capped at maxDelay', () => {
-    fc.assert(
+  it('high attempts are capped at maxDelay', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 20, max: 100 }),
         fc.integer({ min: 100, max: 1000 }),
@@ -175,8 +175,8 @@ describe('Exponential Backoff Calculation', () => {
    * Property: Delay is always a finite number
    * For any valid inputs, the delay SHALL be a finite number.
    */
-  it('always returns a finite number', () => {
-    fc.assert(
+  it('always returns a finite number', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 50 }),
         fc.integer({ min: 1, max: 10000 }),
