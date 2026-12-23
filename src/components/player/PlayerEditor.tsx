@@ -228,7 +228,7 @@ function useRenderPlayerEditor({
 
   // If the user tried to leave during an in-flight save and the save then
   // completed (local edits cleared, nothing dirty anymore), let the pending
-  // navigation continue instead of leaving a stale "discard" prompt open.
+  // navigation continue instead of leaving a stale prompt open.
   React.useLayoutEffect(() => {
     if (blocker.status === 'blocked' && !isDirty) {
       proceedBlockedNavigation()
@@ -556,6 +556,8 @@ function useRenderPlayerEditor({
           discard()
           blocker.proceed?.()
         }}
+        // The effect above leaves once nothing is unsaved.
+        onSaveAndLeave={() => void save()}
       />
 
       <EditorActionBar

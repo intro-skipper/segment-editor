@@ -4,7 +4,8 @@
  * SegmentDeleteConfirmDialog from SegmentEditDialog.
  */
 
-import type { ReactNode } from 'react'
+import { useRef } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -24,6 +25,7 @@ function EditorAlertDialog({
   onDismiss,
   title,
   description,
+  initialFocus,
   children,
 }: {
   open: boolean
@@ -31,6 +33,8 @@ function EditorAlertDialog({
   onDismiss: () => void
   title: ReactNode
   description: ReactNode
+  /** The first button unless set. */
+  initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }) {
   return (
@@ -40,7 +44,7 @@ function EditorAlertDialog({
         if (!nextOpen) onDismiss()
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent initialFocus={initialFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -90,7 +94,7 @@ export function ImportSegmentsDialog({
 /**
  * Navigation guard shown while edits are unsaved. During an in-flight save
  * the only exits are "stay" and "leave" (the save finishes in the
- * background); otherwise leaving discards the local edits.
+ * background). A failed save brings the first choice back.
  */
 export function UnsavedChangesDialog({
   open,
@@ -98,14 +102,17 @@ export function UnsavedChangesDialog({
   onStay,
   onLeave,
   onDiscardAndLeave,
+  onSaveAndLeave,
 }: {
   open: boolean
   isSaving: boolean
   onStay: () => void
   onLeave: () => void
   onDiscardAndLeave: () => void
+  onSaveAndLeave: () => void
 }) {
   const { t } = useTranslation()
+  const primaryRef = useRef<HTMLButtonElement>(null)
 
   return (
     <EditorAlertDialog
@@ -114,7 +121,7 @@ export function UnsavedChangesDialog({
       title={
         isSaving
           ? t('editor.saveInProgressTitle', 'Save in progress')
-          : t('editor.unsavedTitle', 'Discard unsaved changes?')
+          : t('editor.unsavedTitle')
       }
       description={
         isSaving
@@ -122,12 +129,19 @@ export function UnsavedChangesDialog({
               'editor.saveInProgressDescription',
               'Your segment edits are still being saved. If you leave now, the save will finish in the background.',
             )
-          : t(
-              'editor.unsavedDescription',
-              'You have unsaved segment edits. They will be lost if you leave.',
-            )
+          : t('editor.unsavedDescription')
       }
+      initialFocus={primaryRef}
     >
+      {!isSaving && (
+        <AlertDialogAction
+          variant="destructive"
+          className="sm:me-auto"
+          onClick={onDiscardAndLeave}
+        >
+          {t('editor.discard')}
+        </AlertDialogAction>
+      )}
       <AlertDialogCancel onClick={onStay}>
         {isSaving ? t('editor.stay', 'Stay') : t('common.cancel', 'Cancel')}
       </AlertDialogCancel>
@@ -136,12 +150,12 @@ export function UnsavedChangesDialog({
         // the existing segments before recreating them, so an abort between
         // the two phases would wipe the item's segments remotely. Leaving
         // lets the in-flight save finish in the background.
-        <AlertDialogAction onClick={onLeave}>
+        <AlertDialogAction ref={primaryRef} onClick={onLeave}>
           {t('editor.leave', 'Leave')}
         </AlertDialogAction>
       ) : (
-        <AlertDialogAction variant="destructive" onClick={onDiscardAndLeave}>
-          {t('editor.discardAndLeave', 'Discard & leave')}
+        <AlertDialogAction ref={primaryRef} onClick={onSaveAndLeave}>
+          {t('editor.saveAndLeave')}
         </AlertDialogAction>
       )}
     </EditorAlertDialog>
