@@ -78,7 +78,7 @@ export default defineConfig({
             },
             {
               name: 'media-vendor',
-              test: /[\\/]node_modules[\\/]blurhash[\\/]/,
+              test: /[\\/]node_modules[\\/]fast-blurhash[\\/]/,
             },
             {
               name: 'hls-vendor',
