@@ -5,6 +5,7 @@
  */
 
 import type JASSUB from 'jassub'
+import defaultFontUrl from 'jassub/dist/default.woff2?url'
 import type { SubtitleTrackInfo } from '../tracks'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { getCredentials } from '@/services/jellyfin'
@@ -123,7 +124,9 @@ export async function createJassubRenderer(
     track.index,
     track.format.toLowerCase() === 'ssa' ? 'ssa' : 'ass',
   )
-  const fonts = getEmbeddedFonts(item, mediaSourceId)
+  // JASSUB would load its default font only once a line needs it, and does not
+  // draw that line again when the font arrives.
+  const fonts = [...getEmbeddedFonts(item, mediaSourceId), defaultFontUrl]
   const timeOffset = calcTimeOffset(transcodingOffsetTicks, userOffset)
 
   // Reuse the preloaded dynamic import when available. First ASS subtitle
@@ -182,6 +185,22 @@ export async function createJassubRenderer(
 
   let destroyed = false
 
+  // JASSUB draws when the browser presents a new video frame, and a paused
+  // video presents none. A reloading video has no size yet, on which JASSUB
+  // would throw, but presents a frame once it has loaded.
+  const drawPausedFrame = () => {
+    if (!video.paused || video.videoWidth === 0) return
+    instance
+      .manualRender({
+        mediaTime: video.currentTime,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        expectedDisplayTime: performance.now(),
+      })
+      .catch(console.error)
+  }
+  drawPausedFrame()
+
   return {
     instance,
     destroy: () => {
@@ -197,6 +216,7 @@ export async function createJassubRenderer(
       if (destroyed) return
       try {
         instance.timeOffset = calcTimeOffset(ticks, offset)
+        drawPausedFrame()
       } catch {
         // Ignore
       }
