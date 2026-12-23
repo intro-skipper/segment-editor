@@ -37,8 +37,8 @@ describe('API Operation Notifications', () => {
    * For any message and optional description, showNotification with type 'positive'
    * SHALL call toast.success with the correct parameters.
    */
-  it('positive notifications trigger toast.success', () => {
-    fc.assert(
+  it('positive notifications trigger toast.success', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 200 }),
         fc.option(fc.string({ minLength: 1, maxLength: 500 }), {
@@ -73,8 +73,8 @@ describe('API Operation Notifications', () => {
    * For any message and optional description, showNotification with type 'negative'
    * SHALL call toast.error with the correct parameters.
    */
-  it('negative notifications trigger toast.error', () => {
-    fc.assert(
+  it('negative notifications trigger toast.error', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 200 }),
         fc.option(fc.string({ minLength: 1, maxLength: 500 }), {
@@ -107,8 +107,8 @@ describe('API Operation Notifications', () => {
    * For any message and optional description, showSuccess SHALL
    * trigger a positive notification via toast.success.
    */
-  it('showSuccess triggers toast.success', () => {
-    fc.assert(
+  it('showSuccess triggers toast.success', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 200 }),
         fc.option(fc.string({ minLength: 1, maxLength: 500 }), {
@@ -137,8 +137,8 @@ describe('API Operation Notifications', () => {
    * For any message and optional description, showError SHALL
    * trigger a negative notification via toast.error.
    */
-  it('showError triggers toast.error', () => {
-    fc.assert(
+  it('showError triggers toast.error', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1, maxLength: 200 }),
         fc.option(fc.string({ minLength: 1, maxLength: 500 }), {
@@ -167,7 +167,7 @@ describe('API Operation Notifications', () => {
    * For any notification type, showNotification SHALL call the
    * corresponding toast method.
    */
-  it('notification type mapping is consistent', () => {
+  it('notification type mapping is consistent', async () => {
     const typeMapping: Array<{
       type: NotificationType
       toastMethod: keyof typeof toast
@@ -178,7 +178,7 @@ describe('API Operation Notifications', () => {
       { type: 'info', toastMethod: 'info' },
     ]
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...typeMapping),
         fc.string({ minLength: 1, maxLength: 200 }),
@@ -205,8 +205,8 @@ describe('API Operation Notifications', () => {
    * For any notification without explicit duration, the default
    * duration of 4000ms SHALL be applied.
    */
-  it('applies default duration when not specified', () => {
-    fc.assert(
+  it('applies default duration when not specified', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom<NotificationType>(
           'positive',

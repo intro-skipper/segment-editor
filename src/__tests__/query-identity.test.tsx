@@ -74,14 +74,14 @@ const SERVER_B = 'http://b.example'
 const ITEM_ID = 'item'
 
 function signIn(serverAddress: string, userId?: string) {
-  act(() =>
+  act(() => {
     useApiStore.setState({
       serverAddress,
       userId,
       apiKey: 'token',
       validAuth: true,
-    }),
-  )
+    })
+  })
 }
 
 /** Holds every request until the returned release is called. */
@@ -248,7 +248,9 @@ describe('query identity', () => {
       itemsQueryOptions.detail(currentQueryIdentity(), ITEM_ID),
     )
 
-    act(() => useApiStore.setState({ apiKey: 'renewed-token' }))
+    act(() => {
+      useApiStore.setState({ apiKey: 'renewed-token' })
+    })
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(1)
     expect(onSwitch).not.toHaveBeenCalled()
@@ -287,9 +289,9 @@ describe('query identity', () => {
   })
 
   it('stays idle without valid auth and loads once signed in', async () => {
-    act(() =>
-      useApiStore.setState({ serverAddress: SERVER_A, validAuth: false }),
-    )
+    act(() => {
+      useApiStore.setState({ serverAddress: SERVER_A, validAuth: false })
+    })
     const { result } = renderQuery(() => useItem(ITEM_ID))
 
     expect(result.current.fetchStatus).toBe('idle')

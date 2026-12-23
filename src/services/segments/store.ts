@@ -62,6 +62,16 @@ const toServerSegment = (segment: Segment): MediaSegmentDto => ({
   EndTicks: secondsToTicks(segment.endSeconds),
 })
 
+/** Same types and times in any order. The server may assign its own Ids. */
+const isSameContent = (
+  a: Array<MediaSegmentDto>,
+  b: Array<MediaSegmentDto>,
+): boolean => {
+  const keys = (segments: Array<MediaSegmentDto>) =>
+    segments.map((s) => `${s.Type}:${s.StartTicks}:${s.EndTicks}`).toSorted()
+  return keys(a).join() === keys(b).join()
+}
+
 const toSnapshot = (
   segments: Array<MediaSegmentDto>,
   version: SegmentVersion,
@@ -104,41 +114,47 @@ export function readSegments(
   itemId: string,
   options?: ApiOptions,
 ): Promise<SegmentSnapshot> {
-  const timeout = options?.timeout ?? API_CONFIG.SEGMENT_TIMEOUT_MS
-  return withServer(async (server) => {
-    try {
-      let etag: string | undefined
-      const data = await jellyfinFetchJson<
-        Array<MediaSegmentDto> | { Items?: Array<MediaSegmentDto> }
-      >({
-        ...server,
-        endpoint: editorEndpoint(itemId),
-        method: 'GET',
-        signal: options?.signal,
-        timeout,
-        onResponse: (response) => {
-          etag = response.headers.get('ETag') ?? undefined
-        },
-      })
-      const segments = Array.isArray(data) ? data : (data.Items ?? [])
-      return toSnapshot(
-        segments,
-        etag ? { kind: 'bulk', etag } : { kind: 'legacy' },
-      )
-    } catch (error) {
-      const { status } = AppError.from(error)
-      if (status !== 404 && status !== 405) throw error
-    }
+  return withServer((server) => readFrom(server, itemId, options), options)
+}
 
-    const data = await jellyfinFetchJson<{ Items?: Array<MediaSegmentDto> }>({
+async function readFrom(
+  server: Server,
+  itemId: string,
+  options?: ApiOptions,
+): Promise<SegmentSnapshot> {
+  const timeout = options?.timeout ?? API_CONFIG.SEGMENT_TIMEOUT_MS
+  try {
+    let etag: string | undefined
+    const data = await jellyfinFetchJson<
+      Array<MediaSegmentDto> | { Items?: Array<MediaSegmentDto> }
+    >({
       ...server,
-      endpoint: coreEndpoint(itemId),
+      endpoint: editorEndpoint(itemId),
       method: 'GET',
       signal: options?.signal,
       timeout,
+      onResponse: (response) => {
+        etag = response.headers.get('ETag') ?? undefined
+      },
     })
-    return toSnapshot(data.Items ?? [], { kind: 'legacy' })
-  }, options)
+    const segments = Array.isArray(data) ? data : (data.Items ?? [])
+    return toSnapshot(
+      segments,
+      etag ? { kind: 'bulk', etag } : { kind: 'legacy' },
+    )
+  } catch (error) {
+    const { status } = AppError.from(error)
+    if (status !== 404 && status !== 405) throw error
+  }
+
+  const data = await jellyfinFetchJson<{ Items?: Array<MediaSegmentDto> }>({
+    ...server,
+    endpoint: coreEndpoint(itemId),
+    method: 'GET',
+    signal: options?.signal,
+    timeout,
+  })
+  return toSnapshot(data.Items ?? [], { kind: 'legacy' })
 }
 
 /**
@@ -192,6 +208,15 @@ async function putSegments(
     )
   } catch (error) {
     if (AppError.from(error).status !== 412) throw error
+    // The ETag is also stale when this PUT was applied but its reply was lost.
+    const current = await readFrom(server, itemId)
+    // Only the editor endpoint shows every segment.
+    if (
+      current.version.kind === 'bulk' &&
+      isSameContent(current.segments.map(toServerSegment), body)
+    ) {
+      return current
+    }
     throw new AppError(
       'Segments changed on the server since they were loaded. Your edits are kept; save again to replace them.',
       ErrorCodes.CONFLICT,
