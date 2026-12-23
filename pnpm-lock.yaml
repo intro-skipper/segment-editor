@@ -38,15 +38,15 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.171.0
         version: 1.171.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      blurhash:
-        specifier: ^2.0.5
-        version: 2.0.5
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      fast-blurhash:
+        specifier: ^1.2.0
+        version: 1.2.0
       hls.js:
         specifier: ^1.7.5
         version: 1.7.5
@@ -2189,9 +2189,6 @@ packages:
     peerDependencies:
       react: '>=17.0.1'
 
-  blurhash@2.0.5:
-    resolution: {integrity: sha512-cRygWd7kGBQO3VEhPiTgq4Wc43ctsM+o46urrmPOiuAe+07fzlSB9OJVdpgDL0jPqXUVQ9ht7aq7kxOeJHRK+w==}
-
   brace-expansion@5.1.6:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
@@ -2524,6 +2521,9 @@ packages:
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
+
+  fast-blurhash@1.2.0:
+    resolution: {integrity: sha512-wm3mTgQCR75eYb3I/QpsV8JNElZXv5jJCI5qTsPzypHRVXbCiYMozewXlYp/V28jDUM5NCYCsTZVJaHAs/oMVA==}
 
   fast-check@5.0.1:
     resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
@@ -5557,8 +5557,6 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  blurhash@2.0.5: {}
-
   brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
@@ -5891,6 +5889,8 @@ snapshots:
       yoctocolors: 2.2.0
 
   expect-type@1.4.0: {}
+
+  fast-blurhash@1.2.0: {}
 
   fast-check@5.0.1:
     dependencies:

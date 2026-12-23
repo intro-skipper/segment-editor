@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { decode } from 'blurhash'
+import { decodeBlurHash } from 'fast-blurhash'
 import { ImageOff } from 'lucide-react'
 
 import type { BaseItemDto } from '@/types/jellyfin'
@@ -35,11 +35,12 @@ function decodeBlurhashToDataUrl(
   if (cached) return cached
 
   try {
-    const pixels = decode(blurhash, width, height)
+    const pixels = decodeBlurHash(blurhash, width, height)
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
-    const ctx = canvas.getContext('2d')
+    // Keeps the canvas off the GPU: toDataURL would wait on a readback per image.
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return null
 
     const imageData = ctx.createImageData(width, height)
