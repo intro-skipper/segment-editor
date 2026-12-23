@@ -35,13 +35,9 @@ export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes]
  * Security: Used to sanitize error messages before display.
  */
 const SENSITIVE_PATTERNS = [
-  /token[=:]["']?[^"'\s]+["']?/gi,
-  /apikey[=:]["']?[^"'\s]+["']?/gi,
-  /api_key[=:]["']?[^"'\s]+["']?/gi,
-  /password[=:]["']?[^"'\s]+["']?/gi,
-  /authorization[=:]["']?[^"'\s]+["']?/gi,
+  // First, because the next pattern would redact only the word "Bearer".
   /bearer\s+[^\s]+/gi,
-  /MediaBrowser\s+Token="[^"]+"/gi,
+  /(?:token|api_?key|password|authorization)\s*[=:]\s*["']?[^"'\s]+["']?/gi,
 ]
 
 /**

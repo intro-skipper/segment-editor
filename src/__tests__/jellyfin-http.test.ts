@@ -80,6 +80,11 @@ describe('jellyfin http helper', () => {
       '"End is too early, token=abc"',
       'End is too early, [REDACTED]',
     ],
+    [
+      'a string with a spaced token',
+      '"End is too early, authorization: Bearer abc"',
+      'End is too early, [REDACTED]',
+    ],
     ['problem details', '{"title":"Validation failed"}', 'Request failed'],
     ['an empty JSON string', '""', 'Request failed'],
     ['nothing', '', 'Request failed'],
