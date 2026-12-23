@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next'
 import type { BaseItemDto } from '@/types/jellyfin'
 import type { PlaybackStrategy } from '@/services/video/api'
 import {
@@ -87,7 +88,7 @@ export interface PlaybackSnapshot {
 export interface PlaybackHost {
   /** Direct play gave way to HLS within one load: the fallback or a transcoded audio track. */
   onSwitchedToTranscode?: () => void
-  t: (key: string) => string
+  t: (key: ParseKeys) => string
 }
 
 /** One (item, media source) load. Async work re-checks it is still current after every await. */
@@ -733,7 +734,7 @@ export class PlaybackEngine<
 
   private error(
     type: VideoPlayerErrorType,
-    messageKey: string,
+    messageKey: ParseKeys,
     recoverable = true,
   ): VideoPlayerError {
     return { type, message: this.host.t(messageKey), recoverable }

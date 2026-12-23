@@ -71,20 +71,17 @@ export function ImportSegmentsDialog({
     <EditorAlertDialog
       open={open}
       onDismiss={onDismiss}
-      title={t('editor.importTitle', 'Import Segments')}
-      description={t(
-        'editor.importDescription',
-        `You have ${shownCount} existing segments. Would you like to replace them or merge with the imported segments?`,
-      )}
+      title={t('editor.importTitle')}
+      description={t('editor.importDescription', { count: shownCount })}
     >
       <AlertDialogCancel onClick={onDismiss}>
         {t('common.cancel', 'Cancel')}
       </AlertDialogCancel>
       <AlertDialogAction variant="outline" onClick={onMerge}>
-        {t('editor.importMerge', 'Merge')}
+        {t('editor.importMerge')}
       </AlertDialogAction>
       <AlertDialogAction onClick={onReplace}>
-        {t('editor.importReplace', 'Replace')}
+        {t('editor.importReplace')}
       </AlertDialogAction>
     </EditorAlertDialog>
   )

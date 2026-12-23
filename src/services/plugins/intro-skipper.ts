@@ -87,7 +87,11 @@ interface IntroSkipperImportResult {
   skipped: number
   /** Event types the payload used that this importer does not recognise. */
   unknownTypes: Array<string>
-  error?: string
+  /** The translation key saying why there are no segments. */
+  error?:
+    | 'editor.clipboardEmpty'
+    | 'editor.clipboardNotJson'
+    | 'editor.clipboardNoSegments'
 }
 
 /** Intro Skipper's event names and the segment types a copy writes. */
@@ -175,7 +179,7 @@ export function introSkipperClipboardTextToSegments(
       segments: [],
       skipped: 0,
       unknownTypes: [],
-      error: 'Clipboard is empty',
+      error: 'editor.clipboardEmpty',
     }
 
   let parsed: JsonValue
@@ -186,7 +190,7 @@ export function introSkipperClipboardTextToSegments(
       segments: [],
       skipped: 0,
       unknownTypes: [],
-      error: 'Clipboard is not valid JSON',
+      error: 'editor.clipboardNotJson',
     }
   }
 
@@ -242,8 +246,7 @@ export function introSkipperClipboardTextToSegments(
         segments: segments.sort(sortSegmentsByStart),
         skipped,
         unknownTypes: [],
-        error:
-          segments.length === 0 ? 'No importable markers found' : undefined,
+        error: segments.length === 0 ? 'editor.clipboardNoSegments' : undefined,
       }
     }
   }
@@ -261,7 +264,7 @@ export function introSkipperClipboardTextToSegments(
       segments: [],
       skipped: 0,
       unknownTypes: [],
-      error: 'Clipboard JSON has no events',
+      error: 'editor.clipboardNoSegments',
     }
   }
 
@@ -312,7 +315,7 @@ export function introSkipperClipboardTextToSegments(
     segments: segments.sort(sortSegmentsByStart),
     skipped,
     unknownTypes: [...unknownTypesSet],
-    error: segments.length === 0 ? 'No importable events found' : undefined,
+    error: segments.length === 0 ? 'editor.clipboardNoSegments' : undefined,
   }
 }
 

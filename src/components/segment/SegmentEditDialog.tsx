@@ -9,7 +9,6 @@ import { formatTime } from '@/lib/time-utils'
 import {
   buildSegmentFromFormValues,
   clampTimeText,
-  createSegmentFormSchema,
   getSegmentDraftState,
   getSegmentFormDefaults,
   getSegmentTimeBounds,
@@ -97,13 +96,10 @@ function SegmentEditDialogContent({
 
   const form = useForm({
     defaultValues: getSegmentFormDefaults(segment),
-    validators: {
-      onSubmit: createSegmentFormSchema(runtimeSeconds),
-    },
     onSubmit: ({ value }) => {
       const result = buildSegmentFromFormValues(segment, value, runtimeSeconds)
-      if (!result.success) return
-      onSave(result.segment)
+      if (result === null) return
+      onSave(result)
       handleClose()
     },
   })
@@ -321,7 +317,7 @@ function SegmentEditDialogContent({
                 role="alert"
                 className="text-sm text-destructive text-center col-span-full"
               >
-                {validation.error ?? t('validation.StartEnd')}
+                {t(validation.error)}
               </p>
             )}
           </div>
@@ -334,7 +330,7 @@ function SegmentEditDialogContent({
                 className="flex-1 sm:flex-none"
               >
                 <Copy className="size-4" />
-                Copy
+                {t('editor.copy')}
               </Button>
               <Button
                 variant="destructive"
@@ -342,7 +338,7 @@ function SegmentEditDialogContent({
                 className="flex-1 sm:flex-none"
               >
                 <Trash2 className="size-4" />
-                Delete
+                {t('editor.delete')}
               </Button>
             </div>
             <div className="flex gap-2 w-full sm:w-auto order-1 sm:order-2">

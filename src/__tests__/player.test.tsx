@@ -541,7 +541,7 @@ describe('PlayerEditor playback', () => {
     playAt(video, 42)
     fireEvent.click(button('Play or pause video'))
 
-    openMenu('Video version')
+    openMenu('editor.videoVersion')
     fireEvent.click(menuItem('Extended'))
     await act(settle)
 

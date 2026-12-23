@@ -220,7 +220,7 @@ function SegmentSkipOverlay({
 }: SegmentSkipOverlayProps) {
   const { t } = useTranslation()
   const label = t('player.skipSegment', {
-    type: t(`segmentType.${segment.type}`),
+    type: t(`segmentType.${segment.type ?? 'Unknown'}`),
   })
 
   return (

@@ -215,7 +215,7 @@ describe('SegmentSlider TanStack Form migration', () => {
     )
     fireEvent.change(startInput, { target: { value: '25' } })
 
-    await screen.findByText('Start time must be less than end time')
+    await screen.findByText('validation.startNotBeforeEnd')
     fireEvent.blur(startInput)
 
     // Blur restores the last committed valid value (original start = 10)

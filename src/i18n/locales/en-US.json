@@ -26,7 +26,8 @@
       "progressLabel": "Video progress",
       "videoProgress": "{{current}} of {{total}}",
       "muted": "Audio muted"
-    }
+    },
+    "playerSettings": "Player settings"
   },
   "login": {
     "connect": "Connect to Server",
@@ -94,7 +95,8 @@
     "selectLibraryButton": "Browse {{name}} library",
     "showing": "Showing {{start}}-{{end}} of {{total}}",
     "noItems": "No items found",
-    "perPage": "Items per page"
+    "perPage": "Items per page",
+    "loadError": "Unable to load media items"
   },
   "editor": {
     "videoVersion": "Video version",
@@ -125,7 +127,35 @@
     "setStartToBeginning": "Set start to beginning",
     "setEndToDuration": "Set end to duration",
     "segmentCount_one": "{{count}} segment",
-    "segmentCount_other": "{{count}} segments"
+    "segmentCount_other": "{{count}} segments",
+    "saved": "All segments saved",
+    "saveFailed": "Save segments failed",
+    "saveRetry": "Please try again",
+    "saveConflict": "Segments changed on the server since they were loaded. Your edits are kept; save again to replace them.",
+    "savePartial": "Only some of the changes were saved. Your edits are kept; save again to finish.",
+    "clipboardEmpty": "Clipboard is empty",
+    "clipboardNotJson": "Clipboard is not valid JSON",
+    "clipboardNoSegments": "No importable segments found",
+    "imported_one": "Imported {{count}} segment",
+    "imported_other": "Imported {{count}} segments",
+    "importReplaced_one": "Replaced with {{count}} segment",
+    "importReplaced_other": "Replaced with {{count}} segments",
+    "importAdded_one": "Added {{count}} segment",
+    "importAdded_other": "Added {{count}} segments",
+    "importSkipped": "{{count}} skipped",
+    "importUnknownTypes": "unknown: {{types}}",
+    "importTitle": "Import Segments",
+    "importDescription_one": "You have {{count}} existing segment. Would you like to replace it or merge with the imported segments?",
+    "importDescription_other": "You have {{count}} existing segments. Would you like to replace them or merge with the imported segments?",
+    "importMerge": "Merge",
+    "importReplace": "Replace",
+    "copy": "Copy",
+    "copyAll": "Copy all",
+    "copiedAllAsJson": "Copied all segments as JSON",
+    "copyFailed": "Clipboard access denied",
+    "setStartTime": "Set start from player",
+    "setEndTime": "Set end from player",
+    "delete": "Delete"
   },
   "yes": "Yes",
   "no": "No",
@@ -145,7 +175,12 @@
     }
   },
   "validation": {
-    "StartEnd": "Start is always before End"
+    "startNotNumber": "Start time must be a valid number",
+    "endNotNumber": "End time must be a valid number",
+    "startNegative": "Start time cannot be negative",
+    "endNegative": "End time cannot be negative",
+    "startNotBeforeEnd": "Start time must be less than end time",
+    "endAfterMedia": "End time exceeds media duration"
   },
   "close": "Close",
   "back": "Back",
@@ -155,7 +190,10 @@
     "something_went_wrong": "Something went wrong",
     "generic_description": "An unexpected error occurred. Please try again.",
     "feature_error": "{{feature}} Error",
-    "feature_description": "This feature encountered an error. You can try again or navigate elsewhere."
+    "feature_description": "This feature encountered an error. You can try again or navigate elsewhere.",
+    "unauthorized": "Authentication required",
+    "forbidden": "Access denied",
+    "notFound": "Resource not found"
   },
   "common": {
     "cancel": "Cancel",
@@ -268,7 +306,9 @@
     "clear": "Clear search",
     "results": "Search results",
     "no_results": "No results found",
-    "start_typing": "Start typing to search..."
+    "start_typing": "Start typing to search...",
+    "includeEpisodes": "Include episodes in search results",
+    "includeEpisodesLabel": "Episodes"
   },
   "settings": {
     "open": "Open settings",
@@ -283,10 +323,12 @@
       "enabled": "Enabled - sync position and watched status",
       "disabled": "Disabled - keep playback private",
       "description": "When enabled, Jellyfin can show Now Playing, save resume position, and mark media as played."
-    }
+    },
+    "privacyPolicy": "Privacy Policy"
   },
   "navigation": {
-    "back": "Go back"
+    "back": "Go back",
+    "home": "Go to library"
   },
   "segmentType": {
     "Intro": "Intro",

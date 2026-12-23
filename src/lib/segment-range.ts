@@ -73,14 +73,21 @@ export function placeRange(
   }
 }
 
+/** The translation key saying why a range is unusable. */
+export type RangeErrorKey =
+  | 'validation.startNegative'
+  | 'validation.endNegative'
+  | 'validation.startNotBeforeEnd'
+  | 'validation.endAfterMedia'
+
 /** Why a typed or imported range is unusable, or null when it is usable. */
 export function rangeError(
   { start, end }: SegmentRange,
   rules: RangeRules,
-): string | null {
-  if (start < 0) return 'Start time cannot be negative'
-  if (end < 0) return 'End time cannot be negative'
-  if (start >= end) return 'Start time must be less than end time'
-  if (end > maxEndSeconds(rules)) return 'End time exceeds media duration'
+): RangeErrorKey | null {
+  if (start < 0) return 'validation.startNegative'
+  if (end < 0) return 'validation.endNegative'
+  if (start >= end) return 'validation.startNotBeforeEnd'
+  if (end > maxEndSeconds(rules)) return 'validation.endAfterMedia'
   return null
 }

@@ -10,8 +10,8 @@ export type SupportedLocale = (typeof supportedLocales)[number]
 
 const resources = {
   'en-US': { translation: enUS },
-  de: { translation: de },
-  fr: { translation: fr },
+  de: { translation: de satisfies typeof enUS },
+  fr: { translation: fr satisfies typeof enUS },
 }
 
 /**

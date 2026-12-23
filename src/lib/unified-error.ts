@@ -152,6 +152,9 @@ const STATUS_MAP = {
   { code: ErrorCode; message: string; recoverable: boolean }
 >
 
+/** The message of a rejected request that the server did not explain. */
+export const REQUEST_FAILED = 'Request failed'
+
 export class AppError extends Error {
   readonly name = 'AppError'
 
@@ -236,7 +239,7 @@ export class AppError extends Error {
       )
     if (status >= 400)
       return new AppError(
-        reason === undefined ? 'Request failed' : sanitizeErrorMessage(reason),
+        reason === undefined ? REQUEST_FAILED : sanitizeErrorMessage(reason),
         ErrorCodes.VALIDATION_ERROR,
         false,
         status,

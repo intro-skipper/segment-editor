@@ -26,7 +26,8 @@
       "progressLabel": "Videofortschritt",
       "videoProgress": "{{current}} von {{total}}",
       "muted": "Audio stummgeschaltet"
-    }
+    },
+    "playerSettings": "Player-Einstellungen"
   },
   "login": {
     "connect": "Mit Server verbinden",
@@ -94,7 +95,8 @@
     "selectLibraryButton": "{{name}}-Bibliothek durchsuchen",
     "showing": "Zeige {{start}}–{{end}} von {{total}}",
     "noItems": "Keine Elemente gefunden",
-    "perPage": "Elemente pro Seite"
+    "perPage": "Elemente pro Seite",
+    "loadError": "Medienelemente konnten nicht geladen werden"
   },
   "editor": {
     "videoVersion": "Videoversion",
@@ -125,7 +127,35 @@
     "setStartToBeginning": "Start auf Anfang setzen",
     "setEndToDuration": "Ende auf Dauer setzen",
     "segmentCount_one": "{{count}} Segment",
-    "segmentCount_other": "{{count}} Segmente"
+    "segmentCount_other": "{{count}} Segmente",
+    "saved": "Alle Segmente gespeichert",
+    "saveFailed": "Segmente konnten nicht gespeichert werden",
+    "saveRetry": "Bitte versuche es erneut",
+    "saveConflict": "Die Segmente wurden auf dem Server geändert, seit sie geladen wurden. Deine Änderungen bleiben erhalten. Speichere erneut, um sie zu ersetzen.",
+    "savePartial": "Nur ein Teil der Änderungen wurde gespeichert. Deine Änderungen bleiben erhalten. Speichere erneut, um den Rest zu speichern.",
+    "clipboardEmpty": "Die Zwischenablage ist leer",
+    "clipboardNotJson": "Die Zwischenablage enthält kein gültiges JSON",
+    "clipboardNoSegments": "Keine importierbaren Segmente gefunden",
+    "imported_one": "{{count}} Segment importiert",
+    "imported_other": "{{count}} Segmente importiert",
+    "importReplaced_one": "Durch {{count}} Segment ersetzt",
+    "importReplaced_other": "Durch {{count}} Segmente ersetzt",
+    "importAdded_one": "{{count}} Segment hinzugefügt",
+    "importAdded_other": "{{count}} Segmente hinzugefügt",
+    "importSkipped": "{{count}} übersprungen",
+    "importUnknownTypes": "unbekannt: {{types}}",
+    "importTitle": "Segmente importieren",
+    "importDescription_one": "Es ist bereits {{count}} Segment vorhanden. Möchtest du es ersetzen oder mit den importierten Segmenten zusammenführen?",
+    "importDescription_other": "Es sind bereits {{count}} Segmente vorhanden. Möchtest du sie ersetzen oder mit den importierten Segmenten zusammenführen?",
+    "importMerge": "Zusammenführen",
+    "importReplace": "Ersetzen",
+    "copy": "Kopieren",
+    "copyAll": "Alle kopieren",
+    "copiedAllAsJson": "Alle Segmente als JSON kopiert",
+    "copyFailed": "Zugriff auf die Zwischenablage verweigert",
+    "setStartTime": "Start vom Player übernehmen",
+    "setEndTime": "Ende vom Player übernehmen",
+    "delete": "Löschen"
   },
   "yes": "Ja",
   "no": "Nein",
@@ -145,7 +175,12 @@
     }
   },
   "validation": {
-    "StartEnd": "Start liegt immer vor dem Ende"
+    "startNotNumber": "Die Startzeit muss eine gültige Zahl sein",
+    "endNotNumber": "Die Endzeit muss eine gültige Zahl sein",
+    "startNegative": "Die Startzeit darf nicht negativ sein",
+    "endNegative": "Die Endzeit darf nicht negativ sein",
+    "startNotBeforeEnd": "Die Startzeit muss vor der Endzeit liegen",
+    "endAfterMedia": "Die Endzeit liegt nach dem Ende des Mediums"
   },
   "close": "Schließen",
   "back": "Zurück",
@@ -155,7 +190,10 @@
     "something_went_wrong": "Etwas ist schiefgelaufen",
     "generic_description": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
     "feature_error": "{{feature}} Fehler",
-    "feature_description": "Diese Funktion hat einen Fehler verursacht. Du kannst es erneut versuchen oder woanders hin navigieren."
+    "feature_description": "Diese Funktion hat einen Fehler verursacht. Du kannst es erneut versuchen oder woanders hin navigieren.",
+    "unauthorized": "Anmeldung erforderlich",
+    "forbidden": "Zugriff verweigert",
+    "notFound": "Ressource nicht gefunden"
   },
   "common": {
     "cancel": "Abbrechen",
@@ -268,7 +306,9 @@
     "clear": "Suche löschen",
     "results": "Suchergebnisse",
     "no_results": "Keine Ergebnisse gefunden",
-    "start_typing": "Zum Suchen tippen..."
+    "start_typing": "Zum Suchen tippen...",
+    "includeEpisodes": "Episoden in Suchergebnisse aufnehmen",
+    "includeEpisodesLabel": "Episoden"
   },
   "settings": {
     "open": "Einstellungen öffnen",
@@ -283,10 +323,12 @@
       "enabled": "Aktiviert - Position und Gesehen-Status synchronisieren",
       "disabled": "Deaktiviert - Wiedergabe privat halten",
       "description": "Wenn aktiviert, kann Jellyfin \"Aktuelle Wiedergabe\" anzeigen, die Fortsetzungsposition speichern und Medien als gesehen markieren."
-    }
+    },
+    "privacyPolicy": "Datenschutzerklärung"
   },
   "navigation": {
-    "back": "Zurück"
+    "back": "Zurück",
+    "home": "Zur Bibliothek"
   },
   "segmentType": {
     "Intro": "Intro",

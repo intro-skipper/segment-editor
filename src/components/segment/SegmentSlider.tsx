@@ -633,15 +633,11 @@ export function SegmentSlider({
   }
 
   const handleCopy = async () => {
-    const nextSegment = buildSegmentFromFormValues(
-      segment,
-      formValues,
-      runtimeSeconds,
-    )
-    const resolvedSegment = nextSegment.success ? nextSegment.segment : segment
+    const copied =
+      buildSegmentFromFormValues(segment, formValues, runtimeSeconds) ?? segment
     try {
       await navigator.clipboard.writeText(
-        segmentsToIntroSkipperClipboardText([resolvedSegment]),
+        segmentsToIntroSkipperClipboardText([copied]),
       )
       showNotification({
         type: 'positive',
@@ -1043,7 +1039,7 @@ export function SegmentSlider({
           role="alert"
         >
           <span className="size-1.5 rounded-full bg-destructive" />
-          {validation.error ?? t('validation.StartEnd')}
+          {t(validation.error)}
         </p>
       )}
     </div>
