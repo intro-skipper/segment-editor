@@ -113,18 +113,20 @@ export function UnsavedChangesDialog({
 }) {
   const { t } = useTranslation()
   const primaryRef = useRef<HTMLButtonElement>(null)
+  // A finished save closes the dialog, which keeps its text while it fades.
+  const showSaving = useValueWhileOpen(open, isSaving)
 
   return (
     <EditorAlertDialog
       open={open}
       onDismiss={onStay}
       title={
-        isSaving
+        showSaving
           ? t('editor.saveInProgressTitle', 'Save in progress')
           : t('editor.unsavedTitle')
       }
       description={
-        isSaving
+        showSaving
           ? t(
               'editor.saveInProgressDescription',
               'Your segment edits are still being saved. If you leave now, the save will finish in the background.',
@@ -133,7 +135,7 @@ export function UnsavedChangesDialog({
       }
       initialFocus={primaryRef}
     >
-      {!isSaving && (
+      {!showSaving && (
         <AlertDialogAction
           variant="destructive"
           className="sm:me-auto"
@@ -143,9 +145,9 @@ export function UnsavedChangesDialog({
         </AlertDialogAction>
       )}
       <AlertDialogCancel onClick={onStay}>
-        {isSaving ? t('editor.stay', 'Stay') : t('common.cancel', 'Cancel')}
+        {showSaving ? t('editor.stay', 'Stay') : t('common.cancel', 'Cancel')}
       </AlertDialogCancel>
-      {isSaving ? (
+      {showSaving ? (
         // Cancelling the save is not safe: for older providers it deletes
         // the existing segments before recreating them, so an abort between
         // the two phases would wipe the item's segments remotely. Leaving

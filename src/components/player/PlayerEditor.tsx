@@ -546,7 +546,7 @@ function useRenderPlayerEditor({
       />
 
       <UnsavedChangesDialog
-        open={blocker.status === 'blocked'}
+        open={blocker.status === 'blocked' && isDirty}
         isSaving={isSaving}
         onStay={() => blocker.reset?.()}
         onLeave={() => blocker.proceed?.()}
