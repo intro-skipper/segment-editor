@@ -23,7 +23,7 @@ import { elementAt, lookup } from '@/lib/utils'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { placeRange } from '@/lib/segment-range'
 import { showError, showSuccess } from '@/lib/notifications'
-import { AppError, ErrorCodes } from '@/lib/unified-error'
+import { AppError, ErrorCodes, REQUEST_FAILED } from '@/lib/unified-error'
 import { handleQueryError } from '@/hooks/queries/query-error-handling'
 
 const SAVE_ERROR_KEYS = {
@@ -247,8 +247,10 @@ export function useSegmentEditSession(
       const key = error.recoverable
         ? 'editor.saveRetry'
         : lookup(SAVE_ERROR_KEYS, error.code)
-      // Without a key, the message is the server's own explanation.
-      showError(t('editor.saveFailed'), key ? t(key) : error.message)
+      // Without a key, the message is the server's own explanation, if it gave one.
+      const explanation =
+        error.message === REQUEST_FAILED ? undefined : error.message
+      showError(t('editor.saveFailed'), key ? t(key) : explanation)
     },
     onSettled: (_saved, _error, { identity: savedAs, itemId: id }) => {
       void queryClient.invalidateQueries({

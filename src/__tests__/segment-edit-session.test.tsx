@@ -283,6 +283,19 @@ describe('segment edit session', () => {
     expect(types(server.stored())).toEqual(['Recap'])
   })
 
+  it('adds no English detail to a save the server rejects without a reason', async () => {
+    const server = fakeSegmentServer({ itemId: ITEM_ID, bulk: true })
+    const { result } = await renderLoadedSession()
+    act(() => result.current.importSegments([INTRO], 'replace'))
+    server.fail('PUT', 400)
+    await act(() => result.current.save())
+
+    expect(showErrorMock).toHaveBeenCalledWith(
+      'Save segments failed',
+      undefined,
+    )
+  })
+
   it('words a failed save in the chosen language', async () => {
     const server = fakeSegmentServer({ itemId: ITEM_ID, bulk: true })
     const { result } = await renderLoadedSession()
