@@ -16,8 +16,8 @@ describe('Tick/Second Conversion Round-Trip', () => {
    * For any non-negative tick value, converting to seconds and back should
    * produce a value within acceptable precision (1ms = 10,000 ticks).
    */
-  it('round-trips ticks through seconds', () => {
-    fc.assert(
+  it('round-trips ticks through seconds', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER }),
         (ticks) => {
@@ -36,8 +36,8 @@ describe('Tick/Second Conversion Round-Trip', () => {
    * For any non-negative seconds value, converting to ticks and back should
    * produce an equivalent value within floating-point precision.
    */
-  it('round-trips seconds through ticks', () => {
-    fc.assert(
+  it('round-trips seconds through ticks', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 86400, noNaN: true, noDefaultInfinity: true }),
         (seconds) => {
@@ -68,8 +68,8 @@ describe('Tick/Second Conversion Round-Trip', () => {
    * Property: Conversion maintains ordering
    * For any two tick values where a < b, their converted seconds should maintain a < b.
    */
-  it('maintains ordering after conversion', () => {
-    fc.assert(
+  it('maintains ordering after conversion', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: Math.floor(Number.MAX_SAFE_INTEGER / 2) }),
         fc.integer({ min: 1, max: Math.floor(Number.MAX_SAFE_INTEGER / 2) }),

@@ -32,8 +32,8 @@ const validSegmentArb = fc.record({
 })
 
 describe('Zod Schema Validation Round-Trip', () => {
-  it('parses valid segments and produces equivalent objects', () => {
-    fc.assert(
+  it('parses valid segments and produces equivalent objects', async () => {
+    await fc.assert(
       fc.property(validSegmentArb, (segment) => {
         const result = MediaSegmentSchema.safeParse(segment)
         if (!result.success) return false
@@ -51,8 +51,8 @@ describe('Zod Schema Validation Round-Trip', () => {
     )
   })
 
-  it('parsing is idempotent - parsing twice produces same result', () => {
-    fc.assert(
+  it('parsing is idempotent - parsing twice produces same result', async () => {
+    await fc.assert(
       fc.property(validSegmentArb, (segment) => {
         const firstParse = MediaSegmentSchema.safeParse(segment)
         if (!firstParse.success) return false
@@ -72,10 +72,10 @@ describe('Zod Schema Validation Round-Trip', () => {
     )
   })
 
-  it('rejects invalid segment types', () => {
+  it('rejects invalid segment types', async () => {
     const invalidTypes = ['intro', 'INTRO', 'invalid', '', 'Other', 123, null]
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...invalidTypes),
         ticksArb,
@@ -93,8 +93,8 @@ describe('Zod Schema Validation Round-Trip', () => {
     )
   })
 
-  it('rejects negative tick values', () => {
-    fc.assert(
+  it('rejects negative tick values', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: -1 }),
         ticksArb,
@@ -117,8 +117,8 @@ describe('Zod Schema Validation Round-Trip', () => {
     )
   })
 
-  it('rejects objects missing required fields', () => {
-    fc.assert(
+  it('rejects objects missing required fields', async () => {
+    await fc.assert(
       fc.property(uuidArb, ticksArb, segmentTypeArb, (id, ticks, type) => {
         const result1 = MediaSegmentSchema.safeParse({
           Id: id,
@@ -142,7 +142,7 @@ describe('Zod Schema Validation Round-Trip', () => {
     )
   })
 
-  it('rejects invalid UUID format for Id field', () => {
+  it('rejects invalid UUID format for Id field', async () => {
     const invalidUuids = [
       'not-a-uuid',
       '12345',
@@ -151,7 +151,7 @@ describe('Zod Schema Validation Round-Trip', () => {
       '',
     ]
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...invalidUuids),
         ticksArb,
@@ -171,10 +171,10 @@ describe('Zod Schema Validation Round-Trip', () => {
     )
   })
 
-  it('rejects non-numeric tick values', () => {
+  it('rejects non-numeric tick values', async () => {
     const nonNumericValues = ['100', '0', null, undefined, {}, [], true]
 
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.constantFrom(...nonNumericValues),
         segmentTypeArb,

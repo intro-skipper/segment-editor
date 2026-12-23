@@ -126,8 +126,8 @@ describe('Authentication Failure Recovery', () => {
 })
 
 describe('Wizard Schema Validation', () => {
-  it('reports an address error for blank discovery submissions', () => {
-    fc.assert(
+  it('reports an address error for blank discovery submissions', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom('', ' ', '   ', '\t\n'), (address) => {
         const result = ConnectionDiscoverSchema.safeParse({
           address,
@@ -148,8 +148,8 @@ describe('Wizard Schema Validation', () => {
     )
   })
 
-  it('reports the selected server requirement during auth submit', () => {
-    fc.assert(
+  it('reports the selected server requirement during auth submit', async () => {
+    await fc.assert(
       fc.property(fc.webUrl(), (apiKey) => {
         const result = ConnectionAuthSchema.safeParse({
           address: 'demo.local',
@@ -192,8 +192,8 @@ describe('Error Code Mapping', () => {
     expect(error.recoverable).toBe(false)
   })
 
-  it('maps 5xx status to SERVER_ERROR code', () => {
-    fc.assert(
+  it('maps 5xx status to SERVER_ERROR code', async () => {
+    await fc.assert(
       fc.property(fc.integer({ max: 599, min: 500 }), (status) => {
         const error = AppError.fromStatus(status)
         expect(error.code).toBe(ErrorCodes.SERVER_ERROR)
