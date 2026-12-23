@@ -113,7 +113,7 @@ pnpm build:plugin
 ```
 
 - Output: `dist-plugin/`
-- Uses relative asset URLs so it works under a Jellyfin base URL, with a stable entry filename plus hashed chunks/assets for cache-safe embedding.
+- Uses relative asset URLs so it works under a Jellyfin base URL. Every file in `assets/` has a hash in its name, so an update is never mixed with cached files.
 
 ## Hosting notes
 
