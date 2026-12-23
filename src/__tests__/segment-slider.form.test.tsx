@@ -186,6 +186,26 @@ describe('SegmentSlider TanStack Form migration', () => {
     })
   })
 
+  it.each([
+    ['minutes and seconds', '22:11', 1331],
+    ['a decimal comma', '22:11,5', 1331.5],
+  ])('accepts a time typed with %s', async (_format, typed, end) => {
+    const { onUpdate } = renderSlider(createSegment({ endSeconds: 1500 }), {
+      runtimeSeconds: 2000,
+    })
+
+    fireEvent.change(getEndInput(), { target: { value: typed } })
+    fireEvent.blur(getEndInput())
+
+    await waitFor(() => {
+      expect(onUpdate).toHaveBeenCalledWith({
+        end,
+        id: 'segment-1',
+        start: 10,
+      })
+    })
+  })
+
   it('reverts invalid typed input to the last valid value on blur without committing', async () => {
     const { onUpdate } = renderSlider()
 

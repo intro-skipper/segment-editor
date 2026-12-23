@@ -35,13 +35,9 @@ export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes]
  * Security: Used to sanitize error messages before display.
  */
 const SENSITIVE_PATTERNS = [
-  /token[=:]["']?[^"'\s]+["']?/gi,
-  /apikey[=:]["']?[^"'\s]+["']?/gi,
-  /api_key[=:]["']?[^"'\s]+["']?/gi,
-  /password[=:]["']?[^"'\s]+["']?/gi,
-  /authorization[=:]["']?[^"'\s]+["']?/gi,
+  // First, because the next pattern would redact only the word "Bearer".
   /bearer\s+[^\s]+/gi,
-  /MediaBrowser\s+Token="[^"]+"/gi,
+  /(?:token|api_?key|password|authorization)\s*[=:]\s*["']?[^"'\s]+["']?/gi,
 ]
 
 /**
@@ -218,7 +214,12 @@ export class AppError extends Error {
     )
   }
 
-  static fromStatus(status: number, cause?: unknown): AppError {
+  /** `reason` is the server's own explanation, shown when the status has no fixed message. */
+  static fromStatus(
+    status: number,
+    cause?: unknown,
+    reason?: string,
+  ): AppError {
     const mapped = lookup(STATUS_MAP, status)
     if (mapped)
       return new AppError(
@@ -238,7 +239,7 @@ export class AppError extends Error {
       )
     if (status >= 400)
       return new AppError(
-        REQUEST_FAILED,
+        reason === undefined ? REQUEST_FAILED : sanitizeErrorMessage(reason),
         ErrorCodes.VALIDATION_ERROR,
         false,
         status,
