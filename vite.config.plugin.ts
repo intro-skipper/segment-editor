@@ -19,15 +19,6 @@ export default defineConfig(
       renderBuiltUrl: (filename, { hostType }) =>
         hostType === 'html' ? `../SegmentEditor/${filename}` : undefined,
     },
-    build: {
-      outDir: 'dist-plugin',
-      rolldownOptions: {
-        output: {
-          entryFileNames: 'assets/[name].js',
-          chunkFileNames: 'assets/[name]-[hash].js',
-          assetFileNames: 'assets/[name]-[hash][extname]',
-        },
-      },
-    },
+    build: { outDir: 'dist-plugin' },
   } satisfies UserConfig),
 )

@@ -111,6 +111,10 @@ function SegmentEditDialogContent({
     runtimeSeconds,
   )
   const duration = Math.max(0, draftRange.endSeconds - draftRange.startSeconds)
+  const types =
+    segment.type === 'Unknown'
+      ? [...SEGMENT_TYPES, segment.type]
+      : SEGMENT_TYPES
 
   const handleClose = () => {
     onClose()
@@ -195,12 +199,12 @@ function SegmentEditDialogContent({
                     <Select
                       value={String(field.state.value)}
                       onValueChange={(value) => {
-                        // The Select renders only SEGMENT_TYPES, so matching
+                        // The Select renders only these types, so matching
                         // recovers the domain type without asserting it.
-                        const type = SEGMENT_TYPES.find((it) => it === value)
+                        const type = types.find((it) => it === value)
                         if (type) field.handleChange(type)
                       }}
-                      items={SEGMENT_TYPES.map((type) => ({
+                      items={types.map((type) => ({
                         value: type,
                         label: t(`segmentType.${type}`, type),
                       }))}
@@ -209,7 +213,7 @@ function SegmentEditDialogContent({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {SEGMENT_TYPES.map((type) => (
+                        {types.map((type) => (
                           <SelectItem key={type} value={type}>
                             <div className="flex items-center gap-2">
                               <div
