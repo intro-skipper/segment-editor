@@ -36,6 +36,7 @@ import {
 } from '@tanstack/react-router'
 
 import { asElement } from './helpers/dom'
+import { fakeSegmentServer } from './helpers/fake-segment-server'
 import { isTranslationOptions, resolveTranslation } from './helpers/i18n-mock'
 import type { TranslationArg, TranslationOptions } from './helpers/i18n-mock'
 import {
@@ -206,6 +207,8 @@ const ASS_ITEM: BaseItemDto = {
 /** ITEM, 100 s long, in two versions of the same streams. */
 const TWO_VERSIONS: BaseItemDto = {
   ...ITEM,
+  // Saving accepts only a valid Jellyfin Id.
+  Id: '6872cc2e33a9909b7b2d07ab03abcb03',
   RunTimeTicks: 1_000_000_000,
   MediaSources: [
     { ...ITEM.MediaSources?.[0], Name: 'Theatrical' },
@@ -290,7 +293,7 @@ async function renderEditor({ strict = false } = {}) {
   )
   await screen.findByRole('button', { name: 'Minimize player' })
   const video = await mountedVideo(utils.container)
-  return { ...utils, video }
+  return { ...utils, router, video }
 }
 
 /**
@@ -669,6 +672,66 @@ describe('PlayerEditor playback', () => {
     expect(FakeHls.instances).toHaveLength(1)
     expect(startPlaybackStatus).toHaveBeenCalledTimes(1)
     expect(stopPlaybackStatus).not.toHaveBeenCalled()
+  })
+})
+
+describe('leaving PlayerEditor with an unsaved Intro', () => {
+  /** Tries to leave a new Intro, which asks first. */
+  async function leaveUnsavedIntro() {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
+    const { router } = await renderEditorWithIntro()
+    act(() => router.history.push('/next'))
+    const saveAndLeave = await screen.findByRole('button', {
+      name: 'editor.saveAndLeave',
+    })
+    return { server, saveAndLeave, path: () => router.state.location.pathname }
+  }
+
+  it('saves once and then leaves', async () => {
+    const { server, saveAndLeave, path } = await leaveUnsavedIntro()
+    // Enter must not discard, although Discard is the first button.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(saveAndLeave)
+    })
+
+    fireEvent.click(saveAndLeave)
+
+    await waitFor(() => {
+      expect(path()).toBe('/next')
+    })
+    expect(server.writes()).toEqual([
+      `POST MediaSegmentsApi/${TWO_VERSIONS.Id}`,
+    ])
+    expect(server.stored()).toMatchObject([{ type: 'Intro' }])
+  })
+
+  it('stays with the edits when the save fails', async () => {
+    const { server, saveAndLeave, path } = await leaveUnsavedIntro()
+    server.fail('POST', 400)
+    const release = server.hold('POST')
+    const start = asElement(
+      screen.getByLabelText('segment.start:'),
+      HTMLInputElement,
+    )
+    const typedStart = start.value
+
+    fireEvent.click(saveAndLeave)
+    await screen.findByRole('button', { name: 'Leave' })
+    // Holding Enter must not leave before the save has succeeded.
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('role')).toBe('alertdialog')
+    })
+    expect(server.writes()).toHaveLength(1)
+    release()
+    await screen.findByText('editor.unsavedTitle')
+
+    expect(path()).toBe('/')
+    expect(document.activeElement).toBe(button('editor.saveAndLeave'))
+    fireEvent.click(button('Cancel'))
+    expect(start.value).toBe(typedStart)
   })
 })
 

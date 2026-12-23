@@ -4,7 +4,8 @@
  * SegmentDeleteConfirmDialog from SegmentEditDialog.
  */
 
-import type { ReactNode } from 'react'
+import { useEffect, useRef } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -24,6 +25,8 @@ function EditorAlertDialog({
   onDismiss,
   title,
   description,
+  popupRef,
+  initialFocus,
   children,
 }: {
   open: boolean
@@ -31,6 +34,9 @@ function EditorAlertDialog({
   onDismiss: () => void
   title: ReactNode
   description: ReactNode
+  popupRef?: RefObject<HTMLDivElement | null>
+  /** The first button unless set. */
+  initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }) {
   return (
@@ -40,7 +46,7 @@ function EditorAlertDialog({
         if (!nextOpen) onDismiss()
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent ref={popupRef} initialFocus={initialFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
@@ -90,7 +96,7 @@ export function ImportSegmentsDialog({
 /**
  * Navigation guard shown while edits are unsaved. During an in-flight save
  * the only exits are "stay" and "leave" (the save finishes in the
- * background); otherwise leaving discards the local edits.
+ * background). A failed save brings the first choice back.
  */
 export function UnsavedChangesDialog({
   open,
@@ -98,40 +104,60 @@ export function UnsavedChangesDialog({
   onStay,
   onLeave,
   onDiscardAndLeave,
+  onSaveAndLeave,
 }: {
   open: boolean
   isSaving: boolean
   onStay: () => void
   onLeave: () => void
   onDiscardAndLeave: () => void
+  onSaveAndLeave: () => void
 }) {
   const { t } = useTranslation()
+  const popupRef = useRef<HTMLDivElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  // A finished save closes the dialog, which keeps its text while it fades.
+  const showSaving = useValueWhileOpen(open, isSaving)
+  // No button has the focus during a save, so that holding Enter on "Save &
+  // leave" cannot press "Leave" before the save has succeeded.
+  const focusRef = showSaving ? popupRef : saveRef
+  useEffect(() => {
+    focusRef.current?.focus()
+  }, [focusRef])
 
   return (
     <EditorAlertDialog
       open={open}
       onDismiss={onStay}
       title={
-        isSaving
+        showSaving
           ? t('editor.saveInProgressTitle', 'Save in progress')
-          : t('editor.unsavedTitle', 'Discard unsaved changes?')
+          : t('editor.unsavedTitle')
       }
       description={
-        isSaving
+        showSaving
           ? t(
               'editor.saveInProgressDescription',
               'Your segment edits are still being saved. If you leave now, the save will finish in the background.',
             )
-          : t(
-              'editor.unsavedDescription',
-              'You have unsaved segment edits. They will be lost if you leave.',
-            )
+          : t('editor.unsavedDescription')
       }
+      popupRef={popupRef}
+      initialFocus={focusRef}
     >
+      {!showSaving && (
+        <AlertDialogAction
+          variant="destructive"
+          className="sm:me-auto"
+          onClick={onDiscardAndLeave}
+        >
+          {t('editor.discard')}
+        </AlertDialogAction>
+      )}
       <AlertDialogCancel onClick={onStay}>
-        {isSaving ? t('editor.stay', 'Stay') : t('common.cancel', 'Cancel')}
+        {showSaving ? t('editor.stay', 'Stay') : t('common.cancel', 'Cancel')}
       </AlertDialogCancel>
-      {isSaving ? (
+      {showSaving ? (
         // Cancelling the save is not safe: for older providers it deletes
         // the existing segments before recreating them, so an abort between
         // the two phases would wipe the item's segments remotely. Leaving
@@ -140,8 +166,8 @@ export function UnsavedChangesDialog({
           {t('editor.leave', 'Leave')}
         </AlertDialogAction>
       ) : (
-        <AlertDialogAction variant="destructive" onClick={onDiscardAndLeave}>
-          {t('editor.discardAndLeave', 'Discard & leave')}
+        <AlertDialogAction ref={saveRef} onClick={onSaveAndLeave}>
+          {t('editor.saveAndLeave')}
         </AlertDialogAction>
       )}
     </EditorAlertDialog>
