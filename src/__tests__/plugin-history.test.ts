@@ -34,4 +34,15 @@ describe('createPluginHistory', () => {
     history.back()
     expect(history.location.pathname).toBe('/')
   })
+
+  it('stays on the first page without asking', () => {
+    const history = createPluginHistory('/')
+    const blockerFn = vi.fn()
+    history.block({ blockerFn })
+
+    history.back()
+
+    expect(blockerFn).not.toHaveBeenCalled()
+    expect(history.location.pathname).toBe('/')
+  })
 })

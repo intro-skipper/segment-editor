@@ -27,6 +27,8 @@ export function createPluginHistory(entry: string): RouterHistory {
     }
     goBack()
   }
-  history.back = () => void askThenGoBack()
+  history.back = () => {
+    if (history.canGoBack()) void askThenGoBack()
+  }
   return history
 }
