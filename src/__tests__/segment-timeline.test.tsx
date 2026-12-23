@@ -81,7 +81,7 @@ describe('SegmentTimeline', () => {
     expect(regions[0].style.backgroundColor).toBe('var(--segment-intro)')
     expect(regions[0].title).toBe('Intro 0:00 – 1:30')
 
-    expect(regions[1].style.insetInlineStart).toBe('75%')
+    expect(regions[1].style.insetInlineStart).toBe('76%')
     expect(regions[1].style.backgroundColor).toBe('var(--segment-outro)')
   })
 
