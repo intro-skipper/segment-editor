@@ -2,10 +2,10 @@ import { z } from 'zod'
 
 import type { Segment, ValidationResult } from '@/types/segment'
 import type { MediaSegmentType } from '@/types/jellyfin'
-import { SEGMENT_TYPES } from '@/lib/constants'
+import { MediaSegmentTypeSchema } from '@/lib/schemas'
 import { maxEndSeconds, rangeError } from '@/lib/segment-range'
 
-const SEGMENT_TIME_TEXT_REGEX = /^-?[\d:.eE+\- ]+$/
+const SEGMENT_TIME_TEXT_REGEX = /^-?[\d:.,eE+\- ]+$/
 const MAX_DECIMALS = 3
 const TIME_MULTIPLIERS = [1, 60, 3600] as const
 
@@ -96,7 +96,7 @@ function parseUncheckedTimeText(value: string): number {
   const parts = value.split(delimiter).filter(Boolean)
   if (parts.length > TIME_MULTIPLIERS.length) return Number.NaN
   return parts.reverse().reduce((sum, part, index) => {
-    const parsed = Number(part)
+    const parsed = Number(part.replace(',', '.'))
     if (!Number.isFinite(parsed)) return Number.NaN
     const multiplier = TIME_MULTIPLIERS[index]
     return sum + parsed * multiplier
@@ -152,7 +152,7 @@ function getSegmentDraftRange(
 export function createSegmentFormSchema(maxDuration?: number | null) {
   return z
     .object({
-      type: z.enum(SEGMENT_TYPES),
+      type: MediaSegmentTypeSchema,
       startText: z.string(),
       endText: z.string(),
     })

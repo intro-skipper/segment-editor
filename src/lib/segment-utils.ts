@@ -11,6 +11,12 @@ export { SEGMENT_TYPES }
 export const sortSegmentsByStart = (a: Segment, b: Segment): number =>
   a.startSeconds - b.startSeconds
 
+export const isSameSegment = (a: Segment, b: Segment): boolean =>
+  a.id === b.id &&
+  a.type === b.type &&
+  a.startSeconds === b.startSeconds &&
+  a.endSeconds === b.endSeconds
+
 const sortedSegmentsCache = new WeakMap<Array<Segment>, Array<Segment>>()
 
 /**

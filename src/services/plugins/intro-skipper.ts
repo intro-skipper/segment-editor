@@ -18,10 +18,6 @@ import type { Segment } from '@/types/segment'
 import { rangeError } from '@/lib/segment-range'
 import { generateUUID, sortSegmentsByStart } from '@/lib/segment-utils'
 
-type IntroSkipperEventType = 'SKIP_INTRO' | 'SKIP_RECAP' | 'END_CREDITS'
-
-type IntroSkipperExportEventType = 'Intro' | 'Recap' | 'Outro'
-
 /** An undecoded node of the clipboard JSON tree. */
 type JsonValue =
   | string
@@ -94,19 +90,18 @@ interface IntroSkipperImportResult {
   error?: string
 }
 
-interface IntroSkipperExportEvent {
-  startTimeMs: number
-  endTimeMs?: number
-  eventType: IntroSkipperExportEventType
-}
-
-type IntroSkipperExportPayload = Array<IntroSkipperExportEvent>
-
+/** Intro Skipper's event names and the segment types a copy writes. */
 const EVENT_TYPE_TO_SEGMENT_TYPE = {
   SKIP_INTRO: 'Intro',
   SKIP_RECAP: 'Recap',
   END_CREDITS: 'Outro',
-} satisfies Record<IntroSkipperEventType, MediaSegmentType>
+  INTRO: 'Intro',
+  OUTRO: 'Outro',
+  RECAP: 'Recap',
+  PREVIEW: 'Preview',
+  COMMERCIAL: 'Commercial',
+  UNKNOWN: 'Unknown',
+} satisfies Record<string, MediaSegmentType>
 
 /** True for a duration the caller actually knows. */
 const isUsableDuration = (seconds: number | undefined): seconds is number =>
@@ -117,48 +112,26 @@ const secondsToMs = (seconds: number): number => Math.round(seconds * 1000)
 
 const getEventTimingMs = (
   event: IntroSkipperEvent,
-  options?: {
-    eventType?: string
-    maxDurationSeconds?: number
-  },
+  type: MediaSegmentType,
+  maxDurationSeconds: number | undefined,
 ): { startMs: number; endMs: number } | null => {
   // Intentionally ignore `intervals` for import.
   const startMs = event.startTimeMs
   if (startMs === undefined) return null
+  if (event.endTimeMs !== undefined) return { startMs, endMs: event.endTimeMs }
 
-  const endMs = event.endTimeMs
-
-  // END_CREDITS typically runs until media end; if duration is known, use it.
-  if (endMs === undefined) {
-    const normalizedType = options?.eventType?.trim().toUpperCase() ?? ''
-    const maxDurationSeconds = options?.maxDurationSeconds
-
-    if (
-      normalizedType === 'END_CREDITS' &&
-      isUsableDuration(maxDurationSeconds)
-    ) {
-      return { startMs, endMs: maxDurationSeconds * 1000 }
-    }
-
-    return { startMs, endMs: startMs + 1000 }
-  }
-
-  return { startMs, endMs }
+  // An open-ended Outro runs until media end; if duration is known, use it.
+  return type === 'Outro' && isUsableDuration(maxDurationSeconds)
+    ? { startMs, endMs: maxDurationSeconds * 1000 }
+    : { startMs, endMs: startMs + 1000 }
 }
 
 const getEventSegmentType = (
   eventType: string | undefined,
-): MediaSegmentType | null => {
-  if (eventType === undefined) return null
-  const normalized = eventType.trim().toUpperCase()
-
-  // Support importing both Intro Skipper event types and MediaSegmentType strings
-  if (normalized === 'INTRO') return 'Intro'
-  if (normalized === 'RECAP') return 'Recap'
-  if (normalized === 'OUTRO') return 'Outro'
-
-  return lookup(EVENT_TYPE_TO_SEGMENT_TYPE, normalized) ?? null
-}
+): MediaSegmentType | undefined =>
+  eventType === undefined
+    ? undefined
+    : lookup(EVENT_TYPE_TO_SEGMENT_TYPE, eventType.trim().toUpperCase())
 
 const looksLikeSingleEventObject = (value: JsonRecord): boolean =>
   'startTimeMs' in value || 'endTimeMs' in value || 'eventType' in value
@@ -305,11 +278,6 @@ export function introSkipperClipboardTextToSegments(
 
     const event = decoded.data
     const type = getEventSegmentType(event.eventType)
-    const timing = getEventTimingMs(event, {
-      eventType: event.eventType,
-      maxDurationSeconds: options.maxDurationSeconds,
-    })
-
     if (!type) {
       skipped += 1
       // Track unknown event types for user feedback
@@ -318,6 +286,7 @@ export function introSkipperClipboardTextToSegments(
       continue
     }
 
+    const timing = getEventTimingMs(event, type, options.maxDurationSeconds)
     if (!timing) {
       skipped += 1
       continue
@@ -347,104 +316,33 @@ export function introSkipperClipboardTextToSegments(
   }
 }
 
-const toExportEventTypeForSegment = (
-  type: MediaSegmentType | null | undefined,
-): IntroSkipperExportEventType | null => {
-  if (type === 'Intro') return 'Intro'
-  if (type === 'Recap') return 'Recap'
-  if (type === 'Outro') return 'Outro'
-  return null
-}
-
-interface IntroSkipperExportResult {
-  payload: IntroSkipperExportPayload
-  excludedTypes: Array<MediaSegmentType>
-  excludedCount: number
-}
-
 function isValidImportedSegment(
   segment: Segment,
   maxDurationSeconds?: number,
 ): boolean {
+  // A copy rounds to milliseconds, so the media's own end can land just past
+  // it. The import places every range inside the media.
+  const runtimeSeconds = isUsableDuration(maxDurationSeconds)
+    ? maxDurationSeconds + msToSeconds(1)
+    : 0
   return (
     rangeError(
       { start: segment.startSeconds, end: segment.endSeconds },
-      { runtimeSeconds: maxDurationSeconds ?? 0 },
+      { runtimeSeconds },
     ) === null
   )
 }
 
-/**
- * Converts current UI segments into an Intro Skipper JSON payload.
- *
- * - Only exports: Intro, Recap, Outro
- * - Ignores: Preview, Commercial, Unknown
- * - END_CREDITS omits endTimeMs (it is assumed to run to the end)
- *
- * Returns the payload along with information about excluded segments.
- */
-export function segmentsToIntroSkipperPayload(
+/** The segments as JSON that introSkipperClipboardTextToSegments reads back. */
+export const segmentsToIntroSkipperClipboardText = (
   segments: Array<Segment>,
-): IntroSkipperExportResult {
-  const sorted = segments.toSorted(sortSegmentsByStart)
-  const events: Array<IntroSkipperExportEvent> = []
-  const excludedTypesSet = new Set<MediaSegmentType>()
-  let excludedCount = 0
-
-  for (const segment of sorted) {
-    const eventType = toExportEventTypeForSegment(segment.type)
-    if (!eventType) {
-      excludedCount += 1
-      if (segment.type) {
-        excludedTypesSet.add(segment.type)
-      }
-      continue
-    }
-
-    const startTimeMs = secondsToMs(segment.startSeconds)
-
-    if (eventType === 'Outro') {
-      events.push({
-        startTimeMs,
-        eventType,
-      })
-      continue
-    }
-
-    const endTimeMs = secondsToMs(segment.endSeconds)
-    events.push({
-      startTimeMs,
-      endTimeMs,
-      eventType,
-    })
-  }
-
-  return {
-    payload: events,
-    excludedTypes: [...excludedTypesSet],
-    excludedCount,
-  }
-}
-
-interface IntroSkipperClipboardResult {
-  text: string
-  excludedTypes: Array<MediaSegmentType>
-  excludedCount: number
-}
-
-/**
- * Creates clipboard-ready JSON text for Intro Skipper.
- * Uses tab indentation to match typical clipboard snippets.
- *
- * Returns the JSON text along with information about excluded segments.
- */
-export function segmentsToIntroSkipperClipboardText(
-  segments: Array<Segment>,
-): IntroSkipperClipboardResult {
-  const result = segmentsToIntroSkipperPayload(segments)
-  return {
-    text: JSON.stringify(result.payload, null, '\t'),
-    excludedTypes: result.excludedTypes,
-    excludedCount: result.excludedCount,
-  }
-}
+): string =>
+  JSON.stringify(
+    segments.toSorted(sortSegmentsByStart).map((segment) => ({
+      startTimeMs: secondsToMs(segment.startSeconds),
+      endTimeMs: secondsToMs(segment.endSeconds),
+      eventType: segment.type ?? 'Unknown',
+    })),
+    null,
+    '\t',
+  )

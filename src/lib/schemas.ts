@@ -22,7 +22,7 @@ const JellyfinIdSchema = z
 
 const ItemIdSchema = JellyfinIdSchema
 
-const MediaSegmentTypeSchema = z.enum([
+export const MediaSegmentTypeSchema = z.enum([
   'Intro',
   'Outro',
   'Preview',

@@ -640,8 +640,9 @@ export function SegmentSlider({
     )
     const resolvedSegment = nextSegment.success ? nextSegment.segment : segment
     try {
-      const result = segmentsToIntroSkipperClipboardText([resolvedSegment])
-      await navigator.clipboard.writeText(result.text)
+      await navigator.clipboard.writeText(
+        segmentsToIntroSkipperClipboardText([resolvedSegment]),
+      )
       showNotification({
         type: 'positive',
         message: t('editor.segmentCopiedToClipboard'),
@@ -922,10 +923,9 @@ export function SegmentSlider({
               {(field) => (
                 <Input
                   id={`segment-${segment.id}-start`}
-                  type="number"
-                  step={inputStep}
-                  min="0"
-                  max={Math.max(0, localEnd - MIN_SEGMENT_GAP)}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
                   value={String(field.state.value)}
                   onFocus={() => {
                     activeInputRef.current = 'start'
@@ -1002,10 +1002,9 @@ export function SegmentSlider({
               {(field) => (
                 <Input
                   id={`segment-${segment.id}-end`}
-                  type="number"
-                  step={inputStep}
-                  min={localStart + MIN_SEGMENT_GAP}
-                  max={runtimeSeconds}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
                   value={String(field.state.value)}
                   onFocus={() => {
                     activeInputRef.current = 'end'

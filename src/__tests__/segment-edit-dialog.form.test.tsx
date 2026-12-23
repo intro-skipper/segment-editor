@@ -43,9 +43,8 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('@/services/plugins/intro-skipper', () => ({
-  segmentsToIntroSkipperClipboardText: (segments: Array<Segment>) => ({
-    text: JSON.stringify(segments),
-  }),
+  segmentsToIntroSkipperClipboardText: (segments: Array<Segment>) =>
+    JSON.stringify(segments),
 }))
 
 vi.mock('@/lib/notifications', () => ({
@@ -181,6 +180,31 @@ describe('SegmentEditDialog TanStack Form migration', () => {
           startSeconds: 62.5,
           type: 'Intro',
         }),
+      )
+    })
+  })
+
+  it("keeps another provider's Unknown type when only its times change", async () => {
+    const onSave = vi.fn()
+
+    render(
+      <SegmentEditDialog
+        open
+        segment={createSegment({ type: 'Unknown' })}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+        onSave={onSave}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText('Start'), {
+      target: { value: '12' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save segment' }))
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ startSeconds: 12, type: 'Unknown' }),
       )
     })
   })
