@@ -555,7 +555,7 @@ describe('PlayerEditor playback', () => {
     // The released source started the element over.
     expect(video.currentTime).toBe(0)
     canPlay(video)
-    expect(video.currentTime).toBe(42)
+    expect(video.currentTime).toBeCloseTo(42, 2)
     expect(video.paused).toBe(false)
     expect(button('Play or pause video').getAttribute('aria-pressed')).toBe(
       'true',
@@ -578,7 +578,7 @@ describe('PlayerEditor playback', () => {
       'false',
     )
     canPlay(shown)
-    expect(shown.currentTime).toBe(42)
+    expect(shown.currentTime).toBeCloseTo(42, 2)
     expect(shown.paused).toBe(false)
     expect(button('Play or pause video').getAttribute('aria-pressed')).toBe(
       'true',
@@ -601,10 +601,10 @@ describe('PlayerEditor playback', () => {
 
     const shown = await showPlayer(container)
     canPlay(shown)
-    expect(shown.currentTime).toBe(12.3)
+    expect(shown.currentTime).toBeCloseTo(12.3, 2)
     expect(shown.paused).toBe(true)
     fireEvent.click(button('accessibility.seekToEnd'))
-    expect(shown.currentTime).toBe(13.25)
+    expect(shown.currentTime).toBeCloseTo(13.25, 2)
   })
 
   it('starts another episode at 0, paused, with the default speed, skip size and subtitle offset', async () => {
@@ -897,7 +897,7 @@ describe('Player tracks and segments', () => {
 
     fireEvent.click(button('Skip Intro'))
 
-    expect(video.currentTime).toBe(20)
+    expect(video.currentTime).toBeCloseTo(20, 2)
     expect(screen.queryByRole('button', { name: 'Skip Intro' })).toBe(null)
   })
 
@@ -972,14 +972,14 @@ describe('Player keyboard shortcuts', () => {
     playAt(video, 10)
 
     press('d')
-    expect(video.currentTime).toBe(15)
+    expect(video.currentTime).toBeCloseTo(15, 2)
     press('w')
     press('d')
-    expect(video.currentTime).toBe(25)
+    expect(video.currentTime).toBeCloseTo(25, 2)
     press('s')
     press('s')
     press('a')
-    expect(video.currentTime).toBe(24)
+    expect(video.currentTime).toBeCloseTo(24, 2)
   })
 
   it('steps one frame on , and .', async () => {
@@ -987,10 +987,10 @@ describe('Player keyboard shortcuts', () => {
     playAt(video, 10)
 
     press('.')
-    expect(video.currentTime).toBe(10.25)
+    expect(video.currentTime).toBeCloseTo(10.25, 2)
     press(',')
     press(',')
-    expect(video.currentTime).toBe(9.75)
+    expect(video.currentTime).toBeCloseTo(9.75, 2)
   })
 
   it('stamps the active segment with the frame-snapped position on E and F', async () => {

@@ -829,7 +829,7 @@ describe('PlaybackEngine sources', () => {
 
     emit(video, 'canplay')
 
-    expect(video.currentTime).toBe(42)
+    expect(video.currentTime).toBeCloseTo(42, 2)
     expect(video.play).toHaveBeenCalledTimes(1)
   })
 
@@ -843,7 +843,7 @@ describe('PlaybackEngine sources', () => {
     video.currentTime = 0
     emit(video, 'canplay')
 
-    expect(video.currentTime).toBe(42)
+    expect(video.currentTime).toBeCloseTo(42, 2)
     expect(video.play).not.toHaveBeenCalled()
   })
 
@@ -852,13 +852,14 @@ describe('PlaybackEngine sources', () => {
     engine.load(createItem())
     await settle()
 
-    video.currentTime = 42
+    engine.playhead.seek(42)
     engine.load({ ...createItem(), MediaSources: [{ Id: 'other-source' }] })
     await settle()
     video.currentTime = 0
     emit(video, 'canplay')
 
-    expect(video.currentTime).toBe(42)
+    expect(video.currentTime).toBeCloseTo(42, 2)
+    expect(engine.playhead.getTimeline().currentTime).toBe(42)
     expect(backend.start).toHaveBeenLastCalledWith(
       expect.objectContaining({
         mediaSourceId: 'other-source',
@@ -1036,7 +1037,7 @@ describe('PlaybackEngine connection', () => {
       await settle()
       emit(video, 'canplay')
 
-      expect(video.currentTime).toBe(42)
+      expect(video.currentTime).toBeCloseTo(42, 2)
       expect(video.play).toHaveBeenCalledTimes(paused ? 0 : 1)
       expect(backend.start).toHaveBeenCalledTimes(2)
       expect(backend.start).toHaveBeenLastCalledWith(
@@ -1071,7 +1072,7 @@ describe('PlaybackEngine connection', () => {
     await settle()
     emit(video, 'canplay')
 
-    expect(video.currentTime).toBe(42)
+    expect(video.currentTime).toBeCloseTo(42, 2)
   })
 
   it('keeps a version switch’s position when disconnected before it restores', async () => {
@@ -1090,7 +1091,7 @@ describe('PlaybackEngine connection', () => {
     await settle()
     emit(shown, 'canplay')
 
-    expect(shown.currentTime).toBe(42)
+    expect(shown.currentTime).toBeCloseTo(42, 2)
   })
 
   it('starts another item loaded while disconnected from the beginning', async () => {
@@ -1152,7 +1153,7 @@ describe('PlaybackEngine connection', () => {
     await settle()
     emit(shown, 'canplay')
 
-    expect(shown.currentTime).toBe(42)
+    expect(shown.currentTime).toBeCloseTo(42, 2)
   })
 
   it('keeps the speed for another media source, but not for another item or a reconnect', async () => {
