@@ -448,8 +448,8 @@ describe('Feature: direct-play-fallback, Property 3: Strategy Selection Correctn
    * Property: extractMediaSourceInfo returns correct structure
    * For any item with media sources, the extracted info should match
    */
-  it('extractMediaSourceInfo returns correct structure', () => {
-    fc.assert(
+  it('extractMediaSourceInfo returns correct structure', async () => {
+    await fc.assert(
       fc.property(
         uuidArb,
         fc.string({ minLength: 1, maxLength: 10 }),

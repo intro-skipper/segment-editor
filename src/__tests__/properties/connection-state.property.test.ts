@@ -32,8 +32,8 @@ describe('Connection State Management', () => {
    * For any combination of valid and auth boolean values,
    * setConnectionStatus should update the store correctly.
    */
-  it('setConnectionStatus updates state correctly', () => {
-    fc.assert(
+  it('setConnectionStatus updates state correctly', async () => {
+    await fc.assert(
       fc.property(fc.boolean(), fc.boolean(), (valid, auth) => {
         useApiStore.getState().setConnectionStatus(valid, auth)
 
@@ -50,8 +50,8 @@ describe('Connection State Management', () => {
   /**
    * Property: setServerVersion updates version correctly
    */
-  it('setServerVersion updates version correctly', () => {
-    fc.assert(
+  it('setServerVersion updates version correctly', async () => {
+    await fc.assert(
       fc.property(fc.stringMatching(/^\d+\.\d+\.\d+$/), (version) => {
         useApiStore.getState().setServerVersion(version)
 
@@ -68,8 +68,8 @@ describe('Connection State Management', () => {
    * Property: Connection state is independent of credentials
    * Setting credentials should not affect connection state.
    */
-  it('credential changes do not affect connection state', () => {
-    fc.assert(
+  it('credential changes do not affect connection state', async () => {
+    await fc.assert(
       fc.property(
         fc.webUrl(),
         fc.string({ minLength: 32, maxLength: 32 }),
