@@ -76,12 +76,8 @@ const requireParam = (value: string | null | undefined, name: string): void => {
 const DETAIL_FIELDS = [
   ItemFields.MediaStreams,
   ItemFields.MediaSources,
-  ItemFields.Overview,
-  ItemFields.People,
-  ItemFields.Genres,
   ItemFields.Chapters,
   ItemFields.Trickplay,
-  ItemFields.ProviderIds,
 ] as const
 
 const SORT_ASCENDING = [SortOrder.Ascending] as const
@@ -162,6 +158,7 @@ export async function getItemById(
       {
         ids: [itemId],
         fields: [...DETAIL_FIELDS],
+        enableUserData: false,
       },
       getRequestConfig(options),
     )
@@ -183,7 +180,7 @@ export async function getSeasons(
       {
         seriesId,
         isMissing: false,
-        fields: [ItemFields.ProviderIds],
+        enableUserData: false,
       },
       getRequestConfig(options),
     )
@@ -208,6 +205,7 @@ export async function getEpisodes(
         seriesId,
         seasonId,
         isMissing: false,
+        enableUserData: false,
         limit: options?.limit,
         startIndex: options?.startIndex,
       },
@@ -253,7 +251,7 @@ export async function getTracks(
         parentId: albumId,
         sortBy: ['ParentIndexNumber', 'IndexNumber'],
         sortOrder: [...SORT_ASCENDING],
-        fields: [ItemFields.MediaStreams, ItemFields.MediaSources],
+        enableUserData: false,
         limit: options?.limit,
         startIndex: options?.startIndex,
       },

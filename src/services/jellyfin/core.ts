@@ -6,10 +6,8 @@
 
 import { Jellyfin } from '@jellyfin/sdk'
 import {
-  getImageApi,
   getLibraryApi,
   getLibraryStructureApi,
-  getSearchApi,
   getSessionApi,
   getShowApi,
   getSystemApi,
@@ -157,9 +155,7 @@ function createTypedApis(api: Api): TypedApis {
     systemApi: getSystemApi(api),
     libraryApi: getLibraryApi(api),
     libraryStructureApi: getLibraryStructureApi(api),
-    imageApi: getImageApi(api),
     showApi: getShowApi(api),
-    searchApi: getSearchApi(api),
     sessionApi: getSessionApi(api),
   }
 }

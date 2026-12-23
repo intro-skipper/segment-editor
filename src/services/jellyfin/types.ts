@@ -6,10 +6,8 @@
 
 import type { Api } from '@jellyfin/sdk'
 import type {
-  getImageApi,
   getLibraryApi,
   getLibraryStructureApi,
-  getSearchApi,
   getSessionApi,
   getShowApi,
   getSystemApi,
@@ -30,9 +28,7 @@ export interface TypedApis {
   systemApi: ReturnType<typeof getSystemApi>
   libraryApi: ReturnType<typeof getLibraryApi>
   libraryStructureApi: ReturnType<typeof getLibraryStructureApi>
-  imageApi: ReturnType<typeof getImageApi>
   showApi: ReturnType<typeof getShowApi>
-  searchApi: ReturnType<typeof getSearchApi>
   sessionApi: ReturnType<typeof getSessionApi>
 }
 
