@@ -1,14 +1,14 @@
 import { defineConfig, mergeConfig } from 'vite'
 import type { UserConfig } from 'vite'
-import baseConfig, { pwaPlugin } from './vite.config'
+import baseConfig, { manifestLink } from './vite.config'
 
-const withoutPwa: UserConfig = {
+const withoutManifest: UserConfig = {
   ...baseConfig,
-  plugins: (baseConfig.plugins ?? []).filter((p) => p !== pwaPlugin),
+  plugins: (baseConfig.plugins ?? []).filter((p) => p !== manifestLink),
 }
 
 export default defineConfig(
-  mergeConfig(withoutPwa, {
+  mergeConfig(withoutManifest, {
     // A relative base makes JS and CSS resolve assets against their own URL,
     // so the bundle works under any Jellyfin base URL (e.g. `/jellyfin`).
     base: './',
