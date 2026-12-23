@@ -119,6 +119,7 @@
         "typescript/method-signature-style": ["error", "property"],
         "typescript/no-duplicate-enum-values": "error",
         "typescript/no-extra-non-null-assertion": "error",
+        "typescript/no-floating-promises": "error",
         "typescript/no-for-in-array": "error",
         "typescript/no-inferrable-types": [
           "error",

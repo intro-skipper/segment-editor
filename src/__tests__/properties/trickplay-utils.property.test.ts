@@ -48,8 +48,8 @@ describe('trickplay-utils', () => {
       expect(getBestTrickplayInfo({})).toBeNull()
     })
 
-    it('returns trickplay info for valid data', () => {
-      fc.assert(
+    it('returns trickplay info for valid data', async () => {
+      await fc.assert(
         fc.property(trickplayDataArb, (trickplay) => {
           const result = getBestTrickplayInfo(trickplay)
           expect(result).not.toBeNull()
@@ -193,8 +193,8 @@ describe('trickplay-utils', () => {
       expect(result?.offsetY).toBe(4 * 180)
     })
 
-    it('property: thumbnail index increases monotonically with time', () => {
-      fc.assert(
+    it('property: thumbnail index increases monotonically with time', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: 0, max: 1000, noNaN: true }),
           fc.float({ min: 0, max: 1000, noNaN: true }),
@@ -234,8 +234,8 @@ describe('trickplay-utils', () => {
       )
     })
 
-    it('property: offset is always within tile bounds', () => {
-      fc.assert(
+    it('property: offset is always within tile bounds', async () => {
+      await fc.assert(
         fc.property(
           fc.float({ min: 0, max: 5000, noNaN: true }),
           trickplayInfoArb,
@@ -321,8 +321,8 @@ describe('trickplay-utils', () => {
       expect(url).toContain('/Videos/')
     })
 
-    it('property: URL always contains required path segments', () => {
-      fc.assert(
+    it('property: URL always contains required path segments', async () => {
+      await fc.assert(
         fc.property(
           fc.webUrl(),
           fc.uuid(),
@@ -351,8 +351,8 @@ describe('trickplay-utils', () => {
       )
     })
 
-    it('property: URL never has double slashes at server/path boundary', () => {
-      fc.assert(
+    it('property: URL never has double slashes at server/path boundary', async () => {
+      await fc.assert(
         fc.property(
           // Generate server addresses with optional trailing slashes
           fc
