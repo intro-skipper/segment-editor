@@ -87,8 +87,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL uses static stream endpoint format
    * For any item ID, the URL should contain `/Videos/{itemId}/stream`
    */
-  it('uses static stream endpoint format /Videos/{itemId}/stream', () => {
-    fc.assert(
+  it('uses static stream endpoint format /Videos/{itemId}/stream', async () => {
+    await fc.assert(
       fc.property(directPlayOptionsArb, (options) => {
         const url = getDirectPlayUrl(options)
 
@@ -104,8 +104,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL includes DeviceId parameter
    * For any options, the URL should include the DeviceId query parameter
    */
-  it('includes DeviceId parameter', () => {
-    fc.assert(
+  it('includes DeviceId parameter', async () => {
+    await fc.assert(
       fc.property(directPlayOptionsArb, (options) => {
         const url = getDirectPlayUrl(options)
 
@@ -121,8 +121,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL includes authentication token
    * For any options, the URL should include the ApiKey query parameter
    */
-  it('includes authentication token (ApiKey)', () => {
-    fc.assert(
+  it('includes authentication token (ApiKey)', async () => {
+    await fc.assert(
       fc.property(directPlayOptionsArb, (options) => {
         const url = getDirectPlayUrl(options)
 
@@ -138,8 +138,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL includes StartTimeTicks when provided
    * When startTimeTicks is provided and > 0, it should be in the URL
    */
-  it('includes StartTimeTicks when provided and greater than 0', () => {
-    fc.assert(
+  it('includes StartTimeTicks when provided and greater than 0', async () => {
+    await fc.assert(
       fc.property(
         itemIdArb,
         fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
@@ -159,8 +159,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL does not include StartTimeTicks when zero or undefined
    * When startTimeTicks is 0 or undefined, it should not be in the URL
    */
-  it('does not include StartTimeTicks when zero or undefined', () => {
-    fc.assert(
+  it('does not include StartTimeTicks when zero or undefined', async () => {
+    await fc.assert(
       fc.property(
         itemIdArb,
         fc.constantFrom(undefined, 0),
@@ -180,8 +180,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL includes container when provided
    * When container is provided, it should be in the URL
    */
-  it('includes Container when provided', () => {
-    fc.assert(
+  it('includes Container when provided', async () => {
+    await fc.assert(
       fc.property(
         itemIdArb,
         fc.constantFrom('mp4', 'mkv', 'webm'),
@@ -201,8 +201,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL is parseable
    * For any options, the generated URL should be a valid URL
    */
-  it('generates a valid parseable URL', () => {
-    fc.assert(
+  it('generates a valid parseable URL', async () => {
+    await fc.assert(
       fc.property(directPlayOptionsArb, (options) => {
         const url = getDirectPlayUrl(options)
 
@@ -218,8 +218,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL includes Static=true parameter
    * For any options, the URL should include Static=true for direct play
    */
-  it('includes Static=true parameter for direct play', () => {
-    fc.assert(
+  it('includes Static=true parameter for direct play', async () => {
+    await fc.assert(
       fc.property(directPlayOptionsArb, (options) => {
         const url = getDirectPlayUrl(options)
 
@@ -235,8 +235,8 @@ describe('Feature: direct-play-fallback, Property 2: Direct Play URL Correctness
    * Property: URL includes MediaSourceId parameter
    * For any options, the URL should include MediaSourceId
    */
-  it('includes MediaSourceId parameter', () => {
-    fc.assert(
+  it('includes MediaSourceId parameter', async () => {
+    await fc.assert(
       fc.property(directPlayOptionsArb, (options) => {
         const url = getDirectPlayUrl(options)
 

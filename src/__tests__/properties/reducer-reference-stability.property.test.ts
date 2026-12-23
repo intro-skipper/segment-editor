@@ -28,8 +28,8 @@ describe('Reducer Reference Stability', () => {
   /**
    * Property: SKIP_TIME_CHANGE returns same reference when skipTimeIndex unchanged
    */
-  it('returns same reference for SKIP_TIME_CHANGE with unchanged index', () => {
-    fc.assert(
+  it('returns same reference for SKIP_TIME_CHANGE with unchanged index', async () => {
+    await fc.assert(
       fc.property(playerStateArb, (state) => {
         const action: PlayerAction = {
           type: 'SKIP_TIME_CHANGE',
@@ -45,8 +45,8 @@ describe('Reducer Reference Stability', () => {
   /**
    * Property: SKIP_TIME_CHANGE returns new reference when skipTimeIndex changes
    */
-  it('returns new reference for SKIP_TIME_CHANGE with changed index', () => {
-    fc.assert(
+  it('returns new reference for SKIP_TIME_CHANGE with changed index', async () => {
+    await fc.assert(
       fc.property(
         playerStateArb,
         fc.integer({ min: 0, max: SKIP_TIMES.length - 1 }),
@@ -85,8 +85,8 @@ describe('Reducer Reference Stability', () => {
   /**
    * Property: CYCLE_SKIP returns new reference when index can change
    */
-  it('returns new reference for CYCLE_SKIP when index changes', () => {
-    fc.assert(
+  it('returns new reference for CYCLE_SKIP when index changes', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: SKIP_TIMES.length - 1 }),
         (skipTimeIndex) => {

@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
   createBrowserHistory,
-  createMemoryHistory,
   createRouter,
 } from '@tanstack/react-router'
 
@@ -26,6 +25,7 @@ import {
   isPluginMode,
 } from './services/jellyfin/core'
 import { DesktopFallback } from './components/DesktopFallback'
+import { createPluginHistory } from './lib/plugin-history'
 import { installVitePreloadErrorHandler } from './lib/vite-preload-error'
 import { installViewTransitionAbortHandler } from './lib/view-transition-error'
 
@@ -60,7 +60,7 @@ const routerContext = { queryClient }
 const pluginMode = isPluginMode()
 
 const history = pluginMode
-  ? createMemoryHistory({ initialEntries: [PLUGIN_ROUTER_ENTRY] })
+  ? createPluginHistory(PLUGIN_ROUTER_ENTRY)
   : createBrowserHistory()
 // BASE_URL is `/` for the standalone build and `./` for the plugin build, where
 // resolving it against the page yields the mount point including any Jellyfin

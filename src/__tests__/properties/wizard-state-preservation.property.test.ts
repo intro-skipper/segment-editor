@@ -55,8 +55,8 @@ const validWizardValuesArb: fc.Arbitrary<ConnectionWizardFormValues> =
   })
 
 describe('Property: Wizard State Preservation', () => {
-  it('returns the expected previous step for each checkpoint', () => {
-    fc.assert(
+  it('returns the expected previous step for each checkpoint', async () => {
+    await fc.assert(
       fc.property(wizardStepArb, (step) => {
         expect(getPreviousStep(step)).toBe(
           {
@@ -79,8 +79,8 @@ describe('Property: Wizard State Preservation', () => {
     expect(canGoBack('success')).toBe(false)
   })
 
-  it('apiKey mode ignores hidden username and password drafts', () => {
-    fc.assert(
+  it('apiKey mode ignores hidden username and password drafts', async () => {
+    await fc.assert(
       fc.property(validWizardValuesArb, (values) => {
         const candidate: ConnectionWizardFormValues = {
           ...values,
@@ -98,8 +98,8 @@ describe('Property: Wizard State Preservation', () => {
     )
   })
 
-  it('userPass mode ignores hidden apiKey drafts', () => {
-    fc.assert(
+  it('userPass mode ignores hidden apiKey drafts', async () => {
+    await fc.assert(
       fc.property(validWizardValuesArb, (values) => {
         const candidate: ConnectionWizardFormValues = {
           ...values,

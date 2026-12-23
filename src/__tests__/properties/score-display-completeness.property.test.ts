@@ -52,8 +52,8 @@ describe('Score Display Mapping Completeness', () => {
    * For any valid RecommendedServerInfoScore enum value, getScoreDisplay
    * SHALL return a non-empty label string and a valid variant.
    */
-  it('returns non-empty label for all valid scores', () => {
-    fc.assert(
+  it('returns non-empty label for all valid scores', async () => {
+    await fc.assert(
       fc.property(validScoreArb, (score) => {
         const display = getScoreDisplay(score)
 
@@ -71,8 +71,8 @@ describe('Score Display Mapping Completeness', () => {
   /**
    * Property: Returns valid variant for all valid scores.
    */
-  it('returns valid variant for all valid scores', () => {
-    fc.assert(
+  it('returns valid variant for all valid scores', async () => {
+    await fc.assert(
       fc.property(validScoreArb, (score) => {
         const display = getScoreDisplay(score)
 
@@ -130,8 +130,8 @@ describe('Score Display Mapping Completeness', () => {
   /**
    * Property: Same score always returns same display (deterministic).
    */
-  it('is deterministic - same score returns same display', () => {
-    fc.assert(
+  it('is deterministic - same score returns same display', async () => {
+    await fc.assert(
       fc.property(validScoreArb, (score) => {
         const display1 = getScoreDisplay(score)
         const display2 = getScoreDisplay(score)

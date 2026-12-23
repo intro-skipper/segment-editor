@@ -80,9 +80,9 @@ describe('Locale Loading and Application', () => {
     originalLanguage = i18n.language
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     // Restore original language
-    i18n.changeLanguage(originalLanguage)
+    await i18n.changeLanguage(originalLanguage)
   })
 
   /**
@@ -90,8 +90,8 @@ describe('Locale Loading and Application', () => {
    * For any supported locale, after changing to that locale, i18n.t() should
    * return translations from the corresponding locale file.
    */
-  it('loads correct translations for any supported locale', () => {
-    fc.assert(
+  it('loads correct translations for any supported locale', async () => {
+    await fc.assert(
       fc.property(supportedLocaleArb, (locale) => {
         // Change to the selected locale
         void i18n.changeLanguage(locale)
@@ -119,8 +119,8 @@ describe('Locale Loading and Application', () => {
    * For any sequence of locale changes, the current locale should always
    * reflect the most recent change.
    */
-  it('reflects locale changes immediately', () => {
-    fc.assert(
+  it('reflects locale changes immediately', async () => {
+    await fc.assert(
       fc.property(
         fc.array(supportedLocaleArb, { minLength: 1, maxLength: 10 }),
         (localeSequence) => {
@@ -146,8 +146,8 @@ describe('Locale Loading and Application', () => {
    * For any translation key that exists in one locale, it should exist
    * in all supported locales.
    */
-  it('has consistent translation keys across all locales', () => {
-    fc.assert(
+  it('has consistent translation keys across all locales', async () => {
+    await fc.assert(
       fc.property(
         supportedLocaleArb,
         fc.constantFrom(...sampleTranslationKeys),
@@ -176,8 +176,8 @@ describe('Locale Loading and Application', () => {
    * For any two different locales, at least some translations should differ
    * (proving that different locale files are actually loaded).
    */
-  it('loads different translations for different locales', () => {
-    fc.assert(
+  it('loads different translations for different locales', async () => {
+    await fc.assert(
       fc.property(
         supportedLocaleArb,
         supportedLocaleArb,
