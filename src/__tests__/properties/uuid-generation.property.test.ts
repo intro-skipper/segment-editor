@@ -13,8 +13,8 @@ describe('UUID Generation Uniqueness', () => {
    * Property: Generated UUIDs are unique
    * For any batch of generated UUIDs, all values must be distinct.
    */
-  it('generates unique UUIDs in batch', () => {
-    fc.assert(
+  it('generates unique UUIDs in batch', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 10, max: 100 }), (count) => {
         const uuids = Array.from({ length: count }, () => generateUUID())
         const uniqueUuids = new Set(uuids)
@@ -28,8 +28,8 @@ describe('UUID Generation Uniqueness', () => {
    * Property: UUID structure is correct
    * Generated UUIDs must have the correct length and hyphen positions.
    */
-  it('generates UUIDs with correct structure', () => {
-    fc.assert(
+  it('generates UUIDs with correct structure', async () => {
+    await fc.assert(
       fc.property(fc.constant(null), () => {
         const uuid = generateUUID()
         // UUID format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx (36 chars)

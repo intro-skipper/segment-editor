@@ -37,8 +37,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment where startSeconds < endSeconds and both are non-negative,
    * the segment schema SHALL return { valid: true }.
    */
-  it('returns valid=true when startSeconds < endSeconds and both non-negative', () => {
-    fc.assert(
+  it('returns valid=true when startSeconds < endSeconds and both non-negative', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
         fc.integer({ min: 1, max: 1_000_000 }),
@@ -65,8 +65,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment where startSeconds > endSeconds, the segment schema SHALL
    * return { valid: false } with error message about start/end relationship.
    */
-  it('returns valid=false when startSeconds > endSeconds', () => {
-    fc.assert(
+  it('returns valid=false when startSeconds > endSeconds', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1_000_000 }),
         fc.integer({ min: 1, max: 1_000_000 }),
@@ -96,8 +96,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment where startSeconds === endSeconds, the segment schema SHALL
    * return { valid: false } with error message about start/end relationship.
    */
-  it('returns valid=false when startSeconds === endSeconds', () => {
-    fc.assert(
+  it('returns valid=false when startSeconds === endSeconds', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
         segmentTypeArb,
@@ -126,8 +126,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment with negative startSeconds, the segment schema SHALL
    * return { valid: false } with appropriate error message.
    */
-  it('returns valid=false when startSeconds is negative', () => {
-    fc.assert(
+  it('returns valid=false when startSeconds is negative', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: -1_000_000, max: -1 }),
         fc.integer({ min: 1, max: 1_000_000 }),
@@ -157,8 +157,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment with negative endSeconds (and non-negative startSeconds),
    * the segment schema SHALL return { valid: false } with appropriate error message.
    */
-  it('returns valid=false when endSeconds is negative', () => {
-    fc.assert(
+  it('returns valid=false when endSeconds is negative', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 100 }),
         fc.integer({ min: -1_000_000, max: -1 }),
@@ -188,8 +188,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment type, the validation logic SHALL behave consistently
    * based only on startSeconds and endSeconds values.
    */
-  it('validates consistently across all segment types', () => {
-    fc.assert(
+  it('validates consistently across all segment types', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1000 }),
         fc.integer({ min: 1001, max: 2000 }),
@@ -219,8 +219,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment with startSeconds just 1 less than endSeconds,
    * the segment schema SHALL return { valid: true }.
    */
-  it('accepts minimal valid gap (endSeconds = startSeconds + 1)', () => {
-    fc.assert(
+  it('accepts minimal valid gap (endSeconds = startSeconds + 1)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),
         segmentTypeArb,
@@ -245,8 +245,8 @@ describe('Segment Timestamp Validation', () => {
    * Property: Zero values are valid when properly ordered
    * For segment with startSeconds=0 and endSeconds>0, validation SHALL pass.
    */
-  it('accepts zero startSeconds with positive endSeconds', () => {
-    fc.assert(
+  it('accepts zero startSeconds with positive endSeconds', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1_000_000 }),
         segmentTypeArb,
@@ -272,8 +272,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment whose endSeconds exceeds maxDuration, validation SHALL fail
    * with the duration error.
    */
-  it('rejects segments whose end exceeds max duration', () => {
-    fc.assert(
+  it('rejects segments whose end exceeds max duration', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 1_000_000 }),
         fc.integer({ min: 1, max: 1_000_000 }),
@@ -303,8 +303,8 @@ describe('Segment Timestamp Validation', () => {
    * For any segment with 0 <= startSeconds < endSeconds <= maxDuration,
    * validation SHALL return { valid: true }.
    */
-  it('accepts ordered segments within max duration', () => {
-    fc.assert(
+  it('accepts ordered segments within max duration', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 2, max: 1_000_000 }),
         fc.double({ min: 0, max: 1, noNaN: true }),

@@ -17,8 +17,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: AppError.from() always returns an AppError instance
    * For any input value, AppError.from() SHALL return an AppError instance.
    */
-  it('always returns an AppError instance for any input', () => {
-    fc.assert(
+  it('always returns an AppError instance for any input', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (input) => {
         const result = AppError.from(input)
         return result instanceof AppError
@@ -31,8 +31,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: AppError.from() preserves existing AppError instances
    * For any AppError instance, AppError.from() SHALL return the same instance.
    */
-  it('preserves existing AppError instances', () => {
-    fc.assert(
+  it('preserves existing AppError instances', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(...VALID_ERROR_CODES),
         fc.string(),
@@ -52,8 +52,8 @@ describe('Error Wrapping Consistency', () => {
    * For any input, the resulting AppError SHALL have a code that is one of
    * the defined ErrorCodes values.
    */
-  it('produces valid error codes for any input', () => {
-    fc.assert(
+  it('produces valid error codes for any input', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (input) => {
         const result = AppError.from(input)
         return VALID_ERROR_CODES.includes(result.code)
@@ -66,8 +66,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: Wrapped errors have defined recoverable flag
    * For any input, the resulting AppError SHALL have a boolean recoverable flag.
    */
-  it('produces defined recoverable flag for any input', () => {
-    fc.assert(
+  it('produces defined recoverable flag for any input', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (input) => {
         const result = AppError.from(input)
         expect(result.recoverable).toBeTypeOf('boolean')
@@ -81,8 +81,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: Error instances are wrapped with their message preserved
    * For any Error instance, AppError.from() SHALL preserve the error message.
    */
-  it('preserves Error instance messages', () => {
-    fc.assert(
+  it('preserves Error instance messages', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 1 }), (message) => {
         const error = new Error(message)
         const result = AppError.from(error)
@@ -96,8 +96,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: String errors are wrapped with the string as message
    * For any string input, AppError.from() SHALL use the string as the message.
    */
-  it('uses string input as error message', () => {
-    fc.assert(
+  it('uses string input as error message', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 1 }), (message) => {
         const result = AppError.from(message)
         return result.message.includes(message)
@@ -110,8 +110,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: Context is prepended to error message when provided
    * For any error and context string, the context SHALL be prepended to the message.
    */
-  it('prepends context to error message', () => {
-    fc.assert(
+  it('prepends context to error message', async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1 }),
         fc.string({ minLength: 1 }),
@@ -129,8 +129,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: AppError has correct name property
    * For any wrapped error, the name property SHALL be 'AppError'.
    */
-  it('has correct name property', () => {
-    fc.assert(
+  it('has correct name property', async () => {
+    await fc.assert(
       fc.property(fc.anything(), (input) => {
         const result = AppError.from(input)
         // Read through a widened binding: comparing the literal directly is a
@@ -162,8 +162,8 @@ describe('Error Wrapping Consistency', () => {
    * Property: Static factory methods produce valid AppError instances
    * AppError.validation() and AppError.unavailable() SHALL produce valid instances.
    */
-  it('static factory methods produce valid instances', () => {
-    fc.assert(
+  it('static factory methods produce valid instances', async () => {
+    await fc.assert(
       fc.property(fc.string({ minLength: 1 }), (message) => {
         const validation = AppError.validation(message)
         const unavailable = AppError.unavailable()

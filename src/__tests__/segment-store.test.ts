@@ -89,6 +89,59 @@ describe('segment store', () => {
     ])
   })
 
+  it('reports a PUT that was applied as saved when its reply was lost', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const snapshot = await readSegments(ITEM_ID)
+    server.loseReply('PUT')
+
+    const saved = await replaceSegments(ITEM_ID, snapshot, [OUTRO, INTRO])
+    expect(saved.segments).toMatchObject([{ type: 'Outro' }, { type: 'Intro' }])
+    await replaceSegments(ITEM_ID, saved, [OUTRO])
+
+    expect(server.stored()).toMatchObject([{ type: 'Outro' }])
+  })
+
+  it('confirms a lost PUT with the server that got it, not the one chosen since', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const snapshot = await readSegments(ITEM_ID)
+    server.loseReply('PUT')
+    const release = server.hold('PUT')
+
+    const saving = replaceSegments(ITEM_ID, snapshot, [OUTRO])
+    await vi.waitFor(() => expect(server.writes()).toHaveLength(1))
+    useApiStore.setState({ serverAddress: 'http://other:8096' })
+    release()
+    await saving
+
+    const hosts = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => new URL(String(url)).host)
+    expect(new Set(hosts)).toEqual(new Set(['localhost:8096']))
+  })
+
+  it('rejects a PUT over a change made elsewhere as a conflict', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const snapshot = await readSegments(ITEM_ID)
+    server.changeElsewhere([{ ...INTRO, startSeconds: 400 }])
+
+    await expect(
+      replaceSegments(ITEM_ID, snapshot, [INTRO, OUTRO]),
+    ).rejects.toMatchObject({ code: ErrorCodes.CONFLICT })
+    expect(server.stored()).toMatchObject([{ startSeconds: 400 }])
+  })
+
   it('reads the core endpoint and saves by delete-then-create for older providers', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,
