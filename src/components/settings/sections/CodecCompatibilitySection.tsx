@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useReducer } from 'react'
 import type { Dispatch } from 'react'
 import { CheckCircle, Loader, Monitor, XCircle } from 'lucide-react'
 
@@ -29,7 +29,6 @@ interface CodecCompatibilityState {
   audioCodecs: Array<CodecSupport>
   isRefreshing: boolean
   isExpanded: boolean
-  hasLoaded: boolean
 }
 
 type CodecCompatibilityAction =
@@ -47,7 +46,6 @@ const initialCodecCompatibilityState: CodecCompatibilityState = {
   audioCodecs: [],
   isRefreshing: false,
   isExpanded: false,
-  hasLoaded: false,
 }
 
 function setCodecListLoadingState(
@@ -86,7 +84,6 @@ function codecCompatibilityReducer(
         videoCodecs: action.videoResults,
         audioCodecs: action.audioResults,
         isRefreshing: false,
-        hasLoaded: true,
       }
     case 'PROBE_FAILED':
       return {
@@ -187,12 +184,8 @@ export function CodecCompatibilitySection() {
 
   const handleExpand = () => {
     dispatch({ type: 'EXPAND_SECTION' })
-  }
-
-  useEffect(() => {
-    if (!state.isExpanded || state.hasLoaded) return
     void runCodecProbe(dispatch, false)
-  }, [state.isExpanded, state.hasLoaded])
+  }
 
   return (
     <SettingsSection icon={Monitor} title="Direct play compatibility">
