@@ -208,6 +208,8 @@ export function useSegmentEditSession(
   if (draft.itemId !== itemId) setDraft(emptyDraft(itemId))
 
   const { t } = useTranslation()
+  // Set at once, while `isSaving` follows with the next render.
+  const isSaveRunning = React.useRef(false)
   const saveMutation = useMutation({
     mutationFn: async ({
       identity: savedAs,
@@ -248,6 +250,7 @@ export function useSegmentEditSession(
       showError(t('editor.saveFailed'), key ? t(key) : explanation)
     },
     onSettled: (_saved, _error, { identity: savedAs, itemId: id }) => {
+      isSaveRunning.current = false
       void queryClient.invalidateQueries({
         queryKey: segmentsKeys.list(savedAs, id),
       })
@@ -354,7 +357,9 @@ export function useSegmentEditSession(
   }
 
   const save = async (): Promise<void> => {
-    if (!isDirty || isSaving || draft.segments === null) return
+    if (!isDirty || isSaving || isSaveRunning.current) return
+    if (draft.segments === null) return
+    isSaveRunning.current = true
     const saving = draft.segments
     let saved: SegmentSnapshot
     try {

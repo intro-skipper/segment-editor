@@ -436,6 +436,8 @@ describe('segment edit session', () => {
     let saved: Promise<void> = Promise.resolve()
     act(() => {
       saved = result.current.save()
+      // Before React has rendered that the first one is running.
+      void result.current.save()
     })
     await waitFor(() => expect(result.current.isSaving).toBe(true))
     await act(() => result.current.save())
