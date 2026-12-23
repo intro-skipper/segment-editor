@@ -640,8 +640,9 @@ export function SegmentSlider({
     )
     const resolvedSegment = nextSegment.success ? nextSegment.segment : segment
     try {
-      const result = segmentsToIntroSkipperClipboardText([resolvedSegment])
-      await navigator.clipboard.writeText(result.text)
+      await navigator.clipboard.writeText(
+        segmentsToIntroSkipperClipboardText([resolvedSegment]),
+      )
       showNotification({
         type: 'positive',
         message: t('editor.segmentCopiedToClipboard'),

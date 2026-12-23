@@ -43,9 +43,8 @@ vi.mock('react-i18next', () => ({
 }))
 
 vi.mock('@/services/plugins/intro-skipper', () => ({
-  segmentsToIntroSkipperClipboardText: (segments: Array<Segment>) => ({
-    text: JSON.stringify(segments),
-  }),
+  segmentsToIntroSkipperClipboardText: (segments: Array<Segment>) =>
+    JSON.stringify(segments),
 }))
 
 vi.mock('@/lib/notifications', () => ({

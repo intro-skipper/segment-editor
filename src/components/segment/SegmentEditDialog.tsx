@@ -151,8 +151,9 @@ function SegmentEditDialogContent({
 
   const handleCopy = async () => {
     try {
-      const result = segmentsToIntroSkipperClipboardText([segment])
-      await navigator.clipboard.writeText(result.text)
+      await navigator.clipboard.writeText(
+        segmentsToIntroSkipperClipboardText([segment]),
+      )
       showNotification({
         type: 'positive',
         message: t('editor.segmentCopiedToClipboard'),
