@@ -5,44 +5,18 @@ import tailwindcss from '@tailwindcss/vite'
 import { devtools } from '@tanstack/devtools-vite'
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import { VitePWA } from 'vite-plugin-pwa'
+import type { Plugin } from 'vite'
 
-export const pwaPlugin = VitePWA({
-  // Emits a sw.js that unregisters itself and clears its caches. Installed
-  // workers fetch it on their next navigation, so nothing registers it.
-  selfDestroying: true,
-  injectRegister: false,
-  manifest: {
-    name: 'Segment Editor',
-    short_name: 'Segment Editor',
-    start_url: '/',
-    scope: '/',
-    display: 'standalone',
-    background_color: '#ffffff',
-    theme_color: '#000000',
-    icons: [
-      {
-        src: '/logo192.png',
-        sizes: '192x192',
-        type: 'image/png',
-      },
-      {
-        src: '/logo512.png',
-        sizes: '512x512',
-        type: 'image/png',
-      },
-      {
-        src: '/logo512-maskable.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'maskable',
-      },
-    ],
-  },
-  devOptions: {
-    enabled: false,
-  },
-})
+/**
+ * Left out of the plugin build: its release job copies every link except icons
+ * into Jellyfin's page.
+ */
+export const manifestLink: Plugin = {
+  name: 'manifest-link',
+  transformIndexHtml: () => [
+    { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' } },
+  ],
+}
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -56,7 +30,7 @@ export default defineConfig({
     babel({
       presets: [reactCompilerPreset()],
     }),
-    pwaPlugin,
+    manifestLink,
     tailwindcss(),
   ],
   resolve: {
