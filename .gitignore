@@ -20,3 +20,4 @@ tools/images/
 
 # Local mock-server video fixture
 tools/video.mp4
+local.env
