@@ -29,7 +29,7 @@ export interface HlsPlayer<M> {
 
 /** The hls.js class surface playback uses. */
 export interface HlsPlayerClass<H> {
-  new (config: typeof HLS_CONFIG & { startPosition: number }): H
+  new (config: typeof HLS_CONFIG): H
   isSupported: () => boolean
   readonly Events: {
     readonly ERROR: string
@@ -75,7 +75,6 @@ export function attachHls<
   HlsClass: HlsPlayerClass<H>,
   media: M,
   url: string,
-  startPosition: number,
   report: (health: HlsHealth) => void,
 ): HlsAttachment<H> {
   report({ kind: 'ready' })
@@ -96,7 +95,7 @@ export function attachHls<
     }
   }
 
-  const hls = new HlsClass({ ...HLS_CONFIG, startPosition })
+  const hls = new HlsClass(HLS_CONFIG)
   hls.attachMedia(media)
 
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined

@@ -22,7 +22,7 @@ import {
 import { TitleMenuTrigger } from '@/components/header/TitleMenuTrigger'
 import { useSessionStore } from '@/stores/session-store'
 import { useCollections, useItem } from '@/services/items/queries'
-import { getBestImageUrl } from '@/services/items/images'
+import { getBestImageUrl, getPosterUrl } from '@/services/items/images'
 import { isPluginMode } from '@/services/jellyfin'
 import { useArtworkTheme } from '@/hooks/use-artwork-color'
 import { formatEpisodeLabel } from '@/lib/header-utils'
@@ -266,22 +266,24 @@ export default function Header() {
     })
   }
 
-  const { data: collections } = useCollections()
-
   const isDetailPage = location.pathname !== '/'
   const isPlayerPage = location.pathname.startsWith('/player/')
+
+  const { data: collections } = useCollections({ enabled: !isDetailPage })
 
   const { data: queriedItem } = useItem(itemId ?? '', {
     enabled: isDetailPage && !!itemId,
   })
   const currentItem = queriedItem ?? undefined
 
+  // The player shows its poster anyway; the other pages show small covers.
+  const artworkUrl =
+    currentItem &&
+    (isPlayerPage
+      ? getPosterUrl(currentItem)
+      : getBestImageUrl(currentItem, 300))
   const isItemPending = !!itemId && queriedItem === undefined
-  useArtworkTheme(
-    isItemPending
-      ? undefined
-      : ((currentItem && getBestImageUrl(currentItem, 300)) ?? null),
-  )
+  useArtworkTheme(isItemPending ? undefined : (artworkUrl ?? null))
 
   const detailInfo = getHeaderDetailInfo(currentItem)
   const { pageTitle } = detailInfo
@@ -333,7 +335,7 @@ export default function Header() {
     <>
       <header className="sticky inset-bs-0 z-40 short:static border-be border-border/40 bg-background">
         <nav
-          className="px-fluid-md py-4"
+          className="px-fluid-md py-4 short:py-2"
           aria-label={t('accessibility.navigation', 'Main navigation')}
         >
           <div className="flex items-center justify-between gap-2 sm:gap-4">

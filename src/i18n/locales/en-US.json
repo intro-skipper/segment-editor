@@ -76,7 +76,9 @@
       "authenticationFailed": "Authentication failed",
       "discoveryFailed": "Server discovery failed",
       "noServersFound": "No servers found at this address. Check the address and try again."
-    }
+    },
+    "unreachable": "Server not reachable",
+    "unreachableDescription": "{{address}} did not answer. Check that the server is running."
   },
   "items": {
     "filter": {
@@ -156,7 +158,9 @@
     "setStartTime": "Set start from player",
     "setEndTime": "Set end from player",
     "delete": "Delete",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "noSegmentToSet": "Create a segment first with N",
+    "correctTime": "Correct the marked time before saving"
   },
   "segment": {
     "start": "Start",
@@ -170,7 +174,9 @@
     "timeline": {
       "label": "Segments: {{list}}",
       "empty": "No segments"
-    }
+    },
+    "dragHint": "Move away from the track for finer steps",
+    "overlaps": "Overlaps {{type}}"
   },
   "validation": {
     "notATime": "Enter a time such as 1:23.5",

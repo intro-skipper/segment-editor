@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BaseItemDto, VirtualFolderInfo } from '@/types/jellyfin'
 import { BaseItemKind } from '@/types/jellyfin'
 import FilterView from '@/components/filter/FilterView'
+import { useApiStore } from '@/stores/api-store'
 import { useSessionStore } from '@/stores/session-store'
 
 const navigateMock = vi.hoisted(() => vi.fn())
@@ -28,6 +29,7 @@ const pluginModeState = vi.hoisted(() => ({
     isPlugin: false,
     hasCredentials: true,
     isConnected: true,
+    isReachable: true,
     isValidating: false,
     hasValidated: true,
   },
@@ -173,6 +175,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: true,
+      isReachable: true,
       isValidating: false,
       hasValidated: true,
     }
@@ -199,6 +202,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: false,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: false,
     }
@@ -217,6 +221,7 @@ describe('FilterView', () => {
       isPlugin: true,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: false,
     }
@@ -234,6 +239,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: true,
       hasValidated: false,
     }
@@ -255,6 +261,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: false,
     }
@@ -273,6 +280,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: true,
     }
@@ -288,6 +296,24 @@ describe('FilterView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
 
     expect(useSessionStore.getState().settingsOpen).toBe(true)
+  })
+
+  it('names the server that did not answer instead of asking to set it up', () => {
+    useApiStore.setState({ serverAddress: 'https://jellyfin.example' })
+    pluginModeState.current = {
+      isPlugin: false,
+      hasCredentials: true,
+      isConnected: false,
+      isReachable: false,
+      isValidating: false,
+      hasValidated: true,
+    }
+
+    render(<FilterView />)
+
+    expect(screen.getByText('connection.unreachable')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
+    expect(screen.queryByText('Not Connected')).toBeNull()
   })
 
   it('renders libraries and resets filter search when selecting one', () => {

@@ -76,7 +76,9 @@
       "authenticationFailed": "Authentifizierung fehlgeschlagen",
       "discoveryFailed": "Serversuche fehlgeschlagen",
       "noServersFound": "Unter dieser Adresse wurden keine Server gefunden. Prüfe die Adresse und versuche es erneut."
-    }
+    },
+    "unreachable": "Server nicht erreichbar",
+    "unreachableDescription": "{{address}} hat nicht geantwortet. Prüfe, ob der Server läuft."
   },
   "items": {
     "filter": {
@@ -156,7 +158,9 @@
     "setStartTime": "Start vom Player übernehmen",
     "setEndTime": "Ende vom Player übernehmen",
     "delete": "Löschen",
-    "moreActions": "Weitere Aktionen"
+    "moreActions": "Weitere Aktionen",
+    "noSegmentToSet": "Zuerst mit N ein Segment erstellen",
+    "correctTime": "Vor dem Speichern die markierte Zeit korrigieren"
   },
   "segment": {
     "start": "Start",
@@ -170,7 +174,9 @@
     "timeline": {
       "label": "Segmente: {{list}}",
       "empty": "Keine Segmente"
-    }
+    },
+    "dragHint": "Für feinere Schritte von der Leiste wegziehen",
+    "overlaps": "Überschneidet {{type}}"
   },
   "validation": {
     "notATime": "Zeit wie 1:23.5 eingeben",

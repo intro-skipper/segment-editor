@@ -376,6 +376,7 @@ function menuItem(name: string) {
 
 beforeEach(() => {
   FakeHls.instances.length = 0
+  useSessionStore.setState(useSessionStore.getInitialState())
   initialStrategy = 'direct'
   vi.mocked(getPlaybackConfig).mockImplementation(
     async (item, _startTicks, audioStreamIndex, forceHls = false) =>
@@ -416,7 +417,6 @@ beforeEach(() => {
     serverAddress: 'https://jellyfin.example',
     apiKey: 'api-key',
   })
-  useSessionStore.setState({ playerVolume: 1, playerMuted: false })
   useAppStore.setState({
     showVideoPlayer: true,
     segmentSkipMode: 'button',
@@ -523,6 +523,7 @@ describe('Player transport', () => {
       failMedia(video)
     })
     await act(settle)
+    canPlay(video)
 
     expect(showNotification).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -603,7 +604,7 @@ describe('PlayerEditor playback', () => {
     expect(shown.currentTime).toBeCloseTo(13.25, 2)
   })
 
-  it('starts another episode at 0, paused, with the default speed, skip size and subtitle offset', async () => {
+  it('starts another episode at 0, paused, without a subtitle offset, at the same speed and skip size', async () => {
     const { container, video } = await renderEditor()
     fireEvent.click(button('Audio and subtitle tracks'))
     fireEvent.click(menuItem('French'))
@@ -638,15 +639,15 @@ describe('PlayerEditor playback', () => {
     expect(button('Play or pause video').getAttribute('aria-pressed')).toBe(
       'false',
     )
-    expect(video.playbackRate).toBe(1)
+    expect(video.playbackRate).toBe(1.5)
     expect(
       screen
-        .getByRole('radio', { name: '1x speed' })
+        .getByRole('radio', { name: '1.5x speed' })
         .getAttribute('aria-checked'),
     ).toBe('true')
     expect(
       screen
-        .getByRole('radio', { name: 'Skip 5 seconds' })
+        .getByRole('radio', { name: 'Skip 10 seconds' })
         .getAttribute('aria-checked'),
     ).toBe('true')
     expect(
@@ -802,6 +803,30 @@ describe('PlayerEditor segment edits', () => {
     await waitFor(() => {
       expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
     })
+  })
+
+  it('does not save while a time field holds text that is not a time', async () => {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
+    await renderEditorWithIntro()
+
+    const end = screen.getByLabelText('segment.end')
+    end.focus()
+    fireEvent.change(end, { target: { value: '99:99' } })
+    press('s', { ctrlKey: true })
+    // Saving again must work once the time is corrected.
+    expect(document.activeElement).toBe(end)
+    fireEvent.change(end, { target: { value: '30' } })
+    press('s', { ctrlKey: true })
+
+    await waitFor(() => {
+      expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
+    })
+    expect(showNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'editor.correctTime' }),
+    )
   })
 
   it('brings a deleted segment back with Ctrl+Z', async () => {
@@ -1006,6 +1031,7 @@ describe('Player keyboard shortcuts', () => {
     press('d')
     expect(video.currentTime).toBeCloseTo(15, 2)
     press('w')
+    press('w') // Already the largest.
     press('d')
     expect(video.currentTime).toBeCloseTo(25, 2)
     press('s')

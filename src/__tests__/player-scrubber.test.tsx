@@ -27,9 +27,11 @@ const primaryPointer = { pointerId: 1, isPrimary: true }
 /** A 100 second scrubber on a 100px track, so clientX equals seconds and percent. */
 function renderScrubber({
   onSeek,
+  onPreview,
   chapters,
 }: {
   onSeek: (time: number) => void
+  onPreview?: (time: number) => void
   chapters?: Array<ChapterInfo>
 }) {
   render(
@@ -38,6 +40,7 @@ function renderScrubber({
       duration={100}
       chapters={chapters}
       onSeek={onSeek}
+      onPreview={onPreview}
     />,
   )
 
@@ -145,11 +148,15 @@ describe('PlayerScrubber', () => {
 
   it('follows the pointer while dragging and seeks once when it ends', () => {
     const onSeek = vi.fn()
-    const { scrubber, progressBar } = renderScrubber({ onSeek })
+    const onPreview = vi.fn()
+    const { scrubber, progressBar } = renderScrubber({ onSeek, onPreview })
 
+    fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 10 })
+    expect(onPreview).not.toHaveBeenCalled()
     fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 20 })
     fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 80 })
 
+    expect(onPreview).toHaveBeenLastCalledWith(80)
     expect(progressBar.style.width).toBe('80%')
     expect(onSeek).not.toHaveBeenCalled()
 

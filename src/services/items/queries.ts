@@ -251,6 +251,9 @@ export const useEpisodes = (
     !!seriesId && !!seasonId && (opts?.enabled ?? true),
   )
 
-export function useCollections() {
-  return useServerQuery((identity) => collectionsQueryOptions.list(identity))
+export function useCollections(opts?: UseEntityOptions) {
+  return useServerQuery(
+    (identity) => collectionsQueryOptions.list(identity),
+    opts?.enabled,
+  )
 }

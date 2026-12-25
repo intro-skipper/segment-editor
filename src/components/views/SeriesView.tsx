@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { InteractiveCard } from '@/components/ui/interactive-card'
 import { EpisodeListSkeleton } from '@/components/views/EpisodeListSkeleton'
 import { EmptyState } from '@/components/ui/empty-state'
+import { handleTablistKeyDown } from '@/lib/tablist-keyboard'
 import { cn } from '@/lib/utils'
 import { resolveSelectedSeasonId } from '@/lib/series-utils'
 import { ticksToSeconds } from '@/lib/time-utils'
@@ -49,6 +50,7 @@ const SeasonTabs = function SeasonTabsComponent({
     <div
       className="flex gap-2 md:gap-3 overflow-x-auto pbe-2 md:pbe-3 no-scrollbar relative z-10"
       role="tablist"
+      onKeyDown={handleTablistKeyDown}
       aria-label={t('series.seasons')}
     >
       {seasons.map((season, index) => {
@@ -65,7 +67,8 @@ const SeasonTabs = function SeasonTabsComponent({
             variant={isSelected ? 'default' : 'secondary'}
             role="tab"
             aria-selected={isSelected}
-            aria-controls={`season-panel-${season.Id}`}
+            aria-controls="season-panel"
+            tabIndex={isSelected ? 0 : -1}
             onClick={() => season.Id && onSeasonSelect(season.Id)}
             onPointerEnter={() => season.Id && onSeasonIntent(season.Id)}
             onFocus={() => season.Id && onSeasonIntent(season.Id)}
@@ -240,11 +243,7 @@ function SeasonEpisodes({ seriesId, season }: SeasonEpisodesProps) {
   }
 
   return (
-    <div
-      className="flex flex-col gap-2 md:gap-3"
-      role="tabpanel"
-      id={`season-panel-${season.Id}`}
-    >
+    <div className="flex flex-col gap-2 md:gap-3">
       {episodes.map((episode) => (
         <div
           key={episode.Id}
@@ -306,7 +305,7 @@ export function SeriesView({
         onSeasonIntent={prefetchSeason}
       />
 
-      <div className="mbs-2 md:mbs-4">
+      <div className="mbs-2 md:mbs-4" role="tabpanel" id="season-panel">
         {selectedSeason && series.Id && (
           <SeasonEpisodes
             key={selectedSeason.Id}

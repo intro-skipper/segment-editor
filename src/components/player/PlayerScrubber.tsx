@@ -208,12 +208,15 @@ function useScrubberInteraction({
   safeDuration,
   safeCurrentTime,
   onSeek,
+  onScrub,
   setHoverTime,
   setHoverPosition,
 }: {
   safeDuration: number
   safeCurrentTime: number
   onSeek: (time: number) => void
+  /** Follows a drag, whose seek waits for its release. */
+  onScrub?: (time: number) => void
   setHoverTime: React.Dispatch<React.SetStateAction<number | null>>
   setHoverPosition: React.Dispatch<React.SetStateAction<number>>
 }) {
@@ -290,10 +293,10 @@ function useScrubberInteraction({
     const { time, position } = getPositionFromClientX(e.clientX)
     updateHover(time, position)
 
-    // The seek waits for release; only the thumb and preview follow the pointer.
     if (pendingScrubTimeRef.current !== null) {
       pendingScrubTimeRef.current = time
       setScrubTime(time)
+      onScrub?.(time)
     }
   }
 
@@ -372,6 +375,8 @@ interface PlayerScrubberProps {
   chapters?: Array<ChapterInfo> | null
   segments?: Array<Segment>
   onSeek: (time: number) => void
+  /** Shows the frames a drag passes, for media without trickplay images. */
+  onPreview?: (time: number) => void
   /** Item ID for trickplay URL construction */
   itemId?: string
   /** Trickplay data from BaseItemDto.Trickplay */
@@ -388,6 +393,7 @@ export function PlayerScrubber({
   chapters,
   segments,
   onSeek,
+  onPreview,
   itemId,
   trickplay,
 }: PlayerScrubberProps) {
@@ -440,6 +446,7 @@ export function PlayerScrubber({
     safeDuration,
     safeCurrentTime,
     onSeek,
+    onScrub: trickplayInfo ? undefined : onPreview,
     setHoverTime,
     setHoverPosition,
   })

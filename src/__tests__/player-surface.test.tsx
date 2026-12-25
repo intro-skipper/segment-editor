@@ -324,6 +324,5 @@ describe('PlayerSurface', () => {
 
     expect(screen.queryByRole('alert')).toBe(null)
     expect(FakeHls.instances).toHaveLength(2)
-    expect(latestHls().config.startPosition).toBe(12)
   })
 })

@@ -16,9 +16,14 @@ import { MediaGridSkeleton } from '@/components/ui/loading-skeleton'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { MediaListSkeleton } from '@/components/filter/MediaListSkeleton'
+import { useApiStore } from '@/stores/api-store'
 import type { ViewMode } from '@/stores/session-store'
 
-export type ConnectionStatus = 'connected' | 'connecting' | 'not-connected'
+export type ConnectionStatus =
+  | 'connected'
+  | 'connecting'
+  | 'not-connected'
+  | 'unreachable'
 
 export function ConnectionStatusNotice({
   status,
@@ -28,10 +33,31 @@ export function ConnectionStatusNotice({
   onOpenSettings: () => void
 }) {
   const { t } = useTranslation()
+  const serverAddress = useApiStore((state) => state.serverAddress)
 
   return (
     <div className="flex items-center justify-center min-h-(--spacing-empty-state-min-height)">
-      {status === 'not-connected' ? (
+      {status === 'unreachable' ? (
+        <EmptyState
+          icon={<Unplug />}
+          title={t('connection.unreachable')}
+          message={t('connection.unreachableDescription', {
+            address: serverAddress,
+          })}
+          action={
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button onClick={() => window.location.reload()}>
+                <RefreshCw aria-hidden="true" />
+                {t('common.retry')}
+              </Button>
+              <Button variant="outline" onClick={onOpenSettings}>
+                <Settings2 aria-hidden="true" />
+                {t('connection.openSettings')}
+              </Button>
+            </div>
+          }
+        />
+      ) : status === 'not-connected' ? (
         <EmptyState
           icon={<Unplug />}
           title={t('connection.notConnected', {

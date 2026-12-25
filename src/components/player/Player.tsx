@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { PlayerScrubber } from './PlayerScrubber'
 import { PlayerSurface } from './PlayerSurface'
 import { PlayerControls } from './PlayerControls'
 import type { PlayerControlsProps } from './PlayerControls'
 import { usePlaybackEngine, usePlayheadTimeline } from './playback-context'
-import { initialPlayerState, playerReducer } from './player-reducer'
 import { buildNativeCaptionTracks } from './caption-tracks'
 import { useFullscreenPlayerUi } from './use-fullscreen-player-ui'
 import type { BaseItemDto } from '@/types/jellyfin'
@@ -17,6 +16,7 @@ import type {
 import { getPosterUrl } from '@/services/items/images'
 import { useBlobUrl } from '@/hooks/useBlobUrl'
 import { usePlayerKeyboard } from '@/hooks/use-player-keyboard'
+import { useSessionStore } from '@/stores/session-store'
 
 interface TimelineScrubberProps {
   item: BaseItemDto
@@ -35,6 +35,7 @@ function TimelineScrubber({ item, segments }: TimelineScrubberProps) {
       chapters={item.Chapters}
       segments={segments}
       onSeek={playhead.seek}
+      onPreview={playhead.preview}
       itemId={item.Id}
       trickplay={item.Trickplay}
     />
@@ -63,16 +64,8 @@ export function Player({
   onUpdateSegmentTimestamp,
 }: PlayerProps) {
   const engine = usePlaybackEngine()
-  const [{ skipTimeIndex }, dispatch] = useReducer(
-    playerReducer,
-    initialPlayerState,
-  )
-  // Player stays mounted across items; another item starts with the defaults.
-  const [renderedItemId, setRenderedItemId] = useState(item.Id)
-  if (renderedItemId !== item.Id) {
-    setRenderedItemId(item.Id)
-    dispatch({ type: 'RESET' })
-  }
+  const skipTimeIndex = useSessionStore((state) => state.skipTimeIndex)
+  const setSkipTimeIndex = useSessionStore((state) => state.setSkipTimeIndex)
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => engine.connect(), [engine])
@@ -136,7 +129,7 @@ export function Player({
 
   usePlayerKeyboard({
     skipTimeIndex,
-    onCycleSkipTime: (direction) => dispatch({ type: 'CYCLE_SKIP', direction }),
+    onCycleSkipTime: (direction) => setSkipTimeIndex(skipTimeIndex + direction),
     onUpdateSegmentTimestamp,
     onToggleFullscreen: toggleFullscreen,
   })
@@ -177,8 +170,7 @@ export function Player({
           mediaSourceControls={mediaSourceControls}
           settings={{
             skipTimeIndex,
-            onSkipTimeChange: (index) =>
-              dispatch({ type: 'SKIP_TIME_CHANGE', skipTimeIndex: index }),
+            onSkipTimeChange: setSkipTimeIndex,
           }}
         />
       }

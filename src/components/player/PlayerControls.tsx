@@ -80,7 +80,7 @@ function VolumeControl({
             variant="player"
             size="icon-xl"
             // A phone sets the volume with its own keys.
-            className="pointer-coarse:max-sm:hidden"
+            className="pointer-coarse:max-sm:hidden pointer-coarse:short:hidden"
             aria-label={
               isSilent
                 ? t('accessibility.player.muted', 'Volume muted')
@@ -166,17 +166,26 @@ export function PlayerControls({
   const { portalContainer } = display
 
   const createButtonRef = useRef<HTMLButtonElement>(null)
-  useHotkey(PLAYER_HOTKEYS.createSegment, () =>
-    createButtonRef.current?.click(),
-  )
+  const openedByShortcutRef = useRef(false)
+  useHotkey(PLAYER_HOTKEYS.createSegment, () => {
+    openedByShortcutRef.current = true
+    createButtonRef.current?.click()
+  })
+  // The shortcut was not pressed on the button. Left there, the focus would
+  // make Space open the menu again instead of playing.
+  const focusCreateButton = () => {
+    const openedByShortcut = openedByShortcutRef.current
+    openedByShortcutRef.current = false
+    return !openedByShortcut
+  }
 
   return (
     <div
-      className="flex items-center justify-between gap-1 sm:gap-3"
+      className="flex items-center justify-between gap-1 sm:gap-3 side:gap-1"
       role="toolbar"
       aria-label={t('player.controls', 'Video player controls')}
     >
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3 side:gap-1">
         {/* Play/Pause */}
         <Button
           variant="player"
@@ -217,6 +226,7 @@ export function PlayerControls({
           }
           align="start"
           container={portalContainer}
+          finalFocus={focusCreateButton}
           render={
             <Button
               variant="player"
@@ -231,7 +241,7 @@ export function PlayerControls({
         </SegmentTypeMenu>
       </div>
 
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3 side:gap-1">
         {isFullscreen && (
           <Button
             variant="player"

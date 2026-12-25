@@ -45,23 +45,20 @@ function navigateToPage(navigate: RootNavigate, pageNum: number) {
   })
 }
 
-/**
- * Standalone sessions with stored credentials show "Connecting…" only while
- * validation is pending; once validation completes without a connection the
- * credentials are bad, so fall through to the actionable not-connected state
- * instead of spinning forever with no attempt in flight.
- */
+/** Stored credentials show "Connecting…" only while their check is running. */
 function getConnectionStatus({
   isPlugin,
   hasCredentials,
   isConnected,
+  isReachable,
   isValidating,
   hasValidated,
 }: ReturnType<typeof usePluginMode>): ConnectionStatus {
   if (isConnected) return 'connected'
   if (isPlugin) return 'connecting'
   if (!hasCredentials) return 'not-connected'
-  return hasValidated && !isValidating ? 'not-connected' : 'connecting'
+  if (!hasValidated || isValidating) return 'connecting'
+  return isReachable ? 'not-connected' : 'unreachable'
 }
 
 type ItemsPage = ReturnType<typeof useItems>['data']
@@ -99,19 +96,17 @@ function getMediaViewFlags(
   items: QueryStatus<ReturnType<typeof useItems>>,
 ) {
   const isConnecting = connectionStatus === 'connecting'
+  const hasFailed =
+    connectionStatus === 'not-connected' || connectionStatus === 'unreachable'
   return {
-    showConnectionNotice:
-      connectionStatus === 'not-connected' ||
-      (isConnecting && !selectedCollection),
+    showConnectionNotice: hasFailed || (isConnecting && !selectedCollection),
     showLibraryPicker:
       connectionStatus === 'connected' &&
       !selectedCollection &&
       !collections.isLoading &&
       !collections.error,
     showLoading: selectedCollection
-      ? connectionStatus !== 'not-connected' &&
-        !items.error &&
-        items.data === undefined
+      ? !hasFailed && !items.error && items.data === undefined
       : connectionStatus === 'connected' && collections.isLoading,
     loadError:
       connectionStatus === 'connected' && (collections.error || items.error),

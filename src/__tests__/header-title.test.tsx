@@ -82,6 +82,7 @@ vi.mock('@/services/items/queries', () => ({
 
 vi.mock('@/services/items/images', () => ({
   getBestImageUrl: () => null,
+  getPosterUrl: () => null,
 }))
 
 vi.mock('@/components/header/EpisodeNavigation', () => ({

@@ -27,8 +27,9 @@ import {
   introSkipperClipboardTextToSegments,
   segmentsToIntroSkipperClipboardText,
 } from '@/services/plugins/intro-skipper'
-import { showNotification } from '@/lib/notifications'
+import { dismissNotification, showNotification } from '@/lib/notifications'
 import { usePlaybackSession } from '@/hooks/use-playback-session'
+import { getOverlaps } from '@/lib/segment-utils'
 import { cn, elementAt } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -47,10 +48,8 @@ import {
   itemForMediaSource,
 } from '@/lib/media-source-utils'
 
-const SEGMENT_VIRTUALIZATION_STYLE: React.CSSProperties = {
-  contentVisibility: 'auto',
-  containIntrinsicSize: 'auto 120px',
-}
+/** The one toast that offers Undo; the next one replaces it. */
+const UNDO_TOAST = 'undo'
 
 /**
  * One row of the segment list.
@@ -65,6 +64,7 @@ function SegmentListRow({
   segment,
   index,
   isActive,
+  overlapsType,
   runtimeSeconds,
   frameStepSeconds,
   onUpdate,
@@ -77,14 +77,12 @@ function SegmentListRow({
   onCopyAllAsJson,
 }: React.ComponentProps<typeof SegmentSlider>) {
   return (
-    <div
-      style={SEGMENT_VIRTUALIZATION_STYLE}
-      data-active={isActive || undefined}
-    >
+    <div className="segment-row" data-active={isActive || undefined}>
       <SegmentSlider
         segment={segment}
         index={index}
         isActive={isActive}
+        overlapsType={overlapsType}
         runtimeSeconds={runtimeSeconds}
         frameStepSeconds={frameStepSeconds}
         onUpdate={onUpdate}
@@ -254,6 +252,10 @@ function useRenderPlayerEditor({
   }, [editingSegments])
 
   const handleUpdateSegmentTimestamp = (data: TimestampUpdate) => {
+    if (editingSegmentsRef.current.length === 0) {
+      showNotification({ type: 'info', message: t('editor.noSegmentToSet') })
+      return
+    }
     update('active', ({ startSeconds, endSeconds }) => {
       const { start, end } = setBoundary(
         { start: startSeconds, end: endSeconds },
@@ -262,6 +264,7 @@ function useRenderPlayerEditor({
       )
       return { startSeconds: start, endSeconds: end }
     })
+    revealActiveRow()
   }
 
   const getPlayerTime = () => engine.playhead.getSnappedTime()
@@ -283,8 +286,11 @@ function useRenderPlayerEditor({
       type: 'info',
       message,
       action: { label: t('editor.undo'), onClick: undo },
+      id: UNDO_TOAST,
     })
   }
+  // Its Undo would act on the next item.
+  React.useEffect(() => () => dismissNotification(UNDO_TOAST), [item.Id])
 
   const handleDeleteSegment = (index: number) => {
     // Read via the ref: reading `editingSegments` here would give the handler a
@@ -413,9 +419,20 @@ function useRenderPlayerEditor({
   const handleCreateSegmentOfType = (type: MediaSegmentType) =>
     handleCreateSegment({ type, start: getPlayerTime() })
 
-  useHotkey('Mod+S', () => {
+  /** Saves, unless a time field holds text that is not a usable time. */
+  const handleSave = () => {
+    const unusable = listRef.current?.querySelector<HTMLInputElement>(
+      'input[aria-invalid="true"]',
+    )
+    if (unusable) {
+      unusable.select()
+      showNotification({ type: 'negative', message: t('editor.correctTime') })
+      return
+    }
     void save()
-  })
+  }
+
+  useHotkey('Mod+S', handleSave)
 
   // In a text field, the browser's own undo runs.
   useHotkey('Mod+Z', undo, { ignoreInputs: true })
@@ -439,8 +456,15 @@ function useRenderPlayerEditor({
     revealActiveRow()
   })
 
+  const overlaps = getOverlaps(editingSegments)
+
   return (
-    <div className={cn('flex flex-col gap-4 max-w-6xl mx-auto', className)}>
+    <div
+      className={cn(
+        'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 side:grid side:grid-cols-2 side:items-start',
+        className,
+      )}
+    >
       {showVideoPlayer ? (
         <PlaybackProvider engine={engine}>
           <Player
@@ -516,6 +540,7 @@ function useRenderPlayerEditor({
                 segment={segment}
                 index={index}
                 isActive={index === activeIndex}
+                overlapsType={overlaps.get(segment.id)}
                 runtimeSeconds={runtimeSeconds}
                 frameStepSeconds={frameStepSeconds}
                 onUpdate={handleUpdateSegment}
@@ -564,7 +589,7 @@ function useRenderPlayerEditor({
           onUndo={undo}
           onDiscard={handleDiscard}
           onPaste={handlePasteFromClipboard}
-          onSave={() => void save()}
+          onSave={handleSave}
         />
       )}
     </div>

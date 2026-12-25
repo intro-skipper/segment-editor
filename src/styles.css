@@ -20,6 +20,9 @@
 /* A phone held sideways has no room for bars that stay. */
 @custom-variant short (@media (height < 30rem));
 
+/* As short, but wide enough for the player beside the segments */
+@custom-variant side (@media (height < 30rem) and (width >= 40rem));
+
 /* Room for the pinned player and two segments below it */
 @custom-variant tall (@media (height >= 40rem));
 
@@ -118,9 +121,14 @@
     &:has([data-pinned-player]) {
       scroll-padding-block-start: calc(
         var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
-          5rem
+          8.5rem
       );
     }
+  }
+
+  /* Neither bar stays there. */
+  @media (height < 30rem) {
+    scroll-padding-block: 1rem;
   }
 }
 
@@ -148,7 +156,7 @@
   --secondary-foreground: var(--primary-foreground);
   --segment-intro: oklch(0.42 0 none);
   --segment-outro: oklch(0.5 0 none);
-  --segment-preview: oklch(0.58 0 none);
+  --segment-preview: oklch(0.555 0 none);
   --segment-recap: oklch(0.66 0 none);
   --segment-commercial: light-dark(oklch(0.34 0 none), oklch(0.74 0 none));
   --segment-unknown: light-dark(oklch(0.54 0 none), oklch(0.6 0 none));
@@ -344,12 +352,30 @@
 
 /* Shades the edges a scroll area can still scroll past */
 @utility scroll-shade {
-  background:
-    linear-gradient(var(--popover) 40%, transparent) top / 100% 3rem local,
-    linear-gradient(transparent, var(--popover) 60%) bottom / 100% 3rem local,
-    linear-gradient(oklch(0 0 none / 0.35), transparent) top / 100% 0.75rem,
-    linear-gradient(transparent, oklch(0 0 none / 0.35)) bottom / 100% 0.75rem;
+  background-image:
+    linear-gradient(var(--popover) 40%, transparent),
+    linear-gradient(transparent, var(--popover) 60%),
+    linear-gradient(oklch(0 0 none / 0.35), transparent),
+    linear-gradient(transparent, oklch(0 0 none / 0.35));
+  background-position: top, bottom, top, bottom;
+  background-size:
+    100% 3rem,
+    100% 3rem,
+    100% 0.75rem,
+    100% 0.75rem;
+  background-attachment: local, local, scroll, scroll;
   background-repeat: no-repeat;
+}
+
+/* Skips the layout and paint of rows out of view, about as tall as one segment.
+   The message of an unusable time reaches past its row, so that row shows. */
+@utility segment-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 7.5rem;
+
+  &:has([aria-invalid='true']) {
+    content-visibility: visible;
+  }
 }
 
 /* Vertical range input whose track fills from the bottom up */

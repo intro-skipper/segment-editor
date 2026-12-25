@@ -33,7 +33,7 @@ export const SHORTCUTS_DIALOG_HOTKEY = '?'
 /** The shortcuts dialog's content, grouped by task: a superset of PLAYER_HOTKEYS.
  *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+Z, Mod+Shift+Z, [, ],
  *  Shift+E, Shift+F),
- *  EPISODE_HOTKEYS and SHORTCUTS_DIALOG_HOTKEY. */
+ *  EPISODE_HOTKEYS, SHORTCUTS_DIALOG_HOTKEY and the header's search. */
 export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
   {
     labelKey: 'shortcuts.groupPlayback',
@@ -118,6 +118,7 @@ export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
         labelKey: 'shortcuts.nextEpisode',
         hotkeys: [EPISODE_HOTKEYS.nextEpisode],
       },
+      { labelKey: 'search.open', hotkeys: ['Mod+K', '/'] },
       {
         labelKey: 'player.keyboardShortcuts',
         hotkeys: [SHORTCUTS_DIALOG_HOTKEY],

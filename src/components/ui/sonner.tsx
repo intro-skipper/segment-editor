@@ -7,6 +7,8 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react'
 import type { ToasterProps } from 'sonner'
+import { buttonVariants } from '@/components/ui/button-variants'
+import { cn } from '@/lib/utils'
 import { useAppStore } from '@/stores/app-store'
 
 /**
@@ -43,6 +45,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
       position="bottom-center"
       offset={TOAST_OFFSET}
       mobileOffset={TOAST_OFFSET}
+      toastOptions={{
+        classNames: {
+          actionButton: cn(
+            buttonVariants({ variant: 'outline', size: 'sm' }),
+            'h-8! rounded-lg! border! border-border! bg-transparent! px-3! text-sm! text-foreground!',
+          ),
+        },
+      }}
       icons={{
         success: <CircleCheckIcon className="size-4 text-success" />,
         info: <InfoIcon className="size-4" />,

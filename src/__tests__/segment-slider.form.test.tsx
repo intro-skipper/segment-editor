@@ -198,12 +198,46 @@ describe('SegmentSlider editing', () => {
     })
   })
 
-  it('seeks the player to a press on the track', () => {
+  it.each([
+    [
+      'seeks the player to a click on the track of the active row',
+      true,
+      [[70]],
+    ],
+    ['leaves the player alone when the click selects the row', false, []],
+  ])('%s', (_name, isActive, seeks) => {
     const onPlayerTimestamp = vi.fn()
-    renderSlider(createSegment(), { onPlayerTimestamp })
+    renderSlider(createSegment(), { isActive, onPlayerTimestamp })
+    const track = trackOf100px()
 
-    fireEvent.pointerDown(trackOf100px(), { clientX: 70, pointerId: 1 })
-    expect(onPlayerTimestamp).toHaveBeenCalledExactlyOnceWith(70)
+    fireEvent.pointerDown(track, { clientX: 70, pointerId: 1 })
+    // Until here it can still become a scroll.
+    expect(onPlayerTimestamp).not.toHaveBeenCalled()
+    fireEvent.click(track, { clientX: 70 })
+
+    expect(onPlayerTimestamp.mock.calls).toEqual(seeks)
+  })
+
+  it('moves a dragged boundary slower the farther the pointer is from the track', () => {
+    renderSlider(createSegment(), { runtimeSeconds: 100 })
+    const track = trackOf100px()
+
+    fireEvent.pointerDown(getEndHandle(), { clientX: 20, clientY: 10 })
+    fireEvent.pointerMove(track, { clientX: 30, clientY: 20 })
+    expect(getEndInput().value).toBe('00:30.000')
+    fireEvent.pointerMove(track, { clientX: 30, clientY: 200 })
+    expect(getEndInput().value).toBe('00:30.000')
+    fireEvent.pointerMove(track, { clientX: 40, clientY: 200 })
+    expect(getEndInput().value).toBe('00:30.909')
+  })
+
+  it('moves the boundary of its field by a frame on ArrowUp', () => {
+    const { onUpdate } = renderSlider(createSegment(), {
+      frameStepSeconds: 0.5,
+    })
+
+    fireEvent.keyDown(getEndInput(), { key: 'ArrowUp' })
+    expect(onUpdate.mock.lastCall?.[0]).toMatchObject({ start: 10, end: 20.5 })
   })
 
   it('carries the end along when the player sets the start past it', () => {

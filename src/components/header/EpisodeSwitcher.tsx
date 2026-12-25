@@ -5,6 +5,7 @@ import { AlertCircle, Check, Play, Tv } from 'lucide-react'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { NO_ITEMS, useEpisodes, useSeasons } from '@/services/items/queries'
 import { useVirtualWindow } from '@/hooks/use-virtual-window'
+import { handleTablistKeyDown } from '@/lib/tablist-keyboard'
 import { cn } from '@/lib/utils'
 import {
   DropdownMenu,
@@ -172,6 +173,7 @@ const SeasonButton = function SeasonButtonComponent({
       onClick={selectSeason}
       role="tab"
       aria-selected={isSelected}
+      tabIndex={isSelected ? 0 : -1}
       aria-label={fullLabel}
     >
       {label}
@@ -200,6 +202,7 @@ const SeasonSelector = function SeasonSelectorComponent({
         <div
           className="flex gap-1.5 px-2 pbe-2 overflow-x-auto no-scrollbar"
           role="tablist"
+          onKeyDown={handleTablistKeyDown}
           aria-label={t('series.seasons')}
         >
           {seasons.map((season) => {
@@ -367,6 +370,11 @@ export default function EpisodeSwitcher({
     enabled: open && !!seriesId && !!selectedSeasonId,
   })
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) setOverrideSeasonId(null)
+    setOpen(nextOpen)
+  }
+
   const handleEpisodeSelect = (episodeId: string) => {
     setOpen(false)
     goToEpisode(episodeId)
@@ -378,7 +386,7 @@ export default function EpisodeSwitcher({
   const displayTitle = formatEpisodeLabel(currentEpisode) ?? ''
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <TitleMenuTrigger
         className={className}
         aria-label={t('player.selectEpisode', 'Select episode')}

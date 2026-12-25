@@ -76,7 +76,9 @@
       "authenticationFailed": "Échec de l'authentification",
       "discoveryFailed": "Échec de la découverte du serveur",
       "noServersFound": "Aucun serveur trouvé à cette adresse. Vérifiez l'adresse et réessayez."
-    }
+    },
+    "unreachable": "Serveur injoignable",
+    "unreachableDescription": "{{address}} n’a pas répondu. Vérifiez que le serveur est démarré."
   },
   "items": {
     "filter": {
@@ -156,7 +158,9 @@
     "setStartTime": "Définir le début depuis le lecteur",
     "setEndTime": "Définir la fin depuis le lecteur",
     "delete": "Supprimer",
-    "moreActions": "Plus d'actions"
+    "moreActions": "Plus d'actions",
+    "noSegmentToSet": "Créez d’abord un segment avec N",
+    "correctTime": "Corrigez l’heure signalée avant d’enregistrer"
   },
   "segment": {
     "start": "Début",
@@ -170,7 +174,9 @@
     "timeline": {
       "label": "Segments : {{list}}",
       "empty": "Aucun segment"
-    }
+    },
+    "dragHint": "Éloignez-vous de la piste pour plus de précision",
+    "overlaps": "Chevauche {{type}}"
   },
   "validation": {
     "notATime": "Saisissez un temps comme 1:23.5",

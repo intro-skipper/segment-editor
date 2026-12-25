@@ -17,6 +17,26 @@ export const isSameSegment = (a: Segment, b: Segment): boolean =>
   a.startSeconds === b.startSeconds &&
   a.endSeconds === b.endSeconds
 
+/** Boundaries this close touch, as one segment often starts where another ends. */
+const TOUCH_SECONDS = 0.1
+
+/** The ids of segments that share time with another one, with the type of the first of those. */
+export function getOverlaps(
+  segments: ReadonlyArray<Segment>,
+): Map<Segment['id'], MediaSegmentType> {
+  const overlaps = new Map<Segment['id'], MediaSegmentType>()
+  for (const segment of segments) {
+    const other = segments.find(
+      ({ id, startSeconds, endSeconds }) =>
+        id !== segment.id &&
+        startSeconds < segment.endSeconds - TOUCH_SECONDS &&
+        endSeconds > segment.startSeconds + TOUCH_SECONDS,
+    )
+    if (other) overlaps.set(segment.id, other.type ?? 'Unknown')
+  }
+  return overlaps
+}
+
 const sortedSegmentsCache = new WeakMap<Array<Segment>, Array<Segment>>()
 
 /**

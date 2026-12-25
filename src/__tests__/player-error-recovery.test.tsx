@@ -45,7 +45,6 @@ describe('HLS error recovery', () => {
 
     expect(hls.loadedUrls).toEqual([engine.getSnapshot().videoUrl])
     expect(hls.media).toBe(video)
-    expect(hls.config.startPosition).toBe(-1)
   })
 
   it('clears the error as soon as a fragment buffers after recovery', async () => {
@@ -100,7 +99,7 @@ describe('HLS error recovery', () => {
     expect(engine.getSnapshot().status.kind).toBe('failed')
   })
 
-  it('keeps unknown fatal errors recoverable and rebuilds hls.js at the current position on retry', async () => {
+  it('keeps unknown fatal errors recoverable and starts over at the current position on retry', async () => {
     const { engine, hls, video } = await playHls()
 
     hls.emit(FakeHls.Events.ERROR, fatalOtherError)
@@ -111,16 +110,16 @@ describe('HLS error recovery', () => {
 
     video.currentTime = 42
     engine.retry()
-    // The overlay clears immediately on retry...
-    expect(engine.getSnapshot().status).toEqual({ kind: 'ready' })
+    // The error gives way to the loader immediately on retry...
+    expect(engine.getSnapshot().status).toEqual({ kind: 'resolving' })
     expect(hls.destroyed).toBe(true)
 
-    // ...and a fresh instance reloads the source from the same position.
+    // ...and a fresh instance resumes at the same position.
     await settle()
     expect(FakeHls.instances).toHaveLength(2)
-    expect(latestHls().loadedUrls).toEqual(hls.loadedUrls)
-    expect(latestHls().config.startPosition).toBe(42)
     expect(engine.hlsRef.current).toBe(latestHls())
+    video.dispatchEvent(new Event('canplay'))
+    expect(video.currentTime).toBeCloseTo(42, 2)
   })
 
   it('clears a stuck unknown error once fragments buffer again', async () => {

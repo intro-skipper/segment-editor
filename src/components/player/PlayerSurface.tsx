@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type {
   KeyboardEvent,
   MouseEvent,
@@ -184,6 +185,40 @@ function PlayerErrorOverlay({
   )
 }
 
+const LATE_FRAME_MS = 250
+
+/** Whether the picture is older than the position: a seek or a stall that takes long. */
+function useIsFrameLate(videoRef: RefObject<HTMLVideoElement | null>): boolean {
+  const [isLate, setIsLate] = useState(false)
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const listen = (types: Array<string>, listener: () => void) => {
+      for (const type of types)
+        video.addEventListener(type, listener, { signal: controller.signal })
+    }
+    listen(['seeking', 'waiting'], () => {
+      if (timer === undefined)
+        timer = setTimeout(() => setIsLate(true), LATE_FRAME_MS)
+    })
+    // A drag starts the next seek as one ends, so each has its own timer.
+    listen(['seeked', 'playing', 'pause', 'emptied', 'error'], () => {
+      clearTimeout(timer)
+      timer = undefined
+      setIsLate(false)
+    })
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [videoRef])
+
+  return isLate
+}
+
 interface PlayerLoadingOverlayProps {
   isRecovering: boolean
   isFullscreen: boolean
@@ -198,7 +233,7 @@ function PlayerLoadingOverlay({
   return (
     <output
       className={cn(
-        'absolute inset-0 flex items-center justify-center bg-black/60',
+        'pointer-events-none absolute inset-0 flex items-center justify-center bg-black/60',
         !isFullscreen && 'rounded-2xl',
       )}
       aria-live="polite"
@@ -296,69 +331,69 @@ export function PlayerSurface({
   const status = usePlayback((s) => s.status)
   const skipOffer = useSkipOffer()
   const isRecovering = status.kind === 'recovering'
+  const isFrameLate = useIsFrameLate(videoRef)
 
   return (
-    <>
-      <div
-        className="flex flex-col gap-4 bg-background tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2"
-        data-pinned-player
+    <div
+      className="flex flex-col gap-4 bg-background tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 side:sticky side:inset-bs-4 side:gap-3"
+      data-pinned-player
+    >
+      <section
+        ref={containerRef}
+        aria-label={t('player.videoPlayer')}
+        className={cn(
+          'relative',
+          fullscreen.isFullscreen &&
+            'fixed inset-0 z-50 bg-black outline-hidden',
+        )}
+        onMouseMove={fullscreen.onMouseMove}
+        onMouseLeave={fullscreen.onMouseLeave}
       >
-        <section
-          ref={containerRef}
-          aria-label={t('player.videoPlayer')}
-          className={cn(
-            'relative',
-            fullscreen.isFullscreen &&
-              'fixed inset-0 z-50 bg-black outline-hidden',
-          )}
-          onMouseMove={fullscreen.onMouseMove}
-          onMouseLeave={fullscreen.onMouseLeave}
-        >
-          <PlayerVideoButton
-            videoRef={videoRef}
-            fullscreen={fullscreen}
-            video={video}
+        <PlayerVideoButton
+          videoRef={videoRef}
+          fullscreen={fullscreen}
+          video={video}
+        />
+
+        {status.kind === 'failed' ? (
+          <PlayerErrorOverlay
+            error={status.error}
+            isFullscreen={fullscreen.isFullscreen}
+            onRetry={engine.retry}
           />
+        ) : null}
 
-          {status.kind === 'failed' ? (
-            <PlayerErrorOverlay
-              error={status.error}
+        {status.kind === 'resolving' ||
+        isRecovering ||
+        (isFrameLate && status.kind === 'ready') ? (
+          <PlayerLoadingOverlay
+            isRecovering={isRecovering}
+            isFullscreen={fullscreen.isFullscreen}
+          />
+        ) : null}
+
+        {/* One bottom-anchored column, so the skip pill stays above the fullscreen controls however tall they wrap. */}
+        <div className="absolute inset-x-0 inset-be-0 z-10 flex flex-col items-end pointer-events-none">
+          {skipOffer ? (
+            <SegmentSkipOverlay
+              segment={skipOffer}
               isFullscreen={fullscreen.isFullscreen}
-              onRetry={engine.retry}
+              onSkipSegment={engine.playhead.skipSegment}
             />
           ) : null}
 
-          {status.kind === 'resolving' || isRecovering ? (
-            <PlayerLoadingOverlay
-              isRecovering={isRecovering}
-              isFullscreen={fullscreen.isFullscreen}
+          {fullscreen.isFullscreen ? (
+            <FullscreenControlsOverlay
+              showControls={fullscreen.showControls}
+              controls={controls}
+              timelineScrubber={timelineScrubber}
             />
           ) : null}
+        </div>
+      </section>
 
-          {/* One bottom-anchored column, so the skip pill stays above the fullscreen controls however tall they wrap. */}
-          <div className="absolute inset-x-0 inset-be-0 z-10 flex flex-col items-end pointer-events-none">
-            {skipOffer ? (
-              <SegmentSkipOverlay
-                segment={skipOffer}
-                isFullscreen={fullscreen.isFullscreen}
-                onSkipSegment={engine.playhead.skipSegment}
-              />
-            ) : null}
-
-            {fullscreen.isFullscreen ? (
-              <FullscreenControlsOverlay
-                showControls={fullscreen.showControls}
-                controls={controls}
-                timelineScrubber={timelineScrubber}
-              />
-            ) : null}
-          </div>
-        </section>
-
-        {!fullscreen.isFullscreen && timelineScrubber}
-      </div>
-
+      {!fullscreen.isFullscreen && timelineScrubber}
       {!fullscreen.isFullscreen && controls}
-    </>
+    </div>
   )
 }

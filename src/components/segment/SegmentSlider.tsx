@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  AlertTriangle,
   ChevronDown,
   Crosshair,
   Eye,
@@ -12,7 +13,7 @@ import type { MediaSegmentType } from '@/types/jellyfin'
 import type { Segment, SegmentUpdate } from '@/types/segment'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { maxEndSeconds, placeRange, setBoundary } from '@/lib/segment-range'
-import { formatReadableTime, formatTime } from '@/lib/time-utils'
+import { formatReadableTime, formatTime, snapToFrame } from '@/lib/time-utils'
 import type { TimeTextError } from '@/lib/segment-time-text'
 import { readTimeText } from '@/lib/segment-time-text'
 import { getSegmentChipClass, getSegmentCssVar } from '@/lib/segment-utils'
@@ -90,7 +91,7 @@ function SegmentActions({
   const { t } = useTranslation()
 
   return (
-    <div className="order-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-60 sm:group-hover:opacity-100 @5xl:order-4">
+    <div className="order-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-80 sm:group-hover:opacity-100 @5xl:order-4">
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -195,6 +196,8 @@ interface BoundaryFieldProps extends BoundaryButtonsProps {
   onTyped: () => void
   /** Takes back what was typed, on Escape. */
   onCancelTyping: () => void
+  /** Moves the boundary by the pressed arrow key. */
+  onNudge: (boundary: Boundary, event: React.KeyboardEvent) => void
 }
 
 /** One boundary's time field with its buttons. */
@@ -206,6 +209,7 @@ function BoundaryField({
   onType,
   onTyped,
   onCancelTyping,
+  onNudge,
   hasPlayer,
   onSetFromPlayer,
   onSeek,
@@ -230,7 +234,12 @@ function BoundaryField({
         aria-describedby={isInvalid ? `${id}-error` : undefined}
         onChange={(event) => onType(boundary, event.target.value)}
         onBlur={onTyped}
+        onFocus={(event) => event.currentTarget.select()}
         onKeyDown={(event) => {
+          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            onNudge(boundary, event)
+            return
+          }
           if (event.key === 'Escape') onCancelTyping()
           else if (event.key !== 'Enter' || isInvalid) return
           event.currentTarget.blur()
@@ -244,13 +253,12 @@ function BoundaryField({
           onSeek={onSeek}
         />
       )}
-      {/* Over the row, so nothing moves while typing, and within its box, as
-          content-visibility cuts off the rest. */}
+      {/* Over what follows, so nothing moves while typing. */}
       {isInvalid && (
         <p
           id={`${id}-error`}
           role="alert"
-          className="absolute inset-y-0 inset-e-0 z-20 my-auto h-fit w-36 rounded-lg bg-popover px-2.5 py-1 text-xs text-destructive shadow-2xl ring-1 ring-destructive/40 @5xl:inset-y-auto @5xl:inset-s-10 @5xl:inset-e-auto @5xl:inset-bs-full @5xl:my-1 @5xl:w-max @5xl:py-1.5"
+          className="absolute inset-s-10 inset-bs-full z-15 my-1 w-max rounded-lg bg-popover px-2.5 py-1.5 text-xs text-destructive shadow-2xl ring-1 ring-destructive/40"
         >
           {t(error)}
         </p>
@@ -298,7 +306,7 @@ function BoundaryHandle({
       <input
         type="range"
         className={cn(
-          'segment-handle absolute z-10 cursor-ew-resize appearance-none border-0 bg-transparent p-0',
+          'segment-handle absolute z-10 cursor-ew-resize touch-none appearance-none border-0 bg-transparent p-0',
           isStart ? 'segment-handle-start' : 'segment-handle-end',
         )}
         // SAFETY: CSSProperties declares no index signature for custom properties.
@@ -335,6 +343,8 @@ interface SegmentSliderProps {
   index: number
   /** Whether this segment is currently active */
   isActive: boolean
+  /** The type of another segment that shares time with this one */
+  overlapsType?: MediaSegmentType
   /** Total runtime of the media in seconds */
   runtimeSeconds: number
   /** Optional frame-based input step in seconds (e.g. 1001/24000) */
@@ -362,6 +372,14 @@ const frameStep = (frameStepSeconds: number | undefined) =>
   frameStepSeconds !== undefined && frameStepSeconds > 0
     ? frameStepSeconds
     : undefined
+
+/**
+ * How much slower than the pointer a boundary moves. On the track they move
+ * together, where one pixel of a long episode is seconds; away from it, up or
+ * down, the boundary slows down.
+ */
+const dragFineness = (distanceFromTrack: number) =>
+  1 + Math.max(0, distanceFromTrack - 40) / 15
 
 type RangeEditsOptions = Pick<
   SegmentSliderProps,
@@ -396,12 +414,15 @@ function useRangeEdits({
   onPlayerTimestamp,
   getPlayerTime,
 }: RangeEditsOptions) {
-  /** Where the running drag stands; `offset` is from the pointer to the boundary. */
+  /** Where the running drag stands. */
   const dragRef = React.useRef<{
     boundary: Boundary
-    offset: number
-    /** The track as it was at the start; it stays put while dragging. */
-    track: DOMRect
+    /** The pointer: where it was last, and the height it started at. */
+    x: number
+    startY: number
+    /** The time the pointer asks for, which can lie outside the allowed range. */
+    seconds: number
+    secondsPerPixel: number
     range: SegmentRange
     hasMoved: boolean
   } | null>(null)
@@ -479,32 +500,30 @@ function useRangeEdits({
     // The end has nowhere to go while the runtime is unknown.
     if (!handled || !Number.isFinite(newValue)) return
     event.preventDefault()
+    typingBaseRef.current = null
+    setTyped(null)
     move(boundary, newValue, true)
   }
 
-  /** The time under the pointer, or null without a runtime to map it onto. */
-  const timeAt = (
-    event: React.PointerEvent,
-    track: DOMRect | undefined,
-  ): number | null => {
-    if (!track || track.width === 0 || !Number.isFinite(maxEnd)) return null
-    return ((event.clientX - track.left) / track.width) * runtimeSeconds
+  const secondsPerPixel = () => {
+    const width = trackRef.current?.getBoundingClientRect().width
+    return width && Number.isFinite(maxEnd) ? runtimeSeconds / width : null
   }
 
   const startDrag = (boundary: Boundary, event: React.PointerEvent) => {
     event.preventDefault()
-    event.stopPropagation()
-    const track = trackRef.current?.getBoundingClientRect()
-    const time = timeAt(event, track)
-    if (!track || time === null) return
+    const scale = secondsPerPixel()
+    if (scale === null) return
     event.currentTarget.setPointerCapture(event.pointerId)
     // preventDefault kept the press from focusing the handle for the arrow keys.
     if (event.currentTarget instanceof HTMLElement)
       event.currentTarget.focus({ preventScroll: true })
     dragRef.current = {
       boundary,
-      offset: rangeRef.current[boundary] - time,
-      track,
+      x: event.clientX,
+      startY: event.clientY,
+      seconds: rangeRef.current[boundary],
+      secondsPerPixel: scale,
       range: rangeRef.current,
       hasMoved: false,
     }
@@ -513,11 +532,13 @@ function useRangeEdits({
   const dragTo = (event: React.PointerEvent) => {
     const drag = dragRef.current
     if (!drag) return
-    const time = timeAt(event, drag.track)
-    if (time === null) return
+    const distance = Math.abs(event.clientY - drag.startY)
+    drag.seconds +=
+      ((event.clientX - drag.x) * drag.secondsPerPixel) / dragFineness(distance)
+    drag.x = event.clientX
     // Follows the pointer unsnapped and snaps to a frame when released.
     drag.range = placeRange(
-      { ...drag.range, [drag.boundary]: time + drag.offset },
+      { ...drag.range, [drag.boundary]: drag.seconds },
       { runtimeSeconds },
       drag.boundary,
     )
@@ -533,9 +554,12 @@ function useRangeEdits({
     if (drag?.hasMoved) move(drag.boundary, drag.range[drag.boundary])
   }
 
-  const seekOnTrack = (event: React.PointerEvent) => {
-    const time = timeAt(event, trackRef.current?.getBoundingClientRect())
-    if (time !== null) onPlayerTimestamp(time)
+  const seekOnTrack = (event: React.MouseEvent) => {
+    const track = trackRef.current
+    const scale = secondsPerPixel()
+    if (!track || scale === null) return
+    const time = (event.clientX - track.getBoundingClientRect().left) * scale
+    onPlayerTimestamp(snapToFrame(time, frameStepSeconds ?? 0))
   }
 
   const setFromPlayer = (boundary: Boundary) => {
@@ -574,6 +598,7 @@ export function SegmentSlider({
   segment,
   index,
   isActive,
+  overlapsType,
   runtimeSeconds,
   frameStepSeconds,
   onUpdate,
@@ -656,6 +681,7 @@ export function SegmentSlider({
     onType: edits.type,
     onTyped: edits.endTyping,
     onCancelTyping: edits.cancelTyping,
+    onNudge: edits.nudge,
     hasPlayer: getPlayerTime !== undefined,
     onSetFromPlayer: edits.setFromPlayer,
     onSeek: edits.seekTo,
@@ -665,18 +691,23 @@ export function SegmentSlider({
   const fieldText = (boundary: Boundary) =>
     typed?.boundary === boundary ? typed.text : formatTime(range[boundary])
 
+  /** The press that selects the row leaves the player where it is. */
+  const wasActiveRef = React.useRef(false)
   const setActive = () => onSetActive(index)
 
   return (
     <div className="@container">
       <div
         className={cn(
-          'group flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card p-3 @5xl:gap-y-2 transition-[box-shadow,background-color,border-color] duration-200 sm:px-4',
+          'group flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card p-3 @5xl:gap-y-2 sm:px-4',
           isActive
             ? 'border-primary/60 bg-primary/5 shadow-lg shadow-primary/10'
             : 'border-border/50 hover:border-primary/30',
         )}
-        onPointerDownCapture={setActive}
+        onPointerDownCapture={() => {
+          wasActiveRef.current = isActive
+          setActive()
+        }}
         onFocusCapture={setActive}
       >
         <div className="order-1 flex min-w-0 flex-1 items-center gap-3">
@@ -692,6 +723,25 @@ export function SegmentSlider({
           >
             {formatReadableTime(range.end - range.start)}
           </span>
+          {draggedRange ? (
+            <span className="truncate text-xs text-muted-foreground">
+              {t('segment.dragHint')}
+            </span>
+          ) : (
+            overlapsType && (
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <AlertTriangle
+                  className="size-3.5 shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <span className="truncate">
+                  {t('segment.overlaps', {
+                    type: t(`segmentType.${overlapsType}`, overlapsType),
+                  })}
+                </span>
+              </span>
+            )
+          )}
         </div>
 
         <BoundaryField
@@ -718,10 +768,13 @@ export function SegmentSlider({
         />
 
         <fieldset
-          className="order-3 h-10 min-w-0 basis-full touch-none rounded-lg border-0 bg-muted/50 px-3.5 @5xl:h-9 @5xl:order-5"
+          className="order-3 h-10 min-w-0 basis-full touch-pan-y rounded-lg border-0 bg-muted/50 px-3.5 @5xl:h-9 @5xl:order-5"
           aria-label={t('segment.sliderGroup', { type: typeLabel })}
           aria-describedby={`segment-${segment.id}-description`}
-          onPointerDown={edits.seekOnTrack}
+          onClick={(event) => {
+            const isHandle = event.target instanceof HTMLInputElement
+            if (wasActiveRef.current && !isHandle) edits.seekOnTrack(event)
+          }}
           onPointerMove={edits.dragTo}
           onPointerUp={edits.endDrag}
           onPointerCancel={edits.endDrag}
