@@ -69,6 +69,8 @@ export class Playhead {
 
   constructor(
     private readonly media: { readonly current: PlayheadMedia | null },
+    /** The position to restore once the loading source can play; it stands in for the element's. */
+    private readonly carry: { readonly current: { time: number } | null },
   ) {}
 
   /** One listener set for both the timeline and the skip offer. */
@@ -93,6 +95,7 @@ export class Playhead {
 
   /** The live position; where a seek left the element, the position it asked for. */
   getCurrentTime = (): number => {
+    if (this.carry.current) return this.carry.current.time
     const time = this.media.current?.currentTime ?? 0
     const { currentTime } = this.timeline
     const isAtSeek = Math.abs(time - SEEK_LEAD_SECONDS - currentTime) < 1e-5
@@ -108,6 +111,7 @@ export class Playhead {
     if (!media) return
 
     this.clearPublishTimer()
+    if (this.carry.current) this.carry.current.time = seconds
     media.currentTime = seconds + SEEK_LEAD_SECONDS
     this.lastPublishAt = performance.now()
     this.publish({ currentTime: seconds })
@@ -119,7 +123,7 @@ export class Playhead {
         this.getCurrentTime(),
         direction,
         this.frameStepSeconds,
-        this.timeline.duration,
+        this.timeline.duration || Infinity,
       ),
     )
   }
@@ -133,7 +137,7 @@ export class Playhead {
     )
     this.seek(
       direction > 0
-        ? Math.min(target, this.timeline.duration)
+        ? Math.min(target, this.timeline.duration || Infinity)
         : Math.max(target, 0),
     )
   }
