@@ -125,15 +125,6 @@
   --cover-start: calc(var(--spacing-header) + 1rem);
   --cover-end: 5rem;
 
-  @media (height >= 40rem) {
-    &:has([data-pinned-player]) {
-      --cover-start: calc(
-        var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
-          8.5rem
-      );
-    }
-  }
-
   @media (height < 30rem) {
     --cover-start: 1rem;
     --cover-end: 4rem;
@@ -142,6 +133,15 @@
   /* Beside the segments, the player fits below the header without scrolling. */
   @media (height < 30rem) and (width >= 40rem) {
     --spacing-player-max-height: max(8rem, 100svh - 12rem);
+  }
+}
+
+@media (height >= 40rem) {
+  [data-pinned-player] ~ * {
+    --cover-start: calc(
+      var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
+        8.5rem
+    );
   }
 }
 
