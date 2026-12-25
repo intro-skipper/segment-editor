@@ -104,25 +104,20 @@ export default defineConfig({
     format: 'es',
   },
   build: {
-    // hls.js, which loads on demand
-    chunkSizeWarningLimit: 600,
+    // Keep warning useful, but avoid noise for intentionally large media/vendor chunks
+    chunkSizeWarningLimit: 800,
     rolldownOptions: {
       output: {
         codeSplitting: {
-          // In one file with the app, a phone blocks about 300 ms longer on load.
+          // Chrome runs the first page's code in shorter tasks from two files.
           groups: [
             {
-              name: 'react',
-              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              name: 'libraries',
+              tags: ['$initial'],
+              test: /[\\/]node_modules[\\/]/,
             },
-            {
-              name: 'ui',
-              test: /[\\/]node_modules[\\/](@base-ui|@floating-ui)[\\/]/,
-            },
-            {
-              name: 'tanstack',
-              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
-            },
+            // Without it, what the first page shares gets many small files.
+            { name: 'app', tags: ['$initial'] },
           ],
         },
       },
