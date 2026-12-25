@@ -86,7 +86,7 @@ export function normalizeServerAddress(address: string): string {
 
   try {
     const { origin, pathname } = new URL(trimmed)
-    return origin + pathname.replace(/\/web(\/.*)?$/, '').replace(/\/+$/, '')
+    return origin + pathname.replace(/(\/web(\/index\.html)?)?\/*$/, '')
   } catch {
     return trimmed
   }

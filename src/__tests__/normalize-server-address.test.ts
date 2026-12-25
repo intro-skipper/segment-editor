@@ -29,10 +29,11 @@ describe('normalizeServerAddress', () => {
     expect(normalizeServerAddress(address)).toBe('https://example.com/jellyfin')
   })
 
-  it('should keep a base URL that only starts with web', () => {
-    expect(normalizeServerAddress('https://example.com/webtv/web/#/home')).toBe(
-      'https://example.com/webtv',
-    )
+  it.each([
+    ['https://example.com/webtv/web/#/home', 'https://example.com/webtv'],
+    ['https://example.com/web/tv', 'https://example.com/web/tv'],
+  ])('should keep web in the base URL of %s', (address, expected) => {
+    expect(normalizeServerAddress(address)).toBe(expected)
   })
 
   it('should handle URL with fragment', () => {
