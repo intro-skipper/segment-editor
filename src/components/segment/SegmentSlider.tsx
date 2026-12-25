@@ -466,6 +466,10 @@ function useRangeEdits({
   const isEditingRef = React.useRef(false)
   /** The range before typing began; what is typed replaces a boundary of it. */
   const typingBaseRef = React.useRef<SegmentRange | null>(null)
+  const pendingPreviewRef = React.useRef<{
+    run: () => void
+    timer: ReturnType<typeof setTimeout>
+  } | null>(null)
   const rangeRef = React.useRef(range)
   React.useLayoutEffect(() => {
     rangeRef.current = range
@@ -492,6 +496,16 @@ function useRangeEdits({
     onUpdate({ id: segmentId, ...rangeRef.current })
   }
 
+  /** Seeks once the typing pauses, not to every position on the way. */
+  const previewSoon = (seconds: number) => {
+    clearTimeout(pendingPreviewRef.current?.timer)
+    const run = () => {
+      pendingPreviewRef.current = null
+      onPreview?.(seconds)
+    }
+    pendingPreviewRef.current = { run, timer: setTimeout(run, 150) }
+  }
+
   const type = (boundary: Boundary, text: string) => {
     setTyped({ boundary, text })
     const base = typingBaseRef.current ?? rangeRef.current
@@ -501,7 +515,7 @@ function useRangeEdits({
       isEditingRef.current = true
       const next = setBoundary(base, boundary, time.seconds)
       onUpdate({ id: segmentId, ...next, inProgress: true })
-      onPreview?.(snapToFrame(time.seconds, frameStepSeconds))
+      previewSoon(snapToFrame(time.seconds, frameStepSeconds))
     } else if (isEditingRef.current) {
       // Its beginning was usable: the 1 of a 1:50 past the end, for one.
       onUpdate({ id: segmentId, ...base, inProgress: true })
@@ -509,12 +523,16 @@ function useRangeEdits({
   }
 
   const endTyping = () => {
+    clearTimeout(pendingPreviewRef.current?.timer)
+    pendingPreviewRef.current?.run()
     typingBaseRef.current = null
     setTyped(null)
     settle()
   }
 
   const cancelTyping = () => {
+    clearTimeout(pendingPreviewRef.current?.timer)
+    pendingPreviewRef.current = null
     if (typingBaseRef.current && isEditingRef.current) {
       isEditingRef.current = false
       onUpdate({ id: segmentId, ...typingBaseRef.current })

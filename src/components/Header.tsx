@@ -340,7 +340,13 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky inset-bs-0 z-40 short:static border-be border-border/40 bg-background">
+      <header
+        className={cn(
+          'sticky inset-bs-0 z-40 short:static border-be border-border/40 bg-background',
+          // Below the pinned player, a whole segment has to fit.
+          isPlayerPage && 'max-sm:static',
+        )}
+      >
         <nav
           className="px-fluid-md py-4 short:py-2"
           aria-label={t('accessibility.navigation', 'Main navigation')}

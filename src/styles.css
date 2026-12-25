@@ -106,10 +106,12 @@
      two segments, from 63rem on three. */
   --spacing-player-max-height: max(
     14rem,
-    min(100svh - 30rem, max(26rem, 100svh - 37rem))
+    min(100svh - 31.25rem, max(26rem, 100svh - 38.25rem))
   );
   --spacing-toast-offset: 5rem;
   --spacing-header: 4.8125rem;
+  /* From the edge of a segment row to the zero of its track */
+  --spacing-track-inset: 1.6875rem;
   /* Scroll areas inside menus and dialogs */
   --spacing-popup-max-height: min(30rem, 60dvh);
   /* Between the header and the footer of a dialog as tall as the page allows */
@@ -122,8 +124,12 @@
    of the content, not a scroll-padding, which would also scroll the page when a
    control of such a bar gets the focus. */
 :root {
+  @media (width >= 40rem) {
+    --spacing-track-inset: 1.9375rem;
+  }
+
   --cover-start: calc(var(--spacing-header) + 1rem);
-  --cover-end: 5rem;
+  --cover-end: 4.5rem;
 
   @media (height < 30rem) {
     --cover-start: 1rem;
@@ -140,8 +146,15 @@
   [data-pinned-player] ~ * {
     --cover-start: calc(
       var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
-        8.5rem
+        10.25rem
     );
+
+    /* The header scrolls away there. */
+    @media (width < 40rem) {
+      --cover-start: calc(
+        min(56.25vw, var(--spacing-player-max-height)) + 8.5rem
+      );
+    }
   }
 }
 

@@ -21,6 +21,9 @@ interface ItemImageProps {
   aspectRatio?: string
 }
 
+/** Sharper than twice the size, a poster looks the same and loads longer. */
+const PIXEL_RATIO = Math.min(window.devicePixelRatio || 1, 2)
+
 const blurhashCache = new Map<string, string>()
 // Holds a full library page, so rendering one never evicts its own entries.
 const MAX_CACHE_SIZE = Math.max(...PAGE_SIZE_OPTIONS)
@@ -75,7 +78,12 @@ function useItemImageSource(
     null,
   )
 
-  const rawImageUrl = getBestImageUrl(item, maxWidth, maxHeight) ?? null
+  const rawImageUrl =
+    getBestImageUrl(
+      item,
+      maxWidth * PIXEL_RATIO,
+      maxHeight && maxHeight * PIXEL_RATIO,
+    ) ?? null
   const useBlobFallback =
     rawImageUrl !== null && blobFallbackSource === rawImageUrl
   const blobImageUrl = useBlobUrl(useBlobFallback ? rawImageUrl : null)

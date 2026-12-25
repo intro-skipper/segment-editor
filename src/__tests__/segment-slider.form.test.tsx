@@ -177,9 +177,11 @@ describe('SegmentSlider editing', () => {
       inProgress: true,
       start: 12,
     })
-    expect(onPreview).toHaveBeenLastCalledWith(12)
+    // Not a seek for every key: 1 on the way to 12 is far off.
+    expect(onPreview).not.toHaveBeenCalled()
 
     fireEvent.blur(getStartInput())
+    expect(onPreview.mock.calls).toEqual([[12]])
     expect(onUpdate).toHaveBeenCalledTimes(2)
     expect(onUpdate.mock.lastCall?.[0]).not.toHaveProperty('inProgress')
   })

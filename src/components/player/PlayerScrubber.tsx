@@ -482,7 +482,8 @@ export function PlayerScrubber({
   const segmentRegions = getSegmentRegions(segments, safeDuration)
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 sm:flex-nowrap">
+    // In line with the tracks of the segments below.
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-(--spacing-track-inset) side:flex-nowrap side:px-0">
       <span className="order-1 min-w-(--spacing-time-display) text-xs font-medium tabular-nums opacity-80">
         {formatTime(safeCurrentTime)}
       </span>
@@ -490,7 +491,7 @@ export function PlayerScrubber({
       {/* The ::before reaches past the thin track, so a press near it counts. */}
       <div
         ref={scrubberRef}
-        className="group relative h-2 basis-full cursor-pointer touch-none rounded-full before:absolute before:inset-x-0 before:-inset-y-3 pointer-coarse:before:-inset-y-4.5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 sm:order-1 sm:flex-1 pointer-coarse:my-3"
+        className="group relative h-2 basis-full cursor-pointer touch-none rounded-full before:absolute before:inset-x-0 before:-inset-y-3 pointer-coarse:before:-inset-y-4.5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 side:order-1 side:flex-1 pointer-coarse:my-3"
         style={{ contain: 'layout style', touchAction: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
