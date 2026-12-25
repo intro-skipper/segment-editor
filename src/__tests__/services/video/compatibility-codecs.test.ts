@@ -19,7 +19,6 @@ import {
 const probeCanPlayTypeMock = vi.hoisted(() =>
   vi.fn<(type: string) => string>(() => ''),
 )
-const isFirefoxMock = vi.hoisted(() => vi.fn<() => boolean>(() => false))
 const isSafariMock = vi.hoisted(() => vi.fn<() => boolean>(() => false))
 
 vi.mock('@/services/video/capabilities', async (importOriginal) => {
@@ -27,7 +26,6 @@ vi.mock('@/services/video/capabilities', async (importOriginal) => {
   return {
     ...original,
     probeCanPlayType: probeCanPlayTypeMock,
-    isFirefox: isFirefoxMock,
     isSafari: isSafariMock,
   }
 })
@@ -161,7 +159,6 @@ describe('container feature detection', () => {
     clearCache()
     vi.clearAllMocks()
     probeCanPlayTypeMock.mockReturnValue('')
-    isFirefoxMock.mockReturnValue(false)
     isSafariMock.mockReturnValue(false)
   })
 
@@ -176,20 +173,15 @@ describe('container feature detection', () => {
     expect(isDirectPlayContainerSupported('')).toBe(false)
   })
 
-  it('supports mkv only when canPlayType recognizes matroska', () => {
-    probeCanPlayTypeMock.mockReturnValue('')
+  it('supports mkv only when the browser plays FLAC in it', () => {
+    // What Firefox 145 to 159 answers.
+    probeCanPlayTypeMock.mockImplementation((type) =>
+      type.includes('flac') ? '' : 'maybe',
+    )
     expect(isDirectPlayContainerSupported('mkv')).toBe(false)
 
-    probeCanPlayTypeMock.mockReturnValue('maybe')
+    probeCanPlayTypeMock.mockReturnValue('probably')
     expect(isDirectPlayContainerSupported('mkv')).toBe(true)
-    expect(probeCanPlayTypeMock).toHaveBeenLastCalledWith('video/x-matroska')
-  })
-
-  it('keeps mkv blocked on Firefox even when canPlayType reports support', () => {
-    probeCanPlayTypeMock.mockReturnValue('maybe')
-    isFirefoxMock.mockReturnValue(true)
-
-    expect(isDirectPlayContainerSupported('mkv')).toBe(false)
   })
 
   it('reports only the containers the browser can direct play', () => {
@@ -226,7 +218,6 @@ describe('checkCompatibility decoding configs', () => {
     clearCache()
     vi.clearAllMocks()
     probeCanPlayTypeMock.mockReturnValue('maybe')
-    isFirefoxMock.mockReturnValue(false)
     isSafariMock.mockReturnValue(false)
     vi.stubGlobal('navigator', {
       userAgent: 'test',

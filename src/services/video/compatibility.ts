@@ -8,7 +8,6 @@
 
 import {
   clearCapabilityProbeCache,
-  isFirefox,
   isSafari,
   probeCanPlayType,
 } from '@/services/video/capabilities'
@@ -104,8 +103,13 @@ export const DIRECT_PLAY_CONTAINERS: ReadonlyArray<string> = [
   'webm',
 ]
 
-/** MIME type probed to detect Matroska direct play support. */
-const MATROSKA_MIME_TYPE = 'video/x-matroska'
+/**
+ * Probed to detect Matroska direct play. Firefox plays Matroska since 145, but
+ * reads files with AAC to the end before starting until 158 (Bugzilla 2000420)
+ * and drops FLAC and MP3 audio until 160. Asking for FLAC keeps those versions
+ * out. Chromium answers since 145.
+ */
+const MATROSKA_CONTENT_TYPE = 'video/x-matroska; codecs="flac"'
 
 /** Decoding config defaults used when the media source lacks metadata. */
 const DEFAULT_VIDEO_WIDTH = 1920
@@ -430,23 +434,8 @@ export function getDirectPlayContainers(): ReadonlyArray<string> {
 }
 
 /**
- * Feature detects Matroska direct play support.
- *
- * MKV is feature detected instead of assumed: Chromium only recognizes
- * `video/x-matroska` from version 145 onwards (older builds return `''` and
- * must transcode).
- */
-function isMkvDirectPlayable(): boolean {
-  // Firefox 145+ plays MKV, but any MKV with a supported audio track is
-  // buffered in full before playback starts (Bugzilla 2000420, unfixed),
-  // so MKV direct play stays disabled there.
-  if (isFirefox()) return false
-  return probeCanPlayType(MATROSKA_MIME_TYPE) !== ''
-}
-
-/**
  * Checks if a container is supported for direct play in the current browser.
- * MKV support is feature detected per browser, see {@link isMkvDirectPlayable}.
+ * MKV support is feature detected, see {@link MATROSKA_CONTENT_TYPE}.
  */
 export function isDirectPlayContainerSupported(container: string): boolean {
   const normalized = container.toLowerCase()
@@ -455,11 +444,7 @@ export function isDirectPlayContainerSupported(container: string): boolean {
     return false
   }
 
-  if (normalized === 'mkv') {
-    return isMkvDirectPlayable()
-  }
-
-  return true
+  return normalized !== 'mkv' || probeCanPlayType(MATROSKA_CONTENT_TYPE) !== ''
 }
 
 function clampNumber(value: number | undefined, fallback: number): number {

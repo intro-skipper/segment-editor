@@ -79,6 +79,7 @@ restarting the stream as a transcode, because most browsers do not expose the HT
   features browser-wide; if the native switch fails for a particular file, the player automatically
   falls back to the transcode restart.
 - **Firefox** has no working version of the API; audio switching always uses the transcode restart.
+  MKV files are direct-played from Firefox 160 on.
 
 ## Development
 
