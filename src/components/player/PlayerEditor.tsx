@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useHotkey } from '@tanstack/react-hotkeys'
+import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { useBlocker } from '@tanstack/react-router'
 import { ClipboardPaste, Eye, Plus } from 'lucide-react'
 
@@ -28,6 +28,7 @@ import {
   segmentsToIntroSkipperClipboardText,
 } from '@/services/plugins/intro-skipper'
 import { dismissNotification, showNotification } from '@/lib/notifications'
+import { useIsPageShown } from '@/hooks/use-is-page-shown'
 import { usePlaybackSession } from '@/hooks/use-playback-session'
 import { getOverlaps } from '@/lib/segment-utils'
 import { cn, elementAt } from '@/lib/utils'
@@ -48,7 +49,6 @@ import {
   itemForMediaSource,
 } from '@/lib/media-source-utils'
 
-/** The one toast that offers Undo; the next one replaces it. */
 /** The toasts that the next edit makes stale; one at a time. */
 const EDIT_TOAST = 'edit'
 
@@ -359,43 +359,46 @@ function useRenderPlayerEditor({
     engine.playhead.preview(timestamp)
   }
 
-  const handlePasteFromClipboard = () => {
+  const importText = (text: string) => {
     if (!item.Id) return
-    const itemId = item.Id
+    const result = introSkipperClipboardTextToSegments(text, {
+      itemId: item.Id,
+      maxDurationSeconds: runtimeSeconds,
+    })
 
-    void navigator.clipboard
-      .readText()
-      .then((text) => {
-        const result = introSkipperClipboardTextToSegments(text, {
-          itemId,
-          maxDurationSeconds: runtimeSeconds,
-        })
-
-        if (result.segments.length === 0) {
-          showNotification({
-            type: 'negative',
-            message: t(result.error ?? 'editor.noSegmentInClipboard'),
-          })
-          return
-        }
-
-        if (editingSegmentsRef.current.length > 0) {
-          setPendingImport(result)
-          return
-        }
-
-        importSegments(result.segments, 'replace')
-        showImported(
-          t('editor.imported', { count: result.segments.length }),
-          result,
-        )
+    if (result.segments.length === 0) {
+      showNotification({
+        type: 'negative',
+        message: t(result.error ?? 'editor.noSegmentInClipboard'),
       })
-      .catch(() => {
-        showNotification({
-          type: 'negative',
-          message: t('editor.noSegmentInClipboard'),
-        })
+      return
+    }
+
+    if (editingSegmentsRef.current.length > 0) {
+      setPendingImport(result)
+      return
+    }
+
+    importSegments(result.segments, 'replace')
+    showImported(
+      t('editor.imported', { count: result.segments.length }),
+      result,
+    )
+  }
+
+  const handlePasteFromClipboard = async () => {
+    let text
+    try {
+      text = await navigator.clipboard.readText()
+    } catch {
+      // Refused, or a page without HTTPS, which has no clipboard to read.
+      showNotification({
+        type: 'negative',
+        message: t('editor.pasteFailed', { keys: formatForDisplay('Mod+V') }),
       })
+      return
+    }
+    importText(text)
   }
 
   const handleCopyAllAsJson = async () => {
@@ -490,6 +493,42 @@ function useRenderPlayerEditor({
 
   useHotkey('Mod+S', handleSave)
 
+  const isPageShown = useIsPageShown()
+  /** Whether Ctrl+C and Ctrl+V are for the segments, not for a text or a dialog. */
+  const isForSegments = ({ target }: ClipboardEvent) =>
+    isPageShown &&
+    window.getSelection()?.isCollapsed !== false &&
+    !(
+      target instanceof Element &&
+      target.closest('input, textarea, [role=dialog], [role=alertdialog]')
+    )
+  // These events need no permission, and work on a page without HTTPS.
+  const onCopy = React.useEffectEvent((event: ClipboardEvent) => {
+    if (!isForSegments(event) || editingSegments.length === 0) return
+    event.preventDefault()
+    event.clipboardData?.setData(
+      'text/plain',
+      segmentsToIntroSkipperClipboardText(editingSegments),
+    )
+    showNotification({
+      type: 'positive',
+      message: t('editor.copiedAllAsJson'),
+    })
+  })
+  const onPaste = React.useEffectEvent((event: ClipboardEvent) => {
+    if (!isForSegments(event)) return
+    event.preventDefault()
+    importText(event.clipboardData?.getData('text/plain') ?? '')
+  })
+  React.useEffect(() => {
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('paste', onPaste)
+    return () => {
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('paste', onPaste)
+    }
+  }, [])
+
   // In a text field, the browser's own undo runs.
   useHotkey('Mod+Z', undo, { ignoreInputs: true })
   useHotkey('Mod+Shift+Z', redo, { ignoreInputs: true })
@@ -501,6 +540,11 @@ function useRenderPlayerEditor({
   }
   useHotkey('Shift+E', () => seekToActive('startSeconds'))
   useHotkey('Shift+F', () => seekToActive('endSeconds'))
+
+  useHotkey('Delete', () => {
+    handleDeleteSegment(activeIndex)
+    revealActiveRow()
+  })
 
   useHotkey('[', () => {
     step(-1)
@@ -517,7 +561,9 @@ function useRenderPlayerEditor({
   return (
     <div
       className={cn(
-        'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 side:grid side:max-w-none side:grid-cols-2 side:items-start',
+        'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4',
+        showVideoPlayer &&
+          'side:grid side:max-w-none side:grid-cols-2 side:items-start',
         className,
       )}
     >

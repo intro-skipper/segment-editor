@@ -137,6 +137,7 @@
     "discarded": "Modifications abandonnées",
     "segmentDeleted": "{{type}} supprimé",
     "undo": "Annuler",
+    "pasteFailed": "Le navigateur ne laisse pas la page lire le presse-papiers. Appuyez plutôt sur {{keys}}.",
     "noSegmentInClipboard": "Aucun segment dans le presse-papiers",
     "segmentCopiedToClipboard": "Segment copié dans le presse-papiers",
     "setStartToBeginning": "Définir le début à zéro",

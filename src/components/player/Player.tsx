@@ -7,6 +7,7 @@ import type { PlayerControlsProps } from './PlayerControls'
 import { usePlaybackEngine, usePlayheadTimeline } from './playback-context'
 import { buildNativeCaptionTracks } from './caption-tracks'
 import { useFullscreenPlayerUi } from './use-fullscreen-player-ui'
+import { ticksToSeconds } from '@/lib/time-utils'
 import type { BaseItemDto } from '@/types/jellyfin'
 import type {
   CreateSegmentData,
@@ -30,7 +31,8 @@ function TimelineScrubber({ item, segments }: TimelineScrubberProps) {
   return (
     <PlayerScrubber
       currentTime={currentTime}
-      duration={duration}
+      // Jellyfin's until the video reports its own.
+      duration={duration || ticksToSeconds(item.RunTimeTicks) || 0}
       buffered={buffered}
       chapters={item.Chapters}
       segments={segments}
@@ -121,7 +123,7 @@ export function Player({
     showFullscreenControls,
     videoFitMode,
     toggleVideoFitMode,
-    handleVideoInteraction,
+    handleVideoClick,
     handleFullscreenMouseMove,
     handleContainerMouseLeave,
   } = useFullscreenPlayerUi({ onTogglePlay: engine.togglePlay })
@@ -147,7 +149,7 @@ export function Player({
         posterUrl,
         captionTracks: nativeCaptionTracks,
         isAudio,
-        onInteraction: handleVideoInteraction,
+        onClick: handleVideoClick,
       }}
       timelineScrubber={<TimelineScrubber item={item} segments={segments} />}
       controls={

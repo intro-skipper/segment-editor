@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const MOD_S_DISPLAY = formatForDisplay('Mod+S')
 const MOD_Z_DISPLAY = formatForDisplay('Mod+Z')
 
-/** Sticky bottom toolbar: dirty/saving status plus undo, discard, paste and save. */
+/** Sticky bottom bar: dirty/saving status plus undo, discard, paste and save. */
 export function EditorActionBar({
   canSave,
   isDirty,
@@ -42,7 +42,7 @@ export function EditorActionBar({
           'flex items-center justify-between gap-3 py-3 short:py-1.5',
           !canSave && 'flex-wrap',
         )}
-        role="toolbar"
+        role="group"
         aria-label={t('editor.actions', 'Segment actions')}
       >
         <p
@@ -101,7 +101,7 @@ export function EditorActionBar({
             aria-label={t('editor.paste', 'Paste segment from clipboard')}
           >
             <ClipboardPaste className="size-4" aria-hidden="true" />
-            <span className={isDirty ? '@max-md:hidden' : '@max-xs:hidden'}>
+            <span className={isDirty ? '@max-lg:hidden' : '@max-xs:hidden'}>
               {t('editor.paste', 'Paste')}
             </span>
           </Button>

@@ -20,10 +20,10 @@
 /* A phone held sideways has no room for bars that stay. */
 @custom-variant short (@media (height < 30rem));
 
-/* The player beside the segments: on a phone held sideways, and on a screen
-   too low for a large picture with several segments below it. */
+/* The player beside the segments, where the screen is too low for a large
+   picture with several segments below it */
 @custom-variant side {
-  @media ((height < 30rem) and (width >= 40rem)) or ((30rem <= height < 64rem) and (width >= 64rem)) {
+  @media ((height < 40rem) and (width >= 40rem)) or ((height < 64rem) and (width >= 64rem)) {
     @slot;
   }
 }
@@ -136,6 +136,11 @@
   --cover-start: calc(var(--spacing-header) + 1rem);
   --cover-end: 4.5rem;
 
+  /* Rows are higher there. Two of them fit. */
+  @media (pointer: coarse) {
+    --spacing-player-max-height: max(14rem, 100svh - 43rem);
+  }
+
   @media (height < 30rem) {
     --cover-start: 1rem;
     --cover-end: 4rem;
@@ -145,7 +150,7 @@
   @media (height < 30rem) and (width >= 40rem) {
     --spacing-player-max-height: max(8rem, 100svh - 12rem);
   }
-  @media (30rem <= height < 64rem) and (width >= 64rem) {
+  @media ((30rem <= height < 40rem) and (width >= 40rem)) or ((30rem <= height < 64rem) and (width >= 64rem)) {
     --spacing-player-max-height: calc(100svh - 15rem);
   }
 }
@@ -194,7 +199,7 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
   --card: light-dark(oklch(1 0 none), oklch(0.1822 0 none));
   --popover: light-dark(oklch(1 0 none), oklch(0.2101 0 none));
   --muted: light-dark(oklch(0.967 0 none), oklch(0.252 0 none));
-  --muted-foreground: light-dark(oklch(0.551 0 none), oklch(0.6268 0 none));
+  --muted-foreground: light-dark(oklch(0.52 0 none), oklch(0.6268 0 none));
   --border: light-dark(oklch(0.9276 0 none), oklch(0.252 0 none));
   --primary: light-dark(oklch(0.48 0 none), oklch(0.76 0 none));
   --primary-foreground: light-dark(oklch(0.985 0 none), oklch(0.18 0 none));
@@ -646,6 +651,12 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
 
   @media (prefers-reduced-motion: no-preference) {
     transition-property: filter, box-shadow, scale;
+  }
+}
+
+.segment-row:has(.segment-handle:hover) .drag-hint {
+  @media (hover: hover) and (pointer: fine) {
+    display: block;
   }
 }
 

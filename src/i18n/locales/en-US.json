@@ -137,6 +137,7 @@
     "discarded": "Changes discarded",
     "segmentDeleted": "{{type}} deleted",
     "undo": "Undo",
+    "pasteFailed": "The browser does not let the page read the clipboard. Press {{keys}} instead.",
     "noSegmentInClipboard": "No segment in clipboard",
     "segmentCopiedToClipboard": "Segment copied to clipboard",
     "setStartToBeginning": "Set start to beginning",

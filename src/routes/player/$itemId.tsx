@@ -11,6 +11,7 @@ import { fetchBlobUrl } from '@/lib/cache-manager'
 import { getSeedColor } from '@/hooks/use-artwork-color'
 import { selectMonochrome, useAppStore } from '@/stores/app-store'
 import { segmentsQueryOptions } from '@/services/segments/queries'
+import { EpisodeNavigation } from '@/components/lazy-components'
 import { PlayerPage } from '@/components/routes/PlayerItemRoute'
 import { PlayerSkeleton } from '@/components/routes/PlayerSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
@@ -59,6 +60,7 @@ export const Route = createFileRoute('/player/$itemId')({
       itemsQueryOptions.detail(identity, itemId),
     )
     assertItemFound(item, abortController.signal)
+    void EpisodeNavigation.preload?.()
     const poster = getPosterUrl(item)
     if (poster) {
       void (selectMonochrome(useAppStore.getState())

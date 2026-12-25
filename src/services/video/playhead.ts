@@ -120,8 +120,8 @@ export class Playhead {
   }
 
   /**
-   * Follows a boundary being moved with the paused video. Seeks run one at a
-   * time, so a fast drag shows the newest position instead of queueing.
+   * Follows a boundary being moved, or a held key, with the paused video. Seeks
+   * run one at a time, so the newest position shows instead of none.
    */
   preview = (seconds: number): void => {
     const media = this.media.current
@@ -135,14 +135,15 @@ export class Playhead {
   }
 
   stepFrame = (direction: -1 | 1): void => {
-    this.seek(
-      getFrameStepTargetTime(
-        this.getCurrentTime(),
-        direction,
-        this.frameStepSeconds,
-        this.timeline.duration,
-      ),
+    const target = getFrameStepTargetTime(
+      this.getCurrentTime(),
+      direction,
+      this.frameStepSeconds,
+      this.timeline.duration,
     )
+    // A held key steps faster than the video seeks.
+    if (this.media.current?.paused) this.preview(target)
+    else this.seek(target)
   }
 
   /** Moves by the skip size at `skipTimeIndex`, snapped, within [0, duration]. */

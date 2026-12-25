@@ -17,8 +17,8 @@ import { useApiStore } from '@/stores/api-store'
 
 const SCRUBBER_STEP_FINE = 5
 const SCRUBBER_STEP_COARSE = 10
-const HOVER_TIME_EPSILON_SECONDS = 0.05
-const HOVER_POSITION_EPSILON_PX = 1
+/** A press this close to a chapter's mark goes to the start of the chapter. */
+const CHAPTER_SNAP_PX = 4
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
@@ -44,12 +44,6 @@ function TrickplayPreview({ position }: { position: TrickplayPosition }) {
       />
     </div>
   )
-}
-
-/** A scrubber coordinate: the seek time and its pixel offset. */
-interface ScrubberPosition {
-  time: number
-  position: number
 }
 
 interface ChapterMarker {
@@ -117,78 +111,51 @@ function ScrubberTrack({
 
 function ScrubberChapterMarkers({
   markers,
-  onHover,
-  onLeave,
-  onSeek,
 }: {
   markers: Array<ChapterMarker>
-  onHover: (marker: ChapterMarker) => void
-  onLeave: () => void
-  onSeek: (time: number) => void
 }) {
-  return (
-    <>
-      {markers.map((marker, index) => (
-        <button
-          key={`chapter-${marker.time}-${marker.position}-${marker.name}`}
-          type="button"
-          className="absolute inset-bs-1/2 w-1 h-3 rounded-sm bg-current/80 shadow-sm pointer-events-auto cursor-pointer transition-colors motion-safe:transition-[height,background-color] hover:h-4 hover:bg-current motion-safe:active:scale-97 z-10"
-          style={{
-            left: `${marker.position}%`,
-            transform: 'translate(-50%, -50%)',
-          }}
-          aria-label={marker.name || `Chapter ${index + 1}`}
-          onPointerEnter={() => onHover(marker)}
-          onPointerLeave={onLeave}
-          // A scrub started here would seek twice: on release and on click.
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation()
-            onSeek(marker.time)
-          }}
-          title={marker.name || `Chapter ${index + 1}`}
-        />
-      ))}
-    </>
-  )
-}
-
-function ChapterTooltip({
-  chapter,
-}: {
-  chapter: { name: string; position: number } | null
-}) {
-  if (!chapter) return null
-  return (
-    <div
-      className="absolute -inset-bs-8 max-w-xs truncate rounded-full px-2.5 py-1 ring-1 ring-foreground/5 shadow-2xl bg-popover text-popover-foreground text-xs pointer-events-none z-20"
+  return markers.map((marker) => (
+    <span
+      key={`chapter-${marker.time}-${marker.position}-${marker.name}`}
+      aria-hidden="true"
+      className="absolute inset-bs-1/2 h-3 w-1 rounded-sm bg-current/80 shadow-sm pointer-events-none"
       style={{
-        left: `${chapter.position}%`,
-        transform: 'translateX(-50%)',
+        left: `${marker.position}%`,
+        transform: 'translate(-50%, -50%)',
       }}
-    >
-      {chapter.name}
-    </div>
-  )
+    />
+  ))
 }
 
+/** The time under the pointer with its chapter and image, kept within the ends of the track. */
 function HoverTimePreview({
   hoverTime,
-  hoverIndicatorStyle,
+  percent,
+  chapterName,
   trickplayPosition,
 }: {
-  hoverTime: number | null
-  hoverIndicatorStyle: React.CSSProperties
+  hoverTime: number
+  percent: number
+  chapterName: string | undefined
   trickplayPosition: TrickplayPosition | null
 }) {
-  if (hoverTime === null) return null
+  const imageWidth = trickplayPosition?.thumbnailWidth ?? 0
   return (
-    <div
-      className="absolute inset-be-full mbe-2 flex flex-col items-center pointer-events-none z-30"
-      style={hoverIndicatorStyle}
-    >
-      {trickplayPosition && <TrickplayPreview position={trickplayPosition} />}
-      <div className="rounded-full px-2.5 py-1 ring-1 ring-foreground/5 shadow-2xl bg-popover text-popover-foreground text-xs whitespace-nowrap tabular-nums">
+    <div className="absolute inset-x-0 inset-be-full mbe-2 pointer-events-none z-30">
+      {trickplayPosition && (
+        <div
+          style={{
+            marginLeft: `clamp(0px, ${percent}% - ${imageWidth / 2}px, 100% - ${imageWidth}px)`,
+          }}
+        >
+          <TrickplayPreview position={trickplayPosition} />
+        </div>
+      )}
+      <div
+        className="relative flex w-fit max-w-full gap-2 rounded-full px-2.5 py-1 ring-1 ring-foreground/5 shadow-2xl bg-popover text-popover-foreground text-xs whitespace-nowrap tabular-nums"
+        style={{ left: `${percent}%`, transform: `translateX(-${percent}%)` }}
+      >
+        {chapterName && <span className="truncate">{chapterName}</span>}
         {formatTime(hoverTime)}
       </div>
     </div>
@@ -207,26 +174,24 @@ function ScrubberThumb({ thumbStyle }: { thumbStyle: React.CSSProperties }) {
 function useScrubberInteraction({
   safeDuration,
   safeCurrentTime,
+  chapterMarkers,
   onSeek,
   onScrub,
   setHoverTime,
-  setHoverPosition,
 }: {
   safeDuration: number
   safeCurrentTime: number
+  chapterMarkers: Array<ChapterMarker>
   onSeek: (time: number) => void
   /** Follows a drag, whose seek waits for its release. */
   onScrub?: (time: number) => void
   setHoverTime: React.Dispatch<React.SetStateAction<number | null>>
-  setHoverPosition: React.Dispatch<React.SetStateAction<number>>
 }) {
   const scrubberRef = React.useRef<HTMLDivElement>(null)
   // Drag position, null when idle. Committed as the seek on release.
   const pendingScrubTimeRef = React.useRef<number | null>(null)
   const [scrubTime, setScrubTime] = React.useState<number | null>(null)
   const scrubberRectRef = React.useRef<DOMRect | null>(null)
-  const lastHoverTimeRef = React.useRef<number | null>(null)
-  const lastHoverPositionRef = React.useRef<number | null>(null)
 
   const refreshScrubberRect = () => {
     const scrubber = scrubberRef.current
@@ -240,40 +205,18 @@ function useScrubberInteraction({
     return rect
   }
 
-  const getPositionFromClientX = (clientX: number): ScrubberPosition => {
-    if (safeDuration <= 0) {
-      return { time: 0, position: 0 }
-    }
+  const getTimeFromClientX = (clientX: number): number => {
+    if (safeDuration <= 0) return 0
 
     const rect = scrubberRectRef.current ?? refreshScrubberRect()
-    if (!rect || rect.width <= 0) {
-      return { time: 0, position: 0 }
-    }
+    if (!rect || rect.width <= 0) return 0
 
     const x = Math.max(0, Math.min(clientX - rect.left, rect.width))
-    const time = (x / rect.width) * safeDuration
-    return { time, position: x }
-  }
-
-  // Called from pointer events, which browsers already coalesce to one per
-  // frame, so the hover state and the drag's scrubTime share one commit.
-  const updateHover = (time: number, position: number) => {
-    if (
-      lastHoverTimeRef.current === null ||
-      Math.abs(time - lastHoverTimeRef.current) >= HOVER_TIME_EPSILON_SECONDS
-    ) {
-      lastHoverTimeRef.current = time
-      setHoverTime(time)
-    }
-
-    if (
-      lastHoverPositionRef.current === null ||
-      Math.abs(position - lastHoverPositionRef.current) >=
-        HOVER_POSITION_EPSILON_PX
-    ) {
-      lastHoverPositionRef.current = position
-      setHoverPosition(position)
-    }
+    const chapter = chapterMarkers.find(
+      ({ position }) =>
+        Math.abs((position / 100) * rect.width - x) <= CHAPTER_SNAP_PX,
+    )
+    return chapter?.time ?? (x / rect.width) * safeDuration
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -282,16 +225,16 @@ function useScrubberInteraction({
     // Capture on the track, which outlives any child that unmounts mid-drag.
     e.currentTarget.setPointerCapture(e.pointerId)
     refreshScrubberRect()
-    const { time, position } = getPositionFromClientX(e.clientX)
+    const time = getTimeFromClientX(e.clientX)
     pendingScrubTimeRef.current = time
     setScrubTime(time)
-    updateHover(time, position)
+    setHoverTime(time)
   }
 
   const handlePointerMove = (e: React.PointerEvent) => {
     if (!e.isPrimary) return
-    const { time, position } = getPositionFromClientX(e.clientX)
-    updateHover(time, position)
+    const time = getTimeFromClientX(e.clientX)
+    setHoverTime(time)
 
     if (pendingScrubTimeRef.current !== null) {
       pendingScrubTimeRef.current = time
@@ -314,8 +257,6 @@ function useScrubberInteraction({
 
   const handlePointerLeave = () => {
     scrubberRectRef.current = null
-    lastHoverTimeRef.current = null
-    lastHoverPositionRef.current = null
     setHoverTime(null)
   }
 
@@ -401,11 +342,6 @@ export function PlayerScrubber({
   const serverAddress = useApiStore(selectServerAddress)
   const apiKey = useApiStore(selectApiKey)
   const [hoverTime, setHoverTime] = React.useState<number | null>(null)
-  const [hoverPosition, setHoverPosition] = React.useState(0)
-  const [hoveredChapter, setHoveredChapter] = React.useState<{
-    name: string
-    position: number
-  } | null>(null)
 
   const trickplayInfo = getBestTrickplayInfo(trickplay)
 
@@ -431,6 +367,7 @@ export function PlayerScrubber({
     ? clamp(buffered, 0, safeDuration)
     : 0
   const rangeMax = Math.round(safeDuration)
+  const chapterMarkers = getChapterMarkers(chapters, safeDuration)
   const rangeValue = clamp(Math.round(safeCurrentTime), 0, rangeMax)
 
   const {
@@ -445,10 +382,10 @@ export function PlayerScrubber({
   } = useScrubberInteraction({
     safeDuration,
     safeCurrentTime,
+    chapterMarkers,
     onSeek,
     onScrub: trickplayInfo ? undefined : onPreview,
     setHoverTime,
-    setHoverPosition,
   })
 
   // While dragging, the thumb tracks the pointer, not the advancing playhead.
@@ -456,11 +393,6 @@ export function PlayerScrubber({
   const progress = safeDuration > 0 ? (displayTime / safeDuration) * 100 : 0
   const bufferedProgress =
     safeDuration > 0 ? (safeBuffered / safeDuration) * 100 : 0
-
-  const handleChapterHover = (marker: ChapterMarker) => {
-    setHoveredChapter({ name: marker.name, position: marker.position })
-    setHoverTime(null)
-  }
 
   const progressStyle = {
     width: `${progress}%`,
@@ -473,12 +405,15 @@ export function PlayerScrubber({
 
   const bufferedStyle = { width: `${bufferedProgress}%` }
 
+  const hoverPercent =
+    hoverTime !== null && safeDuration > 0
+      ? (hoverTime / safeDuration) * 100
+      : 0
   const hoverIndicatorStyle = {
-    left: hoverPosition,
+    left: `${hoverPercent}%`,
     transform: 'translateX(-50%)',
   }
 
-  const chapterMarkers = getChapterMarkers(chapters, safeDuration)
   const segmentRegions = getSegmentRegions(segments, safeDuration)
 
   return (
@@ -521,14 +456,7 @@ export function PlayerScrubber({
           segmentRegions={segmentRegions}
         />
 
-        <ScrubberChapterMarkers
-          markers={chapterMarkers}
-          onHover={handleChapterHover}
-          onLeave={() => setHoveredChapter(null)}
-          onSeek={onSeek}
-        />
-
-        <ChapterTooltip chapter={hoveredChapter} />
+        <ScrubberChapterMarkers markers={chapterMarkers} />
 
         <div
           className={cn(
@@ -540,11 +468,16 @@ export function PlayerScrubber({
 
         <ScrubberThumb thumbStyle={thumbStyle} />
 
-        <HoverTimePreview
-          hoverTime={hoverTime}
-          hoverIndicatorStyle={hoverIndicatorStyle}
-          trickplayPosition={trickplayPosition}
-        />
+        {hoverTime !== null && (
+          <HoverTimePreview
+            hoverTime={hoverTime}
+            percent={hoverPercent}
+            chapterName={
+              chapterMarkers.findLast(({ time }) => time <= hoverTime)?.name
+            }
+            trickplayPosition={trickplayPosition}
+          />
+        )}
       </div>
 
       <span className="order-1 min-w-(--spacing-time-display) text-end text-xs font-medium tabular-nums opacity-80">

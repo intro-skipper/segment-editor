@@ -827,6 +827,30 @@ describe('PlayerEditor segment edits', () => {
     expect(shownRange()).toEqual(['00:12.250', '00:30.000'])
   })
 
+  it('copies all segments on Ctrl+C and pastes them on Ctrl+V, but not in a field', async () => {
+    await renderEditorWithIntro()
+    let clipboard = ''
+    const send = (type: 'copy' | 'paste', target: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', {
+        value: {
+          setData: (_: string, text: string) => (clipboard = text),
+          getData: () => clipboard,
+        },
+      })
+      fireEvent(target, event)
+      return event.defaultPrevented
+    }
+
+    const end = screen.getByLabelText('segment.end')
+    expect(send('copy', end)).toBe(false)
+    expect(send('copy', document.body)).toBe(true)
+
+    press('Delete')
+    expect(send('paste', document.body)).toBe(true)
+    expect(shownRange()).toEqual(['00:12.250', '00:13.250'])
+  })
+
   it('takes the Undo of a deletion away once something else is edited', async () => {
     await renderEditorWithIntro()
     press('n')
@@ -843,6 +867,56 @@ describe('PlayerEditor segment edits', () => {
 
     press('z', { ctrlKey: true })
     expect(dismissNotification).toHaveBeenCalledWith('edit')
+  })
+
+  it('presses the button it was aimed at when leaving a time field re-sorts the rows', async () => {
+    await renderEditorWithIntro()
+    playAt(asElement(document.querySelector('video'), HTMLVideoElement), 40)
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    const start = screen.getAllByLabelText('segment.start')[0]
+    start.focus()
+    fireEvent.change(start, { target: { value: '60' } })
+    const [remove] = screen.getAllByRole('button', {
+      name: 'accessibility.deleteSegment',
+    })
+
+    fireEvent.mouseDown(remove)
+    fireEvent.blur(start)
+    // Still where it was pressed.
+    expect(
+      screen.getAllByRole('button', {
+        name: 'accessibility.deleteSegment',
+      })[0],
+    ).toBe(remove)
+    fireEvent.mouseUp(remove)
+    fireEvent.click(remove)
+
+    expect(shownRange()).toEqual(['00:40.000', '00:41.000'])
+  })
+
+  it('deletes the active segment on Delete, but not from a time field', async () => {
+    await renderEditorWithIntro()
+    fireEvent.keyDown(screen.getByLabelText('segment.end'), { key: 'Delete' })
+    expect(screen.queryByLabelText('segment.end')).not.toBeNull()
+
+    press('Delete')
+    expect(screen.queryByLabelText('segment.end')).toBeNull()
+  })
+
+  it('skips with the arrow keys', async () => {
+    const { video } = await renderEditorWithIntro()
+    playAt(video, 40)
+    press('ArrowRight')
+    expect(video.currentTime).toBeCloseTo(45, 2)
+    press('ArrowLeft')
+    expect(video.currentTime).toBeCloseTo(40, 2)
+
+    // From a pressed button as well, which a toolbar would keep the arrows from.
+    const skip = screen.getByRole('button', { name: 'Play or pause video' })
+    skip.focus()
+    fireEvent.keyDown(skip, { key: 'ArrowRight' })
+    expect(video.currentTime).toBeCloseTo(45, 2)
   })
 
   it('does not save while a time field holds text that is not a time', async () => {

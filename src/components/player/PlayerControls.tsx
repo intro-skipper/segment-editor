@@ -177,7 +177,8 @@ export function PlayerControls({
   return (
     <div
       className="@container flex items-center justify-between gap-1 sm:gap-3 short:gap-1"
-      role="toolbar"
+      // A toolbar would have to move the focus with the arrow keys.
+      role="group"
       aria-label={t('player.controls', 'Video player controls')}
     >
       <div className="flex min-w-0 items-center gap-1 sm:gap-3 short:gap-1">

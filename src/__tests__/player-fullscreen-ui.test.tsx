@@ -4,7 +4,7 @@
 
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MouseEvent, TouchEvent } from 'react'
+import type { MouseEvent } from 'react'
 
 import { useFullscreenPlayerUi } from '@/components/player/use-fullscreen-player-ui'
 import { PLAYER_CONFIG } from '@/lib/constants'
@@ -38,33 +38,13 @@ function dispatchFullscreenChange(element: Element | null) {
   })
 }
 
-/** The mouse-event members handleVideoInteraction reads. */
+/** The mouse-event members handleVideoClick reads. */
 type MouseInteraction = Pick<MouseEvent, 'detail' | 'target'>
-
-/** The touch-event members handleVideoInteraction reads. */
-type TouchInteraction = Pick<TouchEvent, 'preventDefault' | 'target'> & {
-  changedTouches: unknown
-}
 
 function createMouseInteraction(target: HTMLElement, detail = 1): MouseEvent {
   const interaction: MouseInteraction = { target, detail }
-  // SAFETY: handleVideoInteraction reads only `target`, `detail`, and the
-  // absence of `changedTouches`; no other member is reachable on this path.
+  // SAFETY: handleVideoClick reads only `target` and `detail`.
   return interaction as MouseEvent
-}
-
-function createTouchInteraction(
-  target: HTMLElement,
-  preventDefault = vi.fn(),
-): TouchEvent {
-  const interaction: TouchInteraction = {
-    target,
-    changedTouches: [{}],
-    preventDefault,
-  }
-  // SAFETY: the touch branch reads only `target`, the presence of
-  // `changedTouches`, and calls `preventDefault`.
-  return interaction as TouchEvent
 }
 
 describe('useFullscreenPlayerUi', () => {
@@ -149,40 +129,19 @@ describe('useFullscreenPlayerUi', () => {
     expect(result.current.videoFitMode).toBe('contain')
   })
 
-  it('turns a non-fullscreen single click into a delayed play toggle', () => {
+  it('plays and pauses at once on each click outside fullscreen', () => {
     const target = document.createElement('div')
     const { result, onTogglePlay } = renderFullscreenUi()
 
     act(() => {
-      result.current.handleVideoInteraction(createMouseInteraction(target))
+      result.current.handleVideoClick(createMouseInteraction(target))
     })
-
-    expect(onTogglePlay).not.toHaveBeenCalled()
-
-    act(() => {
-      vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS)
-    })
-
-    expect(onTogglePlay).toHaveBeenCalledTimes(1)
-  })
-
-  it('turns a non-fullscreen double click into one immediate play toggle', () => {
-    const target = document.createElement('div')
-    const { result, onTogglePlay } = renderFullscreenUi()
-
-    act(() => {
-      result.current.handleVideoInteraction(createMouseInteraction(target))
-      vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS - 1)
-      result.current.handleVideoInteraction(createMouseInteraction(target))
-    })
-
     expect(onTogglePlay).toHaveBeenCalledTimes(1)
 
     act(() => {
-      vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS)
+      result.current.handleVideoClick(createMouseInteraction(target))
     })
-
-    expect(onTogglePlay).toHaveBeenCalledTimes(1)
+    expect(onTogglePlay).toHaveBeenCalledTimes(2)
   })
 
   it('shows controls for a fullscreen single click without toggling play', () => {
@@ -196,7 +155,7 @@ describe('useFullscreenPlayerUi', () => {
     expect(result.current.showFullscreenControls).toBe(false)
 
     act(() => {
-      result.current.handleVideoInteraction(createMouseInteraction(target))
+      result.current.handleVideoClick(createMouseInteraction(target))
       vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS)
     })
 
@@ -216,9 +175,9 @@ describe('useFullscreenPlayerUi', () => {
 
     dispatchFullscreenChange(document.createElement('section'))
     act(() => {
-      result.current.handleVideoInteraction(createMouseInteraction(target))
+      result.current.handleVideoClick(createMouseInteraction(target))
       vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS - 1)
-      result.current.handleVideoInteraction(createMouseInteraction(target))
+      result.current.handleVideoClick(createMouseInteraction(target))
     })
 
     expect(onTogglePlay).not.toHaveBeenCalled()
@@ -234,36 +193,19 @@ describe('useFullscreenPlayerUi', () => {
     const { result, onTogglePlay } = renderFullscreenUi()
 
     act(() => {
-      result.current.handleVideoInteraction(createMouseInteraction(target))
+      result.current.handleVideoClick(createMouseInteraction(target))
       vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS)
     })
 
     expect(onTogglePlay).not.toHaveBeenCalled()
   })
 
-  it('prevents default touch behavior and treats a non-fullscreen tap as play', () => {
-    const target = document.createElement('div')
-    const preventDefault = vi.fn()
-    const { result, onTogglePlay } = renderFullscreenUi()
-
-    act(() => {
-      result.current.handleVideoInteraction(
-        createTouchInteraction(target, preventDefault),
-      )
-      vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS)
-    })
-
-    expect(preventDefault).toHaveBeenCalledTimes(1)
-    expect(onTogglePlay).toHaveBeenCalledTimes(1)
-  })
-
-  it('suppresses synthetic mouse clicks from touch events', () => {
+  it('leaves a click made by a key to the shortcuts', () => {
     const target = document.createElement('div')
     const { result, onTogglePlay } = renderFullscreenUi()
 
     act(() => {
-      result.current.handleVideoInteraction(createMouseInteraction(target, 0))
-      vi.advanceTimersByTime(DOUBLE_TAP_THRESHOLD_MS)
+      result.current.handleVideoClick(createMouseInteraction(target, 0))
     })
 
     expect(onTogglePlay).not.toHaveBeenCalled()

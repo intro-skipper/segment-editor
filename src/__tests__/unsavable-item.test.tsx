@@ -70,7 +70,7 @@ it('says that an item cannot be saved, and still lets its segments be edited', a
   const { leave } = renderEditor()
 
   const actions = within(
-    await screen.findByRole('toolbar', { name: 'Segment actions' }),
+    await screen.findByRole('group', { name: 'Segment actions' }),
   )
   await actions.findByText(NOTICE)
   fireEvent.click(actions.getByRole('button', { name: /paste/i }))

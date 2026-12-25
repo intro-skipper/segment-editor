@@ -278,6 +278,21 @@ describe('Playhead preview', () => {
     expect(video.currentTime).toBeCloseTo(7, 2)
   })
 
+  it('steps from the newest position while a held key outruns the seeks', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.seek(5)
+    setSeeking(video, true)
+    playhead.stepFrame(1)
+    playhead.stepFrame(1)
+    // Another seek now would cancel the one whose frame is about to show.
+    expect(video.currentTime).toBeCloseTo(5, 2)
+
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('seeked'))
+    expect(video.currentTime).toBeCloseTo(6, 2)
+  })
+
   it('is at the newest position at once, and plays on from there', () => {
     const { video, playhead } = createPlayhead()
     setPaused(video, true)

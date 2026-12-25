@@ -203,19 +203,22 @@ describe('PlayerScrubber', () => {
     expect(onSeek).not.toHaveBeenCalled()
   })
 
-  it('seeks exactly once when a chapter marker is clicked', () => {
+  it("goes to a chapter's start when pressed next to its mark, and names it", () => {
     const onSeek = vi.fn()
-    renderScrubber({
+    const { scrubber } = renderScrubber({
       onSeek,
       chapters: [{ Name: 'Intro', StartPositionTicks: 50 * 10_000_000 }],
     })
 
-    const marker = screen.getByRole('button', { name: 'Intro' })
-    fireEvent.pointerDown(marker, { ...primaryPointer, clientX: 51 })
-    fireEvent.pointerUp(marker, { ...primaryPointer, clientX: 51 })
-    fireEvent.click(marker)
+    fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 40 })
+    expect(screen.queryByText('Intro')).toBeNull()
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 53 })
+    expect(screen.getByText('Intro')).toBeTruthy()
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 53 })
+    expect(onSeek.mock.calls).toEqual([[50]])
 
-    expect(onSeek).toHaveBeenCalledTimes(1)
-    expect(onSeek).toHaveBeenCalledWith(50)
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 75 })
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 75 })
+    expect(onSeek).toHaveBeenLastCalledWith(75)
   })
 })

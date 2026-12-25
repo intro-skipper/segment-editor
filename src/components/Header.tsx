@@ -1,10 +1,11 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, useEffect, useEffectEvent, useState } from 'react'
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import {
   Link,
   getRouteApi,
   useCanGoBack,
   useLocation,
+  useMatch,
   useNavigate,
   useParams,
   useRouter,
@@ -29,28 +30,22 @@ import { formatEpisodeLabel } from '@/lib/header-utils'
 import { getSeriesNavigationRoute } from '@/lib/navigation-utils'
 import { cn } from '@/lib/utils'
 import { useMountedUntilClosed } from '@/hooks/use-mounted-until-closed'
+import {
+  CommandPalette,
+  EpisodeNavigation,
+  SettingsDialog,
+} from '@/components/lazy-components'
 import type { BaseItemDto } from '@/types/jellyfin'
 
-// React.lazy and hover/focus preloading require dynamic imports to preserve code splitting.
-const loadCommandPalette = () => import('@/components/header/CommandPalette')
 const rootRouteApi = getRouteApi('__root__')
-const loadEpisodeNavigation = () =>
-  import('@/components/header/EpisodeNavigation')
-const loadSettingsDialog = () => import('@/components/settings')
-
-const ignorePreloadError = () => undefined
 
 const preloadCommandPalette = () => {
-  void loadCommandPalette().catch(ignorePreloadError)
+  void CommandPalette.preload?.()
 }
 
 const preloadSettingsDialog = () => {
-  void loadSettingsDialog().catch(ignorePreloadError)
+  void SettingsDialog.preload?.()
 }
-
-const CommandPalette = lazy(loadCommandPalette)
-
-const EpisodeNavigation = lazy(loadEpisodeNavigation)
 
 interface CollectionSelectorProps {
   collections: Array<{ ItemId?: string | null; Name?: string | null }>
@@ -247,6 +242,9 @@ export default function Header() {
   const [commandPaletteMounted, onCommandPaletteOpenChangeComplete] =
     useMountedUntilClosed(commandPaletteOpen)
 
+  /** What was typed after opening the search, before its field had the focus. */
+  const [typedAhead, setTypedAhead] = useState('')
+
   const toggleSettings = useSessionStore((s) => s.toggleSettings)
 
   const handleSettingsClick = () => {
@@ -267,7 +265,9 @@ export default function Header() {
   }
 
   const isDetailPage = location.pathname !== '/'
-  const isPlayerPage = location.pathname.startsWith('/player/')
+  // From the match, as itemId is: the location changes before the page does.
+  const isPlayerPage =
+    useMatch({ from: '/player/$itemId', shouldThrow: false }) !== undefined
 
   const { data: collections } = useCollections({ enabled: !isDetailPage })
 
@@ -287,8 +287,7 @@ export default function Header() {
 
   const detailInfo = getHeaderDetailInfo(currentItem)
   const { pageTitle } = detailInfo
-  // Until its code is there, what is typed after / would reach the editor's
-  // shortcuts. Later than the first page, which needs the network first.
+  // Later than the first page, which needs the network first.
   useEffect(() => {
     const timer = setTimeout(preloadCommandPalette, 3000)
     return () => clearTimeout(timer)
@@ -302,8 +301,22 @@ export default function Header() {
       : 'Segment Editor'
   }, [pageTitle])
 
+  const holdTyped = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey) return
+    if (document.activeElement?.closest('[role=dialog]')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    setTypedAhead((text) => text + event.key)
+  })
+  useEffect(() => {
+    if (!commandPaletteOpen) return
+    window.addEventListener('keydown', holdTyped, true)
+    return () => window.removeEventListener('keydown', holdTyped, true)
+  }, [commandPaletteOpen])
+
   const openCommandPalette = () => {
     preloadCommandPalette()
+    setTypedAhead('')
     setCommandPaletteOpen(true)
   }
 
@@ -386,6 +399,7 @@ export default function Header() {
         <Suspense fallback={null}>
           <CommandPalette
             open={commandPaletteOpen}
+            typedAhead={typedAhead}
             onOpenChange={setCommandPaletteOpen}
             onOpenChangeComplete={onCommandPaletteOpenChangeComplete}
           />

@@ -10,7 +10,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { resolveTranslation } from './helpers/i18n-mock'
 import type { TranslationArg } from './helpers/i18n-mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -91,6 +91,12 @@ vi.mock('@/components/header/EpisodeNavigation', () => ({
   ),
 }))
 
+vi.mock('@/components/header/CommandPalette', () => ({
+  default: ({ typedAhead }: { typedAhead: string }) => (
+    <input aria-label="search field" defaultValue={typedAhead} />
+  ),
+}))
+
 function renderHeaderAt(initialPath: string) {
   const rootRoute = createRootRoute({
     component: () => (
@@ -157,6 +163,20 @@ describe('Header on detail routes', () => {
 
     const heading = await screen.findByRole('heading', { level: 1 })
     expect(heading.textContent).toBe('S1E2 Pilot')
+  })
+
+  it('puts what is typed before the search shows into its field', async () => {
+    renderHeaderAt('/series/series-1')
+    const shortcut = vi.fn()
+    document.addEventListener('keydown', shortcut)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open search' }))
+    fireEvent.keyDown(document.body, { key: 'f' })
+    fireEvent.keyDown(document.body, { key: 'e' })
+
+    const field = await screen.findByLabelText('search field')
+    expect(field).toHaveProperty('value', 'fe')
+    expect(shortcut).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', shortcut)
   })
 
   it('renders the series name as the title on a series route', async () => {

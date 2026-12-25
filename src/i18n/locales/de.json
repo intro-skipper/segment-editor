@@ -137,6 +137,7 @@
     "discarded": "Änderungen verworfen",
     "segmentDeleted": "{{type}} gelöscht",
     "undo": "Rückgängig",
+    "pasteFailed": "Der Browser lässt die Seite nicht auf die Zwischenablage zugreifen. Drücken Sie stattdessen {{keys}}.",
     "noSegmentInClipboard": "Kein Segment in der Zwischenablage",
     "segmentCopiedToClipboard": "Segment in die Zwischenablage kopiert",
     "setStartToBeginning": "Start auf Anfang setzen",

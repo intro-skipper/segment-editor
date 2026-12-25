@@ -9,6 +9,8 @@ export const PLAYER_HOTKEYS = {
   cycleSkipTimeDown: 'S',
   skipBackward: 'A',
   skipForward: 'D',
+  skipBackwardArrow: 'ArrowLeft',
+  skipForwardArrow: 'ArrowRight',
   stepFrameBackward: ',',
   stepFrameForward: '.',
   createSegment: 'N',
@@ -31,8 +33,8 @@ export const EPISODE_HOTKEYS = {
 export const SHORTCUTS_DIALOG_HOTKEY = '?'
 
 /** The shortcuts dialog's content, grouped by task: a superset of PLAYER_HOTKEYS.
- *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+Z, Mod+Shift+Z, Mod+Y, [, ],
- *  Shift+E, Shift+F),
+ *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+C, Mod+V, Mod+Z, Mod+Shift+Z, Mod+Y,
+ *  Delete, [, ], Shift+E, Shift+F),
  *  EPISODE_HOTKEYS, SHORTCUTS_DIALOG_HOTKEY and the header's search. */
 export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
   {
@@ -45,7 +47,12 @@ export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
       },
       {
         labelKey: 'shortcuts.skipBackForward',
-        hotkeys: [PLAYER_HOTKEYS.skipBackward, PLAYER_HOTKEYS.skipForward],
+        hotkeys: [
+          PLAYER_HOTKEYS.skipBackward,
+          PLAYER_HOTKEYS.skipForward,
+          PLAYER_HOTKEYS.skipBackwardArrow,
+          PLAYER_HOTKEYS.skipForwardArrow,
+        ],
       },
       {
         labelKey: 'shortcuts.changeSkipTime',
@@ -90,6 +97,9 @@ export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
       { labelKey: 'shortcuts.seekToEnd', hotkeys: ['Shift+F'] },
       { labelKey: 'shortcuts.prevSegment', hotkeys: ['['] },
       { labelKey: 'shortcuts.nextSegment', hotkeys: [']'] },
+      { labelKey: 'accessibility.deleteSegment', hotkeys: ['Delete'] },
+      { labelKey: 'editor.copyAll', hotkeys: ['Mod+C'] },
+      { labelKey: 'editor.paste', hotkeys: ['Mod+V'] },
       { labelKey: 'shortcuts.undo', hotkeys: ['Mod+Z'] },
       { labelKey: 'shortcuts.redo', hotkeys: ['Mod+Shift+Z', 'Mod+Y'] },
       { labelKey: 'shortcuts.saveAll', hotkeys: ['Mod+S'] },

@@ -78,7 +78,7 @@ function createProps(overrides: SurfacePropOverrides = {}): SurfaceProps {
           src: '/caption-2.vtt',
         },
       ],
-      onInteraction: vi.fn(),
+      onClick: vi.fn(),
       ...overrides.video,
     },
     controls: <div data-testid="player-controls" />,
@@ -180,13 +180,12 @@ describe('PlayerSurface', () => {
     fireEvent.mouseMove(section)
     fireEvent.mouseLeave(section)
     fireEvent.click(videoButton)
-    fireEvent.touchEnd(videoButton)
     fireEvent.keyDown(videoButton, { key: 'a' })
     fireEvent.keyDown(videoButton, { key: 'Enter' })
 
     expect(props.fullscreen.onMouseMove).toHaveBeenCalledTimes(1)
     expect(props.fullscreen.onMouseLeave).toHaveBeenCalledTimes(1)
-    expect(props.video.onInteraction).toHaveBeenCalledTimes(2)
+    expect(props.video.onClick).toHaveBeenCalledTimes(1)
     expect(playback.video.play).toHaveBeenCalledTimes(1)
   })
 

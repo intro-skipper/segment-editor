@@ -6,6 +6,7 @@ import { ArrowLeft, Home, RefreshCw, SearchX } from 'lucide-react'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 
 import Header from '../components/Header'
+import { SettingsDialog } from '../components/lazy-components'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Toaster } from '../components/ui/sonner'
 import { Button } from '../components/ui/button'
@@ -20,13 +21,10 @@ import { isPluginMode } from '../services/jellyfin/core'
 import { useSessionStore } from '../stores/session-store'
 
 const loadDevTools = () => import('../components/DevTools')
-const loadSettingsDialog = () => import('../components/settings')
 const loadConnectionWizard = () =>
   import('../components/connection/ConnectionWizard')
 
 const DevTools = import.meta.env.DEV ? lazy(loadDevTools) : null
-
-const SettingsDialog = lazy(loadSettingsDialog)
 
 const ConnectionWizard = lazy(() =>
   loadConnectionWizard().then((module) => ({

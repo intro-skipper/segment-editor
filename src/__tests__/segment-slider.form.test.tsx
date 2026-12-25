@@ -141,7 +141,7 @@ describe('SegmentSlider type menu', () => {
     const onChangeType = vi.fn()
     renderSlider(createSegment(), { onChangeType })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Segment type' }))
+    fireEvent.click(screen.getByRole('button', { name: /Segment type/ }))
 
     const outroItem = await screen.findByRole('menuitem', {
       name: /segmentType\.Outro/,
@@ -156,7 +156,7 @@ describe('SegmentSlider type menu', () => {
   it('renders a static type label without onChangeType', () => {
     renderSlider()
 
-    expect(screen.queryByRole('button', { name: 'Segment type' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Segment type/ })).toBeNull()
     expect(screen.getByText('Intro')).toBeTruthy()
   })
 })
@@ -327,6 +327,16 @@ describe('SegmentSlider editing', () => {
       start: 10,
       ...inProgress,
     })
+  })
+
+  it('puts the player back where it was on Escape', () => {
+    const onPreview = vi.fn()
+    renderSlider(createSegment(), { onPreview, getPlayerTime: () => 42 })
+    const input = getStartInput()
+    fireEvent.change(input, { target: { value: '15' } })
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    expect(onPreview).toHaveBeenLastCalledWith(42)
   })
 
   it('keeps an unusable time in its field on Enter', () => {

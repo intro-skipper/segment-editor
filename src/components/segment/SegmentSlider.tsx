@@ -13,6 +13,7 @@ import type { MediaSegmentType } from '@/types/jellyfin'
 import type { Segment, SegmentUpdate } from '@/types/segment'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { maxEndSeconds, placeRange, setBoundary } from '@/lib/segment-range'
+import { afterPress } from '@/lib/after-press'
 import { formatReadableTime, formatTime, snapToFrame } from '@/lib/time-utils'
 import type { TimeTextError } from '@/lib/segment-time-text'
 import { readTimeText } from '@/lib/segment-time-text'
@@ -57,7 +58,7 @@ function SegmentTypeChip({
       render={
         <button
           type="button"
-          aria-label={t('segment.type', 'Segment type')}
+          aria-label={`${t('segment.type', 'Segment type')}: ${label}`}
           title={t('segment.type', 'Segment type')}
           className={cn(
             className,
@@ -171,7 +172,7 @@ function BoundaryButtons({
         title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
       >
         <Crosshair className="size-4" aria-hidden="true" />
-        <span className="@max-xs:hidden @4xl:@max-5xl:hidden">
+        <span className="@max-xs:hidden @lg:@max-2xl:hidden @4xl:@max-5xl:hidden">
           {t('segment.setHere')}
         </span>
       </Button>
@@ -183,7 +184,7 @@ function BoundaryButtons({
         title={`${seekLabel} (${isStart ? 'Shift+E' : 'Shift+F'})`}
       >
         <Eye className="size-4" aria-hidden="true" />
-        <span className="@max-xs:hidden @4xl:@max-5xl:hidden">
+        <span className="@max-xs:hidden @lg:@max-2xl:hidden @4xl:@max-5xl:hidden">
           {t('segment.show')}
         </span>
       </Button>
@@ -225,7 +226,7 @@ function BoundaryField({
   const isInvalid = error !== null
 
   return (
-    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @md:min-w-min @4xl:order-2 @4xl:grow-0 @4xl:basis-auto">
+    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @md:min-w-min @lg:basis-0 @4xl:order-2 @4xl:grow-0 @4xl:basis-auto">
       <label
         htmlFor={id}
         className="me-1 min-w-9 text-sm whitespace-nowrap text-muted-foreground"
@@ -251,7 +252,7 @@ function BoundaryField({
           else if (event.key !== 'Enter' || isInvalid) return
           event.currentTarget.blur()
         }}
-        className="h-8 w-26 min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-sm:px-2 @4xl:w-32 @4xl:flex-none"
+        className="h-8 w-26 min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-sm:px-2 @md:max-w-32 @4xl:w-32 @4xl:flex-none"
       />
       {hasPlayer && (
         <BoundaryButtons
@@ -265,7 +266,7 @@ function BoundaryField({
         <p
           id={`${id}-error`}
           role="alert"
-          className="absolute inset-s-10 inset-bs-full z-15 my-1 w-max rounded-lg bg-popover px-2.5 py-1.5 text-xs text-destructive shadow-2xl ring-1 ring-destructive/40"
+          className="absolute inset-s-10 inset-bs-full z-25 my-1 w-max rounded-lg bg-popover px-2.5 py-1.5 text-xs text-destructive shadow-2xl ring-1 ring-destructive/40"
         >
           {t(error)}
         </p>
@@ -461,8 +462,14 @@ function useRangeEdits({
   } | null>(null)
   /** An edit is in progress until its field or handle loses focus. */
   const isEditingRef = React.useRef(false)
-  /** The range before typing began; what is typed replaces a boundary of it. */
-  const typingBaseRef = React.useRef<SegmentRange | null>(null)
+  /**
+   * The range before typing began, which what is typed replaces a boundary of,
+   * and where the player was.
+   */
+  const typingBaseRef = React.useRef<{
+    range: SegmentRange
+    playerTime: number | undefined
+  } | null>(null)
   const pendingPreviewRef = React.useRef<{
     run: () => void
     timer: ReturnType<typeof setTimeout>
@@ -488,9 +495,11 @@ function useRangeEdits({
 
   /** Ends an edit in progress, which puts the row in its place in the list. */
   const settle = () => {
-    if (!isEditingRef.current) return
-    isEditingRef.current = false
-    onUpdate({ id: segmentId, ...rangeRef.current })
+    afterPress(() => {
+      if (!isEditingRef.current) return
+      isEditingRef.current = false
+      onUpdate({ id: segmentId, ...rangeRef.current })
+    })
   }
 
   /** Seeks once the typing pauses, not to every position on the way. */
@@ -505,8 +514,12 @@ function useRangeEdits({
 
   const type = (boundary: Boundary, text: string) => {
     setTyped({ boundary, text })
-    const base = typingBaseRef.current ?? rangeRef.current
-    typingBaseRef.current = base
+    const typingBase = typingBaseRef.current ?? {
+      range: rangeRef.current,
+      playerTime: getPlayerTime?.(),
+    }
+    typingBaseRef.current = typingBase
+    const base = typingBase.range
     const time = readTimeText(text, rules)
     if ('seconds' in time) {
       isEditingRef.current = true
@@ -531,8 +544,10 @@ function useRangeEdits({
     clearTimeout(pendingPreviewRef.current?.timer)
     pendingPreviewRef.current = null
     if (typingBaseRef.current && isEditingRef.current) {
+      const { range: before, playerTime } = typingBaseRef.current
       isEditingRef.current = false
-      onUpdate({ id: segmentId, ...typingBaseRef.current })
+      onUpdate({ id: segmentId, ...before })
+      if (playerTime !== undefined) onPreview?.(playerTime)
     }
     endTyping()
   }
@@ -787,11 +802,15 @@ export function SegmentSlider({
           >
             {formatReadableTime(range.end - range.start)}
           </span>
-          {draggedRange && (
-            <span className="absolute inset-e-3 inset-bs-3 z-15 max-w-44 rounded-lg bg-popover px-2.5 py-1.5 text-xs text-muted-foreground shadow-2xl @4xl:static @4xl:max-w-none @4xl:truncate @4xl:p-0 @4xl:bg-transparent @4xl:shadow-none">
-              {t('segment.dragHint')}
-            </span>
-          )}
+          <span
+            className={cn(
+              'drag-hint',
+              !draggedRange && 'hidden',
+              'absolute inset-e-3 inset-bs-3 z-15 max-w-44 rounded-lg bg-popover px-2.5 py-1.5 text-xs text-muted-foreground shadow-2xl @4xl:static @4xl:max-w-none @4xl:truncate @4xl:p-0 @4xl:bg-transparent @4xl:shadow-none',
+            )}
+          >
+            {t('segment.dragHint')}
+          </span>
         </div>
         {overlapsType && (
           // Below the fields where rows are stacked, so they stay in place.

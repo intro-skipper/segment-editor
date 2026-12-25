@@ -41,6 +41,8 @@ const EXCLUDED_ITEM_TYPE_LOOKUP = new Set(EXCLUDED_ITEM_TYPES)
 
 interface CommandPaletteProps {
   open: boolean
+  /** What was typed before this showed. */
+  typedAhead: string
   onOpenChange: (open: boolean) => void
   onOpenChangeComplete: (open: boolean) => void
 }
@@ -266,9 +268,9 @@ function CommandPaletteSearchField({
   const FieldIcon = isLoading ? Loader : Search
 
   return (
-    <div className="relative border-be border-border/50 p-4 overflow-clip">
+    <div className="flex items-center gap-2 border-be border-border/50 p-4">
       <FieldIcon
-        className="absolute inset-s-7 inset-bs-1/2 -translate-y-1/2 size-5 text-muted-foreground pointer-events-none"
+        className="ms-3 size-5 shrink-0 text-muted-foreground"
         aria-hidden
       />
       <input
@@ -282,10 +284,7 @@ function CommandPaletteSearchField({
         name="media-search"
         autoComplete="off"
         spellCheck={false}
-        className={cn(
-          'w-full min-w-0 max-w-full box-border bg-transparent ps-10 h-11 sm:h-10 text-base outline-hidden placeholder:text-muted-foreground',
-          search ? 'pe-28 sm:pe-34' : 'pe-20 sm:pe-24',
-        )}
+        className="h-11 w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground sm:h-10"
         aria-haspopup="listbox"
         aria-label={placeholder}
         aria-controls={hasResults ? 'search-results' : undefined}
@@ -296,10 +295,7 @@ function CommandPaletteSearchField({
         type="button"
         variant={includeEpisodes ? 'default' : 'outline'}
         size="xs"
-        className={cn(
-          'absolute inset-bs-1/2 -translate-y-1/2 h-8 sm:h-7',
-          search ? 'inset-e-13 sm:inset-e-14' : 'inset-e-4 sm:inset-e-5',
-        )}
+        className="h-8 sm:h-7"
         onClick={onToggleEpisodes}
         aria-pressed={includeEpisodes}
         aria-label={t(
@@ -313,7 +309,6 @@ function CommandPaletteSearchField({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="absolute inset-e-4 sm:inset-e-5 inset-bs-1/2 -translate-y-1/2"
           onClick={onClearSearch}
           aria-label={t('search.clear', 'Clear search')}
         >
@@ -368,7 +363,8 @@ function CommandPaletteResults({
           id="search-results"
           ref={listRef}
           className="overflow-y-auto"
-          style={{ height: listHeight }}
+          // The rest is the field, the heading and a margin around the dialog.
+          style={{ height: `min(${listHeight}px, 100svh - 11rem)` }}
           role="listbox"
           aria-label={t('search.results', 'Search results')}
         >
@@ -435,6 +431,7 @@ function CommandPaletteResults({
 
 export default function CommandPalette({
   open,
+  typedAhead,
   onOpenChange,
   onOpenChangeComplete,
 }: CommandPaletteProps) {
@@ -448,10 +445,10 @@ export default function CommandPalette({
   if (prefetchedItemIdsRef.current === null) {
     prefetchedItemIdsRef.current = new Set<string>()
   }
-  const [state, dispatch] = useReducer(
-    commandPaletteReducer,
-    COMMAND_PALETTE_INITIAL_STATE,
-  )
+  const [state, dispatch] = useReducer(commandPaletteReducer, {
+    ...COMMAND_PALETTE_INITIAL_STATE,
+    search: typedAhead,
+  })
   const { search, debouncedSearch, selectedIndex } = state
   const includeEpisodes = useSessionStore((s) => s.searchEpisodes)
   const setSearchEpisodes = useSessionStore((s) => s.setSearchEpisodes)

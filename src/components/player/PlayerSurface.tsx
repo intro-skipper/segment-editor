@@ -1,11 +1,5 @@
 import { useEffect, useState } from 'react'
-import type {
-  KeyboardEvent,
-  MouseEvent,
-  ReactNode,
-  RefObject,
-  TouchEvent,
-} from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader, RefreshCw, SkipForward } from 'lucide-react'
 
@@ -21,8 +15,6 @@ import type { VideoPlayerError } from '@/services/video/playback-error'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
-type VideoInteractionHandler = (event: MouseEvent | TouchEvent) => void
-
 interface PlayerSurfaceFullscreenState {
   isFullscreen: boolean
   showControls: boolean
@@ -36,7 +28,7 @@ interface PlayerSurfaceVideoState {
   captionTracks: Array<NativeCaptionTrack>
   /** Only the cover shows, in a low frame. */
   isAudio: boolean
-  onInteraction: VideoInteractionHandler
+  onClick: (event: MouseEvent) => void
 }
 
 interface PlayerSurfaceProps {
@@ -75,7 +67,7 @@ function PlayerVideoButton({
       type="button"
       tabIndex={0}
       className={cn(
-        'relative block w-full border-0 bg-transparent p-0 text-start text-inherit',
+        'relative block w-full touch-manipulation border-0 bg-transparent p-0 text-start text-inherit',
         isFullscreen
           ? cn('w-full h-full', showControls ? 'cursor-default' : 'cursor-none')
           : cn(
@@ -85,8 +77,7 @@ function PlayerVideoButton({
                 : 'aspect-video max-h-(--spacing-player-max-height)',
             ),
       )}
-      onClick={video.onInteraction}
-      onTouchEnd={video.onInteraction}
+      onClick={video.onClick}
       onKeyDown={handleKeyDown}
       aria-label={t('player.videoPlayer')}
     >

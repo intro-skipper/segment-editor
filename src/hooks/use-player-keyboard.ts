@@ -6,7 +6,7 @@ import { PLAYER_HOTKEYS } from '@/lib/player-shortcuts'
 import { usePlaybackEngine } from '@/components/player/playback-context'
 
 interface PlayerKeyboardOptions {
-  /** The skip size A and D move by. */
+  /** The skip size A, D and the arrows move by. */
   skipTimeIndex: number
   onCycleSkipTime: (direction: 1 | -1) => void
   onUpdateSegmentTimestamp: (data: TimestampUpdate) => void
@@ -15,8 +15,8 @@ interface PlayerKeyboardOptions {
 
 /**
  * Binds the player shortcuts to the provider's engine: Space=Play, W/S=Skip
- * size, A/D=Skip, ,/.=Frame step, E/F=Timestamps, M=Mute, F11=Fullscreen,
- * C=Subtitles, Alt+./Alt+,=Speed.
+ * size, A/D and the left and right arrows=Skip, ,/.=Frame step,
+ * E/F=Timestamps, M=Mute, F11=Fullscreen, C=Subtitles, Alt+./Alt+,=Speed.
  */
 export function usePlayerKeyboard({
   skipTimeIndex,
@@ -38,6 +38,12 @@ export function usePlayerKeyboard({
   useHotkey(PLAYER_HOTKEYS.cycleSkipTimeDown, () => onCycleSkipTime(-1))
   useHotkey(PLAYER_HOTKEYS.skipBackward, () => playhead.skip(-1, skipTimeIndex))
   useHotkey(PLAYER_HOTKEYS.skipForward, () => playhead.skip(1, skipTimeIndex))
+  useHotkey(PLAYER_HOTKEYS.skipBackwardArrow, () =>
+    playhead.skip(-1, skipTimeIndex),
+  )
+  useHotkey(PLAYER_HOTKEYS.skipForwardArrow, () =>
+    playhead.skip(1, skipTimeIndex),
+  )
   useHotkey(PLAYER_HOTKEYS.stepFrameBackward, () => playhead.stepFrame(-1))
   useHotkey(PLAYER_HOTKEYS.stepFrameForward, () => playhead.stepFrame(1))
   useHotkey(PLAYER_HOTKEYS.pushStartTimestamp, () => pushTimestamp(true))
@@ -50,9 +56,9 @@ export function usePlayerKeyboard({
 }
 
 /**
- * Lets Space play while a button has the focus, unless Tab or an arrow key
- * moved it there. A click or a closed dialog leaves the focus on a button,
- * where Space would press it again.
+ * Lets Space play while a button has the focus, unless Tab moved it there. A
+ * click or a closed dialog leaves the focus on a button, where Space would
+ * press it again.
  */
 function useSpaceUnlessTabbed(togglePlay: () => void): void {
   // :focus-visible cannot tell: the Space key itself already turns it on.
@@ -61,7 +67,7 @@ function useSpaceUnlessTabbed(togglePlay: () => void): void {
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const { key, target } = event
-    if (key === 'Tab' || key.startsWith('Arrow')) isTabbedRef.current = true
+    if (key === 'Tab') isTabbedRef.current = true
     // Any shortcut or typed text.
     else if (key.length === 1 && key !== ' ') isTabbedRef.current = false
     if (
