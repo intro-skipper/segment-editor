@@ -756,6 +756,32 @@ describe('PlayerEditor segment edits', () => {
     expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
   })
 
+  it('sets both boundaries from the buttons of the fullscreen player', async () => {
+    const { container, video } = await renderEditorWithIntro()
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => container,
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenElement')
+    })
+    act(() => {
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+    const controls = within(
+      screen.getByRole('group', { name: 'Video player controls' }),
+    )
+
+    playAt(video, 40)
+    fireEvent.click(controls.getByRole('button', { name: 'editor.setEndTime' }))
+    playAt(video, 2)
+    fireEvent.click(
+      controls.getByRole('button', { name: 'editor.setStartTime' }),
+    )
+
+    expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
+  })
+
   it('sets no time while the video cannot play', async () => {
     const { video } = await renderEditorWithIntro()
     const range = shownRange()

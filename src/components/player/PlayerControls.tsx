@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import {
+  Crosshair,
   Expand,
   Maximize,
   Minimize,
@@ -19,7 +20,7 @@ import { PlayerSettingsMenu } from './PlayerSettingsMenu'
 import type { PlayerSettingsMenuProps } from './PlayerSettingsMenu'
 import type { VideoFitMode } from './use-fullscreen-player-ui'
 import { usePlayback, usePlaybackEngine } from './playback-context'
-import type { CreateSegmentData } from '@/types/segment'
+import type { CreateSegmentData, TimestampUpdate } from '@/types/segment'
 import type { SelectableMediaSource } from '@/lib/media-source-utils'
 import { PLAYER_CONFIG } from '@/lib/constants'
 import { PLAYER_HOTKEYS } from '@/lib/player-shortcuts'
@@ -46,6 +47,8 @@ export interface PlayerControlsProps {
   )
   /** Called with the frame-snapped live position as the start. */
   onCreateSegment: (data: CreateSegmentData) => void
+  /** Sets a boundary of the active segment to the live position. */
+  onUpdateSegmentTimestamp: (data: TimestampUpdate) => void
   /** Alternate Jellyfin media versions available for this item. */
   mediaSourceControls?: {
     sources: SelectableMediaSource[]
@@ -54,6 +57,11 @@ export interface PlayerControlsProps {
   }
   settings: PlayerSettingsMenuProps
 }
+
+const BOUNDARIES = [
+  { boundary: 'start', labelKey: 'editor.setStartTime', hotkey: 'E' },
+  { boundary: 'end', labelKey: 'editor.setEndTime', hotkey: 'F' },
+] as const
 
 /** Mute toggle button that opens a vertical volume slider popover. */
 function VolumeControl() {
@@ -152,6 +160,7 @@ function SkipButton({
 export function PlayerControls({
   display,
   onCreateSegment,
+  onUpdateSegmentTimestamp,
   mediaSourceControls,
   settings,
 }: PlayerControlsProps) {
@@ -246,6 +255,32 @@ export function PlayerControls({
             {t('editor.newSegment')}
           </span>
         </SegmentTypeMenu>
+
+        {/* The segments with their own buttons are out of sight. */}
+        {isFullscreen &&
+          BOUNDARIES.map(({ boundary, labelKey, hotkey }) => (
+            <Button
+              key={boundary}
+              variant="player"
+              size="icon-xl-label"
+              className="@max-xl:hidden"
+              onClick={() =>
+                onUpdateSegmentTimestamp({
+                  currentTime: engine.playhead.getSnappedTime(),
+                  start: boundary === 'start',
+                })
+              }
+              aria-label={t(labelKey)}
+              title={`${t(labelKey)} (${hotkey})`}
+            >
+              <Crosshair
+                className="size-5 short:hidden"
+                strokeWidth={2.5}
+                aria-hidden="true"
+              />
+              <span className="short:text-xs">{t(`segment.${boundary}`)}</span>
+            </Button>
+          ))}
       </div>
 
       <div className="flex min-w-0 items-center gap-1 @md:gap-3 short:gap-1">

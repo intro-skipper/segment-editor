@@ -165,6 +165,7 @@ export function Player({
               : { mode: 'inline' }),
           }}
           onCreateSegment={onCreateSegment}
+          onUpdateSegmentTimestamp={onUpdateSegmentTimestamp}
           mediaSourceControls={mediaSourceControls}
           settings={{
             skipTimeIndex,
