@@ -18,7 +18,7 @@ import type { BaseItemDto } from '@/types/jellyfin'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useItems } from '@/services/items/queries'
+import { useCollections, useItems } from '@/services/items/queries'
 import { useSessionStore } from '@/stores/session-store'
 import { useVirtualWindow } from '@/hooks/use-virtual-window'
 import { cn } from '@/lib/utils'
@@ -238,6 +238,7 @@ function getVisibleWindow(
 }
 
 function CommandPaletteSearchField({
+  placeholder,
   inputRef,
   search,
   onSearchChange,
@@ -249,6 +250,7 @@ function CommandPaletteSearchField({
   activeDescendantId,
   onKeyDown,
 }: {
+  placeholder: string
   inputRef: React.RefObject<HTMLInputElement | null>
   search: string
   onSearchChange: (e: React.ChangeEvent<HTMLInputElement>) => void
@@ -276,7 +278,7 @@ function CommandPaletteSearchField({
         onKeyDown={onKeyDown}
         role="combobox"
         aria-expanded={hasResults}
-        placeholder={t('search.placeholder', 'Search media…')}
+        placeholder={placeholder}
         name="media-search"
         autoComplete="off"
         spellCheck={false}
@@ -285,14 +287,14 @@ function CommandPaletteSearchField({
           search ? 'pe-28 sm:pe-34' : 'pe-20 sm:pe-24',
         )}
         aria-haspopup="listbox"
-        aria-label={t('search.placeholder', 'Search media…')}
+        aria-label={placeholder}
         aria-controls={hasResults ? 'search-results' : undefined}
         aria-activedescendant={activeDescendantId}
         aria-autocomplete="list"
       />
       <Button
         type="button"
-        variant={includeEpisodes ? 'default' : 'secondary'}
+        variant={includeEpisodes ? 'default' : 'outline'}
         size="xs"
         className={cn(
           'absolute inset-bs-1/2 -translate-y-1/2 h-8 sm:h-7',
@@ -493,6 +495,12 @@ export default function CommandPalette({
     includeMediaStreams: false,
     enabled: open && canSearch,
   })
+  const { data: collections } = useCollections({
+    enabled: open && !!selectedCollection,
+  })
+  const libraryName = collections?.find(
+    ({ ItemId }) => ItemId === selectedCollection,
+  )?.Name
   const resultItems = getResultItems(itemsData, excludedItemTypes)
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -621,6 +629,11 @@ export default function CommandPalette({
         aria-label={t('search.title', 'Search')}
       >
         <CommandPaletteSearchField
+          placeholder={
+            libraryName
+              ? t('search.placeholderIn', { library: libraryName })
+              : t('search.placeholder', 'Search media…')
+          }
           inputRef={inputRef}
           search={search}
           onSearchChange={handleSearchChange}

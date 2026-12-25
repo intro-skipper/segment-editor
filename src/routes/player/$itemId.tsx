@@ -8,6 +8,8 @@ import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { itemsQueryOptions } from '@/services/items/queries'
 import { getPosterUrl } from '@/services/items/images'
 import { fetchBlobUrl } from '@/lib/cache-manager'
+import { getSeedColor } from '@/hooks/use-artwork-color'
+import { selectMonochrome, useAppStore } from '@/stores/app-store'
 import { segmentsQueryOptions } from '@/services/segments/queries'
 import { PlayerPage } from '@/components/routes/PlayerItemRoute'
 import { PlayerSkeleton } from '@/components/routes/PlayerSkeleton'
@@ -58,7 +60,11 @@ export const Route = createFileRoute('/player/$itemId')({
     )
     assertItemFound(item, abortController.signal)
     const poster = getPosterUrl(item)
-    if (poster) void fetchBlobUrl(poster)
+    if (poster) {
+      void (selectMonochrome(useAppStore.getState())
+        ? fetchBlobUrl(poster)
+        : getSeedColor(poster))
+    }
 
     await segmentsPromise
   },

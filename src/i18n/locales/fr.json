@@ -331,6 +331,7 @@
     "open": "Ouvrir la recherche",
     "title": "Recherche",
     "placeholder": "Rechercher un média...",
+    "placeholderIn": "Rechercher dans {{library}}...",
     "clear": "Effacer la recherche",
     "results": "Résultats de la recherche",
     "no_results": "Aucun résultat",

@@ -842,7 +842,7 @@ describe('PlayerEditor segment edits', () => {
     expect(dismissNotification).not.toHaveBeenCalled()
 
     press('z', { ctrlKey: true })
-    expect(dismissNotification).toHaveBeenCalledWith('undo')
+    expect(dismissNotification).toHaveBeenCalledWith('edit')
   })
 
   it('does not save while a time field holds text that is not a time', async () => {

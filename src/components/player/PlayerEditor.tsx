@@ -49,7 +49,8 @@ import {
 } from '@/lib/media-source-utils'
 
 /** The one toast that offers Undo; the next one replaces it. */
-const UNDO_TOAST = 'undo'
+/** The toasts that the next edit makes stale; one at a time. */
+const EDIT_TOAST = 'edit'
 
 /**
  * One row of the segment list.
@@ -264,10 +265,18 @@ function useRenderPlayerEditor({
     editingSegmentsRef.current = editingSegments
   }, [editingSegments])
 
+  /** `new` came with the edit about to render, which must not take it away. */
+  const editToastRef = React.useRef<'new' | 'shown' | null>(null)
+
   const handleUpdateSegmentTimestamp = (data: TimestampUpdate) => {
     const segment = elementAt(editingSegmentsRef.current, activeIndex)
     if (segment === undefined) {
-      showNotification({ type: 'info', message: t('editor.noSegmentToSet') })
+      showNotification({
+        type: 'info',
+        message: t('editor.noSegmentToSet'),
+        id: EDIT_TOAST,
+      })
+      editToastRef.current = 'shown'
       return
     }
     update('active', ({ startSeconds, endSeconds }) => {
@@ -304,27 +313,25 @@ function useRenderPlayerEditor({
     update({ index }, { type })
   }
 
-  const undoToastRef = React.useRef<'new' | 'shown' | null>(null)
   const showUndoable = (message: string) => {
     showNotification({
       type: 'info',
       message,
       action: { label: t('editor.undo'), onClick: undo },
-      id: UNDO_TOAST,
+      id: EDIT_TOAST,
     })
-    undoToastRef.current = 'new'
+    editToastRef.current = 'new'
   }
-  // Undo takes back the latest edit, so the toast goes once another one is made.
   React.useEffect(() => {
-    if (undoToastRef.current === 'new') {
-      undoToastRef.current = 'shown'
-    } else if (undoToastRef.current === 'shown') {
-      undoToastRef.current = null
-      dismissNotification(UNDO_TOAST)
+    if (editToastRef.current === 'new') {
+      editToastRef.current = 'shown'
+    } else if (editToastRef.current === 'shown') {
+      editToastRef.current = null
+      dismissNotification(EDIT_TOAST)
     }
   }, [editingSegments])
   // Its Undo would act on the next item.
-  React.useEffect(() => () => dismissNotification(UNDO_TOAST), [item.Id])
+  React.useEffect(() => () => dismissNotification(EDIT_TOAST), [item.Id])
 
   const handleDeleteSegment = (index: number) => {
     // Read via the ref: reading `editingSegments` here would give the handler a
@@ -460,7 +467,12 @@ function useRenderPlayerEditor({
     )
     if (unusable) {
       unusable.select()
-      showNotification({ type: 'negative', message: t('editor.correctTime') })
+      showNotification({
+        type: 'negative',
+        message: t('editor.correctTime'),
+        id: EDIT_TOAST,
+      })
+      editToastRef.current = 'shown'
       return
     }
     // Ends the typing, so Escape cannot bring back the time from before it.
@@ -472,7 +484,7 @@ function useRenderPlayerEditor({
       focused.blur()
     }
     // A save ends what can be undone.
-    dismissNotification(UNDO_TOAST)
+    dismissNotification(EDIT_TOAST)
     void save()
   }
 
@@ -505,7 +517,7 @@ function useRenderPlayerEditor({
   return (
     <div
       className={cn(
-        'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 side:grid side:grid-cols-2 side:items-start',
+        'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 side:grid side:max-w-none side:grid-cols-2 side:items-start',
         className,
       )}
     >

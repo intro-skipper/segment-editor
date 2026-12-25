@@ -47,6 +47,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       mobileOffset={TOAST_OFFSET}
       toastOptions={{
         classNames: {
+          toast: 'short:py-2!',
           actionButton: cn(
             buttonVariants({ variant: 'outline', size: 'sm' }),
             'h-8! rounded-lg! border! border-border! bg-transparent! px-3! text-sm! text-foreground!',

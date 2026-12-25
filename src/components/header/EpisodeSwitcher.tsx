@@ -15,10 +15,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu'
+import { EpisodeSegmentTimeline } from '@/components/segment/EpisodeSegmentTimeline'
 import { TitleMenuTrigger } from '@/components/header/TitleMenuTrigger'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ticksToSeconds } from '@/lib/time-utils'
 import { staggerDelay } from '@/lib/animation-utils'
 import { formatEpisodeLabel } from '@/lib/header-utils'
 import { isSpecialSeason } from '@/lib/series-utils'
@@ -127,9 +129,14 @@ const EpisodeItem = function EpisodeItemComponent({
           {episodeName}
         </p>
         {runtimeLabel && (
-          <p className="text-xs text-muted-foreground mbs-0.5 tabular-nums">
+          <div className="flex items-center gap-2 mbs-0.5 text-xs text-muted-foreground tabular-nums">
             {runtimeLabel}
-          </p>
+            <EpisodeSegmentTimeline
+              className="flex-1"
+              episodeId={episode.Id ?? ''}
+              runtimeSeconds={ticksToSeconds(episode.RunTimeTicks)}
+            />
+          </div>
         )}
       </div>
 

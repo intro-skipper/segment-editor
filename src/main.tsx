@@ -146,6 +146,8 @@ const stopWaitingForFirstPage = router.subscribe('onResolved', () => {
   stopWaitingForFirstPage()
   router.update({ ...router.options, defaultPendingMs: 200 })
 })
+// Asks for the first page's data now, not once React has rendered.
+void router.load()
 dropPreviousIdentities(queryClient, () => void router.invalidate())
 
 declare module '@tanstack/react-router' {

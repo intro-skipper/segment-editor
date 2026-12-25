@@ -82,11 +82,11 @@ export function ImportSegmentsDialog({
       <AlertDialogCancel onClick={onDismiss}>
         {t('common.cancel', 'Cancel')}
       </AlertDialogCancel>
-      <AlertDialogAction variant="outline" onClick={onMerge}>
-        {t('editor.importMerge')}
-      </AlertDialogAction>
-      <AlertDialogAction onClick={onReplace}>
+      <AlertDialogAction variant="outline" onClick={onReplace}>
         {t('editor.importReplace')}
+      </AlertDialogAction>
+      <AlertDialogAction onClick={onMerge}>
+        {t('editor.importMerge')}
       </AlertDialogAction>
     </EditorAlertDialog>
   )

@@ -331,6 +331,7 @@
     "open": "Suche öffnen",
     "title": "Suche",
     "placeholder": "Medien suchen...",
+    "placeholderIn": "{{library}} durchsuchen...",
     "clear": "Suche löschen",
     "results": "Suchergebnisse",
     "no_results": "Keine Ergebnisse gefunden",

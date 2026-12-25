@@ -171,7 +171,7 @@ function BoundaryButtons({
         title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
       >
         <Crosshair className="size-4" aria-hidden="true" />
-        <span className="@max-xs:hidden @4xl:hidden">
+        <span className="@max-xs:hidden @4xl:@max-5xl:hidden">
           {t('segment.setHere')}
         </span>
       </Button>
@@ -183,7 +183,9 @@ function BoundaryButtons({
         title={`${seekLabel} (${isStart ? 'Shift+E' : 'Shift+F'})`}
       >
         <Eye className="size-4" aria-hidden="true" />
-        <span className="@max-xs:hidden @4xl:hidden">{t('segment.show')}</span>
+        <span className="@max-xs:hidden @4xl:@max-5xl:hidden">
+          {t('segment.show')}
+        </span>
       </Button>
     </>
   )
@@ -223,7 +225,7 @@ function BoundaryField({
   const isInvalid = error !== null
 
   return (
-    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @4xl:order-2 @4xl:grow-0 @4xl:basis-auto">
+    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @md:min-w-min @4xl:order-2 @4xl:grow-0 @4xl:basis-auto">
       <label
         htmlFor={id}
         className="me-1 min-w-9 text-sm whitespace-nowrap text-muted-foreground"
@@ -249,7 +251,7 @@ function BoundaryField({
           else if (event.key !== 'Enter' || isInvalid) return
           event.currentTarget.blur()
         }}
-        className="h-8 w-auto min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-sm:px-2 @4xl:w-32 @4xl:flex-none"
+        className="h-8 w-26 min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-sm:px-2 @4xl:w-32 @4xl:flex-none"
       />
       {hasPlayer && (
         <BoundaryButtons
@@ -332,18 +334,13 @@ function BoundaryHandle({
       <span
         aria-hidden="true"
         className={cn(
-          'segment-handle-visual pointer-events-none absolute inset-y-0 grid w-3.5 place-items-center',
+          // Paler than the bar, which alone shows the segment's range.
+          'segment-handle-visual pointer-events-none absolute inset-y-0 grid w-3.5 place-items-center bg-current/55 dark:bg-current/35',
           isStart ? 'inset-e-0 rounded-s-md' : 'inset-s-0 rounded-e-md',
         )}
-        // Paler than the bar, which alone shows the segment's range.
-        style={{
-          backgroundColor: `color-mix(in oklch, ${color} 35%, transparent)`,
-        }}
+        style={{ color }}
       >
-        <span
-          className="h-1/2 w-0.5 rounded-full"
-          style={{ backgroundColor: color }}
-        />
+        <span className="h-1/2 w-0.5 rounded-full bg-foreground/70 dark:bg-current" />
       </span>
     </span>
   )
@@ -761,10 +758,12 @@ export function SegmentSlider({
             ? 'border-primary/60 bg-primary/5 shadow-lg shadow-primary/10'
             : 'border-border/50 hover:border-primary/30',
         )}
-        onPointerDownCapture={() => {
+        onPointerDownCapture={(event) => {
           wasActiveRef.current = isActive
-          setActive()
+          // A touch may turn out to scroll the page; no click follows then.
+          if (event.pointerType !== 'touch') setActive()
         }}
+        onClickCapture={setActive}
         onFocusCapture={setActive}
         role="group"
         aria-label={typeLabel}
@@ -839,7 +838,7 @@ export function SegmentSlider({
 
         <fieldset
           className={cn(
-            'order-3 h-10 min-w-0 basis-full touch-pan-y rounded-lg border-0 bg-muted/50 px-3.5 @4xl:order-5 @4xl:h-8',
+            'order-3 h-10 min-w-0 basis-full touch-pan-y rounded-lg border-0 bg-muted/50 px-3.5 forced-color-adjust-none @4xl:order-5 @4xl:h-8',
             isActive && 'cursor-pointer',
           )}
           aria-label={t('segment.sliderGroup', { type: typeLabel })}

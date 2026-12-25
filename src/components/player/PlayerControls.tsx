@@ -176,11 +176,11 @@ export function PlayerControls({
 
   return (
     <div
-      className="flex items-center justify-between gap-1 sm:gap-3 side:gap-1"
+      className="@container flex items-center justify-between gap-1 sm:gap-3 short:gap-1"
       role="toolbar"
       aria-label={t('player.controls', 'Video player controls')}
     >
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3 side:gap-1">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3 short:gap-1">
         {/* Play/Pause */}
         <Button
           variant="player"
@@ -231,13 +231,13 @@ export function PlayerControls({
           }
         >
           <Plus strokeWidth={2.5} aria-hidden="true" />
-          <span className="max-sm:hidden side:hidden">
+          <span className="@max-xl:hidden short:hidden">
             {t('editor.newSegment')}
           </span>
         </SegmentTypeMenu>
       </div>
 
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3 side:gap-1">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3 short:gap-1">
         {isFullscreen && (
           <Button
             variant="player"

@@ -331,6 +331,7 @@
     "open": "Open search",
     "title": "Search",
     "placeholder": "Search media...",
+    "placeholderIn": "Search {{library}}...",
     "clear": "Clear search",
     "results": "Search results",
     "no_results": "No results found",

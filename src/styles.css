@@ -20,8 +20,13 @@
 /* A phone held sideways has no room for bars that stay. */
 @custom-variant short (@media (height < 30rem));
 
-/* As short, but wide enough for the player beside the segments */
-@custom-variant side (@media (height < 30rem) and (width >= 40rem));
+/* The player beside the segments: on a phone held sideways, and on a screen
+   too low for a large picture with several segments below it. */
+@custom-variant side {
+  @media ((height < 30rem) and (width >= 40rem)) or ((30rem <= height < 64rem) and (width >= 64rem)) {
+    @slot;
+  }
+}
 
 /* Room for the pinned player and two segments below it */
 @custom-variant tall (@media (height >= 40rem));
@@ -140,9 +145,13 @@
   @media (height < 30rem) and (width >= 40rem) {
     --spacing-player-max-height: max(8rem, 100svh - 12rem);
   }
+  @media (30rem <= height < 64rem) and (width >= 64rem) {
+    --spacing-player-max-height: calc(100svh - 15rem);
+  }
 }
 
-@media (height >= 40rem) {
+/* Where the segments are below the player */
+@media ((height >= 40rem) and (width < 64rem)) or (height >= 64rem) {
   [data-pinned-player] ~ * {
     --cover-start: calc(
       var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
@@ -179,6 +188,7 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
 }
 
 .monochrome {
+  --input: light-dark(oklch(0.7 0 none), oklch(0.47 0 none));
   --background: light-dark(oklch(1 0 none), oklch(0.1797 0 none));
   --foreground: light-dark(oklch(0.2101 0 none), oklch(0.8109 0 none));
   --card: light-dark(oklch(1 0 none), oklch(0.1822 0 none));

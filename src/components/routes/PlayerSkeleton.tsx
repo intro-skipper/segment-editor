@@ -11,7 +11,7 @@ export function PlayerSkeleton() {
       aria-busy="true"
     >
       <span className="sr-only">{t('accessibility.loading')}</span>
-      <div className="max-w-6xl mx-auto flex flex-col gap-4 side:grid side:grid-cols-2 side:items-start">
+      <div className="max-w-6xl mx-auto flex flex-col gap-4 side:grid side:max-w-none side:grid-cols-2 side:items-start">
         <div className="flex flex-col gap-4">
           <Skeleton className="aspect-video max-h-(--spacing-player-max-height) w-full rounded-2xl" />
           <Skeleton className="my-1 h-2 w-full rounded-full" />

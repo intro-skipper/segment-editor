@@ -343,10 +343,10 @@ export function PlayerSurface({
   return (
     <div
       className={cn(
-        'flex flex-col gap-3 bg-background sm:gap-4 side:gap-3',
+        'flex flex-col gap-3 bg-background sm:gap-4 short:gap-3',
         // Pinned, it would hold the fullscreen player below the header.
         !fullscreen.isFullscreen &&
-          'tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 tall:max-sm:inset-bs-0 side:sticky side:inset-bs-4',
+          'tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 tall:max-sm:inset-bs-0 side:sticky side:inset-bs-(--cover-start)',
       )}
       data-pinned-player
       data-stays
