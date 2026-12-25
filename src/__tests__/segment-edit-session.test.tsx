@@ -249,7 +249,7 @@ describe('segment edit session', () => {
     expect(end()).toBe(95)
   })
 
-  it('undoes a discard, and nothing from before a save', async () => {
+  it('undoes a discard', async () => {
     fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [INTRO] })
     const { result } = await renderLoadedSession()
 
@@ -259,10 +259,68 @@ describe('segment edit session', () => {
 
     act(() => result.current.undo())
     expect(result.current.segments).toEqual([])
+  })
 
+  it('undoes an edit after it was saved, and saves that', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO, OUTRO],
+    })
+    const { result } = await renderLoadedSession()
+
+    act(() => result.current.remove({ id: INTRO.id }))
     await act(() => result.current.save())
     act(() => result.current.undo())
-    expect(result.current.segments).toEqual([])
+    expect(types(result.current.segments)).toEqual(['Intro', 'Outro'])
+    expect(result.current.isDirty).toBe(true)
+
+    act(() => result.current.redo())
+    expect(result.current.isDirty).toBe(false)
+
+    act(() => result.current.undo())
+    await act(() => result.current.save())
+    expect(types(server.stored())).toEqual(['Intro', 'Outro'])
+    expect(showErrorMock).not.toHaveBeenCalled()
+  })
+
+  it('keeps an undo made while the save was running', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const { result } = await renderLoadedSession()
+    const release = server.hold('PUT')
+
+    act(() => result.current.remove({ id: INTRO.id }))
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.save()
+    })
+    act(() => result.current.undo())
+    release()
+    await act(() => saving)
+
+    expect(server.stored()).toEqual([])
+    expect(types(result.current.segments)).toEqual(['Intro'])
+    expect(result.current.isDirty).toBe(true)
+  })
+
+  it('follows the server again once every edit is undone', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const { result, queryClient } = await renderLoadedSession()
+
+    act(() => result.current.update({ id: INTRO.id }, { endSeconds: 95 }))
+    server.changeElsewhere([RECAP])
+    await refetch(queryClient)
+    act(() => result.current.undo())
+
+    expect(types(result.current.segments)).toEqual(['Recap'])
     expect(result.current.isDirty).toBe(false)
   })
 

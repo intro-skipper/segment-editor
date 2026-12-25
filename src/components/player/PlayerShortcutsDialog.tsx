@@ -1,3 +1,4 @@
+import type { ParseKeys } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
 
@@ -9,7 +10,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-const SPACE_SYMBOL = formatForDisplay('Space')
+/** The keys whose symbols few people know, by the key of their name. */
+const NAMED_KEYS: Partial<Record<string, ParseKeys>> = {
+  [formatForDisplay('Space')]: 'shortcuts.space',
+  [formatForDisplay('Delete')]: 'shortcuts.delete',
+}
 
 const SHORTCUT_GROUPS_DISPLAY = PLAYER_SHORTCUT_GROUPS.map((group) => ({
   labelKey: group.labelKey,
@@ -48,11 +53,10 @@ export function PlayerShortcutsDialog({
                   >
                     <dt className="min-w-0">{t(shortcut.labelKey)}</dt>
                     <dd className="flex shrink-0 gap-1">
-                      {shortcut.displayKeys.map((key) => (
-                        <kbd key={key}>
-                          {key === SPACE_SYMBOL ? t('shortcuts.space') : key}
-                        </kbd>
-                      ))}
+                      {shortcut.displayKeys.map((key) => {
+                        const name = NAMED_KEYS[key]
+                        return <kbd key={key}>{name ? t(name) : key}</kbd>
+                      })}
                     </dd>
                   </div>
                 ))}

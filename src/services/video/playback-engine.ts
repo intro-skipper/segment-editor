@@ -593,7 +593,10 @@ export class PlaybackEngine<
     } else {
       this.setStatus({
         kind: 'failed',
-        error: this.error('unknown_error', 'player.error.unknown'),
+        error:
+          health.error === 'network_error'
+            ? this.error('network_error', 'player.error.network')
+            : this.error('unknown_error', 'player.error.unknown'),
       })
     }
   }

@@ -179,7 +179,8 @@ function useRenderFilterView() {
           page: undefined,
           search: undefined,
         },
-        replace: true,
+        // From the library chooser, one step back returns to it.
+        replace: selectedCollection !== undefined,
       })
     })
   }

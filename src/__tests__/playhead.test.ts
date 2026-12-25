@@ -290,6 +290,16 @@ describe('Playhead preview', () => {
     expect(video.currentTime).toBeCloseTo(7, 2)
   })
 
+  it('does not wait for a running seek with the last position', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    setSeeking(video, true)
+    playhead.preview(6)
+    playhead.preview(7, true)
+    expect(video.currentTime).toBeCloseTo(7, 2)
+  })
+
   it('steps from the newest position while a held key outruns the seeks', () => {
     const { video, playhead } = createPlayhead()
     setPaused(video, true)

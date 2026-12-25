@@ -17,7 +17,7 @@ import { RootComponent } from '@/routes/-root-components'
 
 vi.mock('@/components/Header', () => ({ default: () => null }))
 
-it('ignores shortcuts while Jellyfin shows another page', async () => {
+it('ignores shortcuts while Jellyfin shows another page or a menu has the focus', async () => {
   document.body.innerHTML = `
     <div id="editorPage"><div id="segment-editor-root"></div></div>
     <div id="indexPage"></div>`
@@ -62,5 +62,14 @@ it('ignores shortcuts while Jellyfin shows another page', async () => {
 
   show('editorPage')
   expect(pressSpace()).toBe(false)
+  expect(onSpace).toHaveBeenCalledTimes(2)
+
+  // Nor while a menu has the focus.
+  const menu = document.createElement('div')
+  menu.role = 'menu'
+  menu.tabIndex = -1
+  document.body.append(menu)
+  menu.focus()
+  fireEvent.keyDown(menu, { key: ' ', code: 'Space' })
   expect(onSpace).toHaveBeenCalledTimes(2)
 })

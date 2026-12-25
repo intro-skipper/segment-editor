@@ -388,7 +388,8 @@ interface SegmentSliderProps {
   /** Callback to seek player to a timestamp */
   onPlayerTimestamp: (timestamp: number) => void
   /** Follows a boundary while it is dragged, nudged or typed */
-  onPreview?: (timestamp: number) => void
+  /** `isLast` when no newer position follows. */
+  onPreview?: (timestamp: number, isLast?: boolean) => void
   /** Callback to set this segment as active */
   onSetActive: (index: number) => void
   /** Returns the current player position in seconds when available */
@@ -490,7 +491,7 @@ function useRangeEdits({
     )
     if (inProgress) isEditingRef.current = true
     onUpdate({ id: segmentId, ...next, inProgress })
-    onPreview?.(next[boundary])
+    onPreview?.(next[boundary], !inProgress)
   }
 
   /** Ends an edit in progress, which puts the row in its place in the list. */

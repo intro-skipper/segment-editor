@@ -46,7 +46,7 @@ export interface HlsPlayerClass<H> {
 export type HlsHealth =
   | { kind: 'ready' }
   | { kind: 'recovering'; error: 'network_error' | 'media_error' }
-  | { kind: 'failed' }
+  | { kind: 'failed'; error?: 'network_error' | 'media_error' }
 
 /** A playing HLS source: the hls.js instance (null for native HLS) and its teardown. */
 export interface HlsAttachment<H> {
@@ -115,7 +115,7 @@ export function attachHls<
     // after a manifest that fails to load. FRAG_BUFFERED still clears it.
     clearTimeout(recoveryTimer)
     recoveryTimer = setTimeout(() => {
-      report({ kind: 'failed' })
+      report({ kind: 'failed', error })
     }, RECOVERY_TIMEOUT_MS)
   }
 

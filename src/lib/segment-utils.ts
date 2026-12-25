@@ -17,6 +17,12 @@ export const isSameSegment = (a: Segment, b: Segment): boolean =>
   a.startSeconds === b.startSeconds &&
   a.endSeconds === b.endSeconds
 
+/** Whether both are of one type and cover the same time, to the millisecond a copy keeps. */
+export const isSameTypeAndRange = (a: Segment, b: Segment): boolean =>
+  a.type === b.type &&
+  Math.abs(a.startSeconds - b.startSeconds) < 0.001 &&
+  Math.abs(a.endSeconds - b.endSeconds) < 0.001
+
 /** Boundaries this close touch, as one segment often starts where another ends. */
 const TOUCH_SECONDS = 0.1
 

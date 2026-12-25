@@ -338,7 +338,7 @@ function CommandPaletteResults({
   selectedIndex: number
   /** A completed search matched nothing (vs. the "start typing" prompt). */
   showNoResults: boolean
-  /** Offered when nothing was found; missing when episodes were searched. */
+  /** Missing when episodes were searched. */
   onIncludeEpisodes: (() => void) | undefined
   listRef: (element: HTMLDivElement | null) => void
   onSelect: (item: BaseItemDto) => void
@@ -363,8 +363,8 @@ function CommandPaletteResults({
           id="search-results"
           ref={listRef}
           className="overflow-y-auto"
-          // The rest is the field, the heading and a margin around the dialog.
-          style={{ height: `min(${listHeight}px, 100svh - 11rem)` }}
+          // The rest is the field, the heading, the button and a margin around the dialog.
+          style={{ height: `min(${listHeight}px, 100svh - 14rem)` }}
           role="listbox"
           aria-label={t('search.results', 'Search results')}
         >
@@ -424,6 +424,15 @@ function CommandPaletteResults({
             )
           }
         />
+      )}
+      {resultItems.length > 0 && onIncludeEpisodes && (
+        <Button
+          variant="ghost"
+          className="mbs-1 w-full"
+          onClick={onIncludeEpisodes}
+        >
+          {t('search.tryEpisodes')}
+        </Button>
       )}
     </div>
   )
@@ -539,12 +548,12 @@ export default function CommandPalette({
       const itemTop = nextIndex * ITEM_HEIGHT
       const itemBottom = itemTop + ITEM_HEIGHT
       const viewportTop = list.scrollTop
-      const viewportBottom = viewportTop + listHeight
+      const viewportBottom = viewportTop + list.clientHeight
 
       if (itemTop < viewportTop) {
         list.scrollTop = itemTop
       } else if (itemBottom > viewportBottom) {
-        list.scrollTop = itemBottom - listHeight
+        list.scrollTop = itemBottom - list.clientHeight
       }
     }
   }

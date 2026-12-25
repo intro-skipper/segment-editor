@@ -341,7 +341,7 @@ describe('FilterView', () => {
         page: undefined,
         search: undefined,
       },
-      replace: true,
+      replace: false,
     })
   })
 

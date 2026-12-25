@@ -125,12 +125,13 @@ export class Playhead {
 
   /**
    * Follows a boundary being moved, or a held key, with the paused video. Seeks
-   * run one at a time, so the newest position shows instead of none.
+   * run one at a time, so the newest position shows instead of none. The last
+   * one does not wait for a frame nobody needs.
    */
-  preview = (seconds: number): void => {
+  preview = (seconds: number, isLast = false): void => {
     const media = this.media.current
     if (!media?.paused) return
-    if (!media.seeking) {
+    if (isLast || !media.seeking) {
       this.seek(seconds)
       return
     }

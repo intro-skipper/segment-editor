@@ -158,6 +158,7 @@
     "importReplaced_other": "Durch {{count}} Segmente ersetzt",
     "importAdded_one": "{{count}} Segment hinzugefügt",
     "importAdded_other": "{{count}} Segmente hinzugefügt",
+    "importAlreadyThere": "{{count}} bereits vorhanden",
     "importSkipped": "{{count}} übersprungen",
     "importUnknownTypes": "unbekannt: {{types}}",
     "importTitle": "Segmente importieren",
@@ -244,7 +245,7 @@
       "switchedToTranscode": "Zu transkodierter Wiedergabe gewechselt"
     },
     "error": {
-      "network": "Netzwerkfehler. Überprüfe deine Verbindung.",
+      "network": "Der Server hat das Video nicht gesendet. Prüfen Sie, ob er läuft.",
       "media": "Wiedergabefehler. Wiederherstellung wird versucht...",
       "unknown": "Video kann nicht abgespielt werden.",
       "directPlayFailed": "Direktwiedergabe fehlgeschlagen. Wechsle zu transkodiertem Stream..."
@@ -292,6 +293,7 @@
     "groupPlayback": "Wiedergabe",
     "groupSegments": "Segmente",
     "groupViewNavigation": "Ansicht und Navigation",
+    "delete": "Entf",
     "space": "Leertaste",
     "playPause": "Abspielen/Pause",
     "skipBackForward": "Vor-/Zurückspringen",

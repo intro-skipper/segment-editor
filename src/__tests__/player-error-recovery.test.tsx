@@ -99,6 +99,19 @@ describe('HLS error recovery', () => {
     expect(engine.getSnapshot().status.kind).toBe('failed')
   })
 
+  it('still blames the network once restarting has not helped', async () => {
+    const { engine, hls } = await playHls()
+    vi.useFakeTimers()
+
+    hls.emit(FakeHls.Events.ERROR, fatalNetworkError)
+    vi.advanceTimersByTime(2100)
+
+    expect(engine.getSnapshot().status).toMatchObject({
+      kind: 'failed',
+      error: { type: 'network_error', recoverable: true },
+    })
+  })
+
   it('keeps unknown fatal errors recoverable and starts over at the current position on retry', async () => {
     const { engine, hls, video } = await playHls()
 

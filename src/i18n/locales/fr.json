@@ -158,6 +158,7 @@
     "importReplaced_other": "Remplacé par {{count}} segments",
     "importAdded_one": "{{count}} segment ajouté",
     "importAdded_other": "{{count}} segments ajoutés",
+    "importAlreadyThere": "{{count}} déjà dans la liste",
     "importSkipped": "{{count}} ignoré(s)",
     "importUnknownTypes": "inconnu : {{types}}",
     "importTitle": "Importer des segments",
@@ -244,7 +245,7 @@
       "switchedToTranscode": "Basculé vers la lecture transcodée"
     },
     "error": {
-      "network": "Erreur réseau. Vérifiez votre connexion.",
+      "network": "Le serveur n'a pas envoyé la vidéo. Vérifiez qu'il fonctionne.",
       "media": "Erreur de lecture. Tentative de récupération...",
       "unknown": "Impossible de lire la vidéo.",
       "directPlayFailed": "Échec de la lecture directe. Passage au flux transcodé..."
@@ -292,6 +293,7 @@
     "groupPlayback": "Lecture",
     "groupSegments": "Segments",
     "groupViewNavigation": "Affichage et navigation",
+    "delete": "Suppr",
     "space": "Espace",
     "playPause": "Lecture/Pause",
     "skipBackForward": "Reculer/Avancer",

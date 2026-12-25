@@ -1,4 +1,7 @@
-import { createRootRouteWithContext } from '@tanstack/react-router'
+import {
+  createRootRouteWithContext,
+  retainSearchParams,
+} from '@tanstack/react-router'
 import * as z from 'zod/mini'
 
 // Initialize i18next
@@ -19,5 +22,7 @@ const rootSearchSchema = z.object({
 export const Route = createRootRouteWithContext<MyRouterContext>()({
   component: RootComponent,
   validateSearch: rootSearchSchema,
+  // The library an item was opened from, for Home and the search.
+  search: { middlewares: [retainSearchParams(['collection'])] },
   notFoundComponent: NotFoundComponent,
 })

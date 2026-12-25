@@ -158,6 +158,7 @@
     "importReplaced_other": "Replaced with {{count}} segments",
     "importAdded_one": "Added {{count}} segment",
     "importAdded_other": "Added {{count}} segments",
+    "importAlreadyThere": "{{count}} already in the list",
     "importSkipped": "{{count}} skipped",
     "importUnknownTypes": "unknown: {{types}}",
     "importTitle": "Import Segments",
@@ -244,7 +245,7 @@
       "switchedToTranscode": "Switched to transcoded playback"
     },
     "error": {
-      "network": "Network error. Check your connection.",
+      "network": "The server did not send the video. Check that it is running.",
       "media": "Media playback error. Attempting recovery...",
       "unknown": "Unable to play video.",
       "directPlayFailed": "Direct playback failed. Switching to transcoded stream..."
@@ -292,6 +293,7 @@
     "groupPlayback": "Playback",
     "groupSegments": "Segments",
     "groupViewNavigation": "View and navigation",
+    "delete": "Delete",
     "space": "Space",
     "playPause": "Play/Pause",
     "skipBackForward": "Skip back/forward",

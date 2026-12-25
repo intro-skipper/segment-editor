@@ -849,6 +849,19 @@ describe('PlayerEditor segment edits', () => {
     press('Delete')
     expect(send('paste', document.body)).toBe(true)
     expect(shownRange()).toEqual(['00:12.250', '00:13.250'])
+
+    // Pasted once more, the segment is there already.
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    send('paste', document.body)
+    const merge = await screen.findByRole('button', {
+      name: 'editor.importMerge',
+    })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(merge)
+    })
+    fireEvent.click(merge)
+    expect(screen.getAllByLabelText('segment.start')).toHaveLength(2)
   })
 
   it('takes the Undo of a deletion away once something else is edited', async () => {
@@ -902,6 +915,22 @@ describe('PlayerEditor segment edits', () => {
 
     press('Delete')
     expect(screen.queryByLabelText('segment.end')).toBeNull()
+  })
+
+  it('takes the focus out of the row it leaves on ], so the arrow keys skip again', async () => {
+    const { video } = await renderEditorWithIntro()
+    playAt(video, 40)
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    const [handle] = screen.getAllByRole('slider', { name: /start/i })
+    handle.focus()
+
+    fireEvent.keyDown(handle, { key: ']' })
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'ArrowRight',
+    })
+
+    expect(video.currentTime).toBeCloseTo(45, 2)
   })
 
   it('skips with the arrow keys', async () => {

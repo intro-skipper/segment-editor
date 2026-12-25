@@ -19,7 +19,7 @@ export function TitleMenuTrigger({
     <DropdownMenuTrigger
       data-interactive-transition="true"
       className={cn(
-        'flex min-w-0 max-w-full items-center gap-2 rounded-lg hover:opacity-80',
+        'flex min-w-0 max-w-full items-center gap-2 rounded-lg text-start hover:opacity-80',
         className,
       )}
       {...props}

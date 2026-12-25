@@ -152,13 +152,7 @@ function DetailHeaderContent({
       {isPlayerPage && isEpisode && currentItem ? (
         <>
           <h1 className="sr-only">{pageTitle}</h1>
-          <Suspense
-            fallback={
-              <span className="font-display text-fluid-title font-semibold tracking-tight truncate">
-                {pageTitle}
-              </span>
-            }
-          >
+          <Suspense fallback={<span className="page-title">{pageTitle}</span>}>
             <EpisodeNavigation
               currentEpisode={currentItem}
               className="flex-1 min-w-0"
@@ -166,9 +160,7 @@ function DetailHeaderContent({
           </Suspense>
         </>
       ) : (
-        <h1 className="font-display text-fluid-title font-semibold tracking-tight truncate">
-          {pageTitle}
-        </h1>
+        <h1 className="page-title">{pageTitle}</h1>
       )}
     </>
   )
@@ -321,7 +313,7 @@ export default function Header() {
   }
 
   // Mod+K fires in inputs by default (modifier shortcut smart default)
-  useHotkey('Mod+K', openCommandPalette)
+  useHotkey('Mod+K', openCommandPalette, { enabled: true })
   // "/" key — ignored in inputs by default (single-key smart default)
   useHotkey('/', openCommandPalette)
 

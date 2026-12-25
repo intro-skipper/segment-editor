@@ -21,9 +21,9 @@
 @custom-variant short (@media (height < 30rem));
 
 /* The player beside the segments, where the screen is too low for a large
-   picture with several segments below it */
+   picture with several segments below it, or much wider than high */
 @custom-variant side {
-  @media ((height < 40rem) and (width >= 40rem)) or ((height < 64rem) and (width >= 64rem)) {
+  @media ((height < 40rem) and (width >= 40rem)) or ((height < 64rem) and (width >= 64rem)) or ((width >= 64rem) and (aspect-ratio >= 3/2)) {
     @slot;
   }
 }
@@ -150,13 +150,13 @@
   @media (height < 30rem) and (width >= 40rem) {
     --spacing-player-max-height: max(8rem, 100svh - 12rem);
   }
-  @media ((30rem <= height < 40rem) and (width >= 40rem)) or ((30rem <= height < 64rem) and (width >= 64rem)) {
+  @media ((30rem <= height < 40rem) and (width >= 40rem)) or ((30rem <= height < 64rem) and (width >= 64rem)) or ((height >= 30rem) and (width >= 64rem) and (aspect-ratio >= 3/2)) {
     --spacing-player-max-height: calc(100svh - 15rem);
   }
 }
 
 /* Where the segments are below the player */
-@media ((height >= 40rem) and (width < 64rem)) or (height >= 64rem) {
+@media ((height >= 40rem) and (width < 64rem)) or ((height >= 64rem) and (aspect-ratio < 3/2)) {
   [data-pinned-player] ~ * {
     --cover-start: calc(
       var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
@@ -401,6 +401,11 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
     auto-fill,
     minmax(min(10.25rem, (100% - var(--spacing-fluid-md)) / 2), 1fr)
   );
+}
+
+/* A page's name; a phone has room for half of one line, so it takes two there. */
+@utility page-title {
+  @apply truncate font-display text-fluid-title font-semibold tracking-tight max-sm:line-clamp-2 max-sm:text-base/tight max-sm:whitespace-normal;
 }
 
 /* A control that may get narrower than a touch target, so its row never wraps */

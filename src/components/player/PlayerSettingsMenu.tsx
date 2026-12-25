@@ -65,7 +65,12 @@ export function PlayerSettingsMenu({
     }
   }
 
-  useHotkey(SHORTCUTS_DIALOG_HOTKEY, () => setShortcutsOpen((open) => !open))
+  useHotkey(
+    SHORTCUTS_DIALOG_HOTKEY,
+    () => setShortcutsOpen((open) => !open),
+    // Closes the dialog from inside it.
+    shortcutsOpen ? { enabled: true } : undefined,
+  )
 
   const handleSubtitleOffsetChange = (
     e: React.ChangeEvent<HTMLInputElement>,

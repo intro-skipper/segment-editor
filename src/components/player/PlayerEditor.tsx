@@ -28,9 +28,11 @@ import {
   segmentsToIntroSkipperClipboardText,
 } from '@/services/plugins/intro-skipper'
 import { dismissNotification, showNotification } from '@/lib/notifications'
+import { afterPaint } from '@/lib/after-paint'
 import { useIsPageShown } from '@/hooks/use-is-page-shown'
 import { usePlaybackSession } from '@/hooks/use-playback-session'
-import { getOverlaps } from '@/lib/segment-utils'
+import { getOverlaps, isSameTypeAndRange } from '@/lib/segment-utils'
+import { isPopupFocused } from '@/lib/popup-focus'
 import { cn, elementAt } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -137,8 +139,11 @@ function useRenderPlayerEditor({
   const showImported = (
     message: string,
     { skipped, unknownTypes }: ParsedImportResult,
+    alreadyThere = 0,
   ) => {
     const notes = [
+      alreadyThere > 0 &&
+        t('editor.importAlreadyThere', { count: alreadyThere }),
       skipped > 0 && t('editor.importSkipped', { count: skipped }),
       unknownTypes.length > 0 &&
         t('editor.importUnknownTypes', { types: unknownTypes.join(', ') }),
@@ -245,11 +250,12 @@ function useRenderPlayerEditor({
   const listRef = React.useRef<HTMLDivElement>(null)
   /** Scrolls the row that is active after the running update into view. */
   const revealActiveRow = () => {
-    requestAnimationFrame(() => {
+    // The layout for scrolling would hold back the paint.
+    afterPaint(() =>
       listRef.current
         ?.querySelector('[data-active]')
-        ?.scrollIntoView({ block: 'nearest' })
-    })
+        ?.scrollIntoView({ block: 'nearest' }),
+    )
   }
 
   // Fullscreen takes the page's scroll position.
@@ -259,6 +265,14 @@ function useRenderPlayerEditor({
     return () =>
       document.removeEventListener('fullscreenchange', handleFullscreenChange)
   }, [])
+
+  // The type carried over from the last episode can be further down.
+  const revealCarriedRow = React.useEffectEvent(() => {
+    if (activeIndex > 0) revealActiveRow()
+  })
+  React.useEffect(() => {
+    if (!isLoading) revealCarriedRow()
+  }, [item.Id, isLoading])
 
   const editingSegmentsRef = React.useRef(editingSegments)
   React.useEffect(() => {
@@ -355,8 +369,8 @@ function useRenderPlayerEditor({
     engine.playhead.seek(timestamp)
   }
 
-  const handlePreview = (timestamp: number) => {
-    engine.playhead.preview(timestamp)
+  const handlePreview = (timestamp: number, isLast?: boolean) => {
+    engine.playhead.preview(timestamp, isLast)
   }
 
   const importText = (text: string) => {
@@ -447,10 +461,15 @@ function useRenderPlayerEditor({
     const pending = pendingImport
     if (!pending) return
 
-    importSegments(pending.segments, 'merge')
+    const added = pending.segments.filter(
+      (segment) =>
+        !editingSegments.some((other) => isSameTypeAndRange(segment, other)),
+    )
+    if (added.length > 0) importSegments(added, 'merge')
     showImported(
-      t('editor.importAdded', { count: pending.segments.length }),
+      t('editor.importAdded', { count: added.length }),
       pending,
+      pending.segments.length - added.length,
     )
     dismissImportDialog()
   }
@@ -486,22 +505,19 @@ function useRenderPlayerEditor({
     ) {
       focused.blur()
     }
-    // A save ends what can be undone.
-    dismissNotification(EDIT_TOAST)
     void save()
   }
 
-  useHotkey('Mod+S', handleSave)
+  // Everywhere, or the browser would save the page.
+  useHotkey('Mod+S', handleSave, { enabled: true })
 
   const isPageShown = useIsPageShown()
   /** Whether Ctrl+C and Ctrl+V are for the segments, not for a text or a dialog. */
   const isForSegments = ({ target }: ClipboardEvent) =>
     isPageShown &&
     window.getSelection()?.isCollapsed !== false &&
-    !(
-      target instanceof Element &&
-      target.closest('input, textarea, [role=dialog], [role=alertdialog]')
-    )
+    !(target instanceof Element && target.closest('input, textarea')) &&
+    !isPopupFocused()
   // These events need no permission, and work on a page without HTTPS.
   const onCopy = React.useEffectEvent((event: ClipboardEvent) => {
     if (!isForSegments(event) || editingSegments.length === 0) return
@@ -546,15 +562,16 @@ function useRenderPlayerEditor({
     revealActiveRow()
   })
 
-  useHotkey('[', () => {
-    step(-1)
+  const stepRow = (direction: -1 | 1) => {
+    // The arrow keys would go on moving a handle of the row left behind.
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && listRef.current?.contains(focused))
+      focused.blur()
+    step(direction)
     revealActiveRow()
-  })
-
-  useHotkey(']', () => {
-    step(1)
-    revealActiveRow()
-  })
+  }
+  useHotkey('[', () => stepRow(-1))
+  useHotkey(']', () => stepRow(1))
 
   const overlaps = getOverlaps(editingSegments)
 
@@ -563,7 +580,7 @@ function useRenderPlayerEditor({
       className={cn(
         'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4',
         showVideoPlayer &&
-          'side:grid side:max-w-none side:grid-cols-2 side:items-start',
+          'side:grid side:max-w-none side:grid-cols-[minmax(0,1fr)_minmax(min(50%-0.5rem,35rem),0.75fr)] side:items-start',
         className,
       )}
     >

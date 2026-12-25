@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useNavigate, useRouter } from '@tanstack/react-router'
+import { afterPaint } from '@/lib/after-paint'
 import { getPlayerNavigationRoute } from '@/lib/navigation-utils'
 
 /**
@@ -16,8 +17,11 @@ export function useEpisodeRouteNavigation() {
   }
 
   const goToEpisode = (episodeId: string) => {
-    // One step back leaves the player, however many episodes were edited.
-    void navigate({ ...getPlayerNavigationRoute(episodeId), replace: true })
+    // A phone needs a while to render the next episode, so the press shows first.
+    afterPaint(() => {
+      // One step back leaves the player, however many episodes were edited.
+      void navigate({ ...getPlayerNavigationRoute(episodeId), replace: true })
+    })
   }
 
   const preloadEpisode = (episodeId: string) => {

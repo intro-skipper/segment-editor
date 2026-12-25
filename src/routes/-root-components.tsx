@@ -12,6 +12,7 @@ import { Toaster } from '../components/ui/sonner'
 import { Button } from '../components/ui/button'
 import { buttonVariants } from '../components/ui/button-variants'
 import { ErrorCard } from '../components/ui/error-card'
+import { isPopupFocused } from '../lib/popup-focus'
 import { cn } from '../lib/utils'
 
 import { useConnectionInit } from '../hooks/use-connection-init'
@@ -37,6 +38,9 @@ const selectSettingsOpen = (
 ) => state.settingsOpen
 
 const pluginMode = isPluginMode()
+
+/** A key pressed in a dialog or a menu is not meant for the page behind it. */
+const PAGE_HOTKEY_DEFAULTS = { hotkey: { enabled: () => !isPopupFocused() } }
 
 function HeaderFallback() {
   const { t } = useTranslation()
@@ -138,7 +142,11 @@ export function RootComponent() {
 
   return (
     // `enabled` has no effect without a scope name.
-    <HotkeysProvider scope="editor" enabled={isPageShown}>
+    <HotkeysProvider
+      scope="editor"
+      enabled={isPageShown}
+      defaultOptions={PAGE_HOTKEY_DEFAULTS}
+    >
       <div className="flex min-h-dvh flex-col">
         {showSkipToMain ? (
           <a

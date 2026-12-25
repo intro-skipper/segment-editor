@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BaseItemDto } from '@/types/jellyfin'
@@ -121,7 +127,7 @@ describe('EpisodeNavigation', () => {
     expect(nextButton.hasAttribute('disabled')).toBe(true)
   })
 
-  it('loads the next episode ahead and navigates to it on click', () => {
+  it('loads the next episode ahead and navigates to it on click', async () => {
     render(<EpisodeNavigation currentEpisode={current} />)
 
     expect(preloadRouteMock).toHaveBeenCalledWith(expectedRoute('ep-3'))
@@ -129,23 +135,25 @@ describe('EpisodeNavigation', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Next episode: S1E3 Last' }),
     )
-    expect(navigateMock).toHaveBeenCalledWith({
-      ...expectedRoute('ep-3'),
-      replace: true,
+    await waitFor(() => {
+      expect(navigateMock).toHaveBeenCalledWith({
+        ...expectedRoute('ep-3'),
+        replace: true,
+      })
     })
   })
 
-  it('binds both hotkeys and makes them no-ops without a target', () => {
+  it('binds both hotkeys and makes them no-ops without a target', async () => {
     adjacentRef.current = { previous, next: null }
     render(<EpisodeNavigation currentEpisode={current} />)
 
     registeredHandler(EPISODE_HOTKEYS.nextEpisode)()
-    expect(navigateMock).not.toHaveBeenCalled()
-
     registeredHandler(EPISODE_HOTKEYS.previousEpisode)()
-    expect(navigateMock).toHaveBeenCalledWith({
-      ...expectedRoute('ep-1'),
-      replace: true,
+
+    await waitFor(() => {
+      expect(navigateMock.mock.calls).toEqual([
+        [{ ...expectedRoute('ep-1'), replace: true }],
+      ])
     })
   })
 

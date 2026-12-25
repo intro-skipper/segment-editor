@@ -71,6 +71,7 @@ export function ImportSegmentsDialog({
 }) {
   const { t } = useTranslation()
   const shownCount = useValueWhileOpen(open, existingCount)
+  const mergeRef = useRef<HTMLButtonElement>(null)
 
   return (
     <EditorAlertDialog
@@ -78,6 +79,7 @@ export function ImportSegmentsDialog({
       onDismiss={onDismiss}
       title={t('editor.importTitle')}
       description={t('editor.importDescription', { count: shownCount })}
+      initialFocus={mergeRef}
     >
       <AlertDialogCancel onClick={onDismiss}>
         {t('common.cancel', 'Cancel')}
@@ -85,7 +87,7 @@ export function ImportSegmentsDialog({
       <AlertDialogAction variant="outline" onClick={onReplace}>
         {t('editor.importReplace')}
       </AlertDialogAction>
-      <AlertDialogAction onClick={onMerge}>
+      <AlertDialogAction ref={mergeRef} onClick={onMerge}>
         {t('editor.importMerge')}
       </AlertDialogAction>
     </EditorAlertDialog>

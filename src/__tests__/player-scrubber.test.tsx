@@ -212,10 +212,16 @@ describe('PlayerScrubber', () => {
 
     fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 40 })
     expect(screen.queryByText('Intro')).toBeNull()
-    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 53 })
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 52 })
     expect(screen.getByText('Intro')).toBeTruthy()
-    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 53 })
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 52 })
     expect(onSeek.mock.calls).toEqual([[50]])
+
+    // A drag past the mark does not stick to it.
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 40 })
+    fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 51 })
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 51 })
+    expect(onSeek).toHaveBeenLastCalledWith(51)
 
     fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 75 })
     fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 75 })
