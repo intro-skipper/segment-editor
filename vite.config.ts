@@ -9,14 +9,24 @@ import type { Plugin, Rolldown } from 'vite'
 
 /** The files of the player page that the entry does not import. */
 function getPlayerFiles(bundle: Rolldown.OutputBundle): Array<string> {
+  const chunks = Object.values(bundle)
+  // The page already links what the entry imports.
+  const linked = new Set(
+    chunks.flatMap((chunk) =>
+      chunk.type === 'chunk' && chunk.isEntry
+        ? [chunk.fileName, ...chunk.imports]
+        : [],
+    ),
+  )
   const files = new Set<string>()
   const add = (fileName: string) => {
     const chunk = bundle[fileName]
-    if (chunk.type !== 'chunk' || chunk.isEntry || files.has(fileName)) return
+    if (chunk.type !== 'chunk' || linked.has(fileName) || files.has(fileName))
+      return
     files.add(fileName)
     chunk.imports.forEach(add)
   }
-  for (const chunk of Object.values(bundle)) {
+  for (const chunk of chunks) {
     if (
       chunk.type === 'chunk' &&
       chunk.moduleIds.some((id) =>
@@ -94,7 +104,28 @@ export default defineConfig({
     format: 'es',
   },
   build: {
-    // The entry holds React, the router and the Jellyfin client.
-    chunkSizeWarningLimit: 1200,
+    // hls.js, which loads on demand
+    chunkSizeWarningLimit: 600,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // In one file with the app, a phone blocks about 300 ms longer on load.
+          groups: [
+            {
+              name: 'react',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+            },
+            {
+              name: 'ui',
+              test: /[\\/]node_modules[\\/](@base-ui|@floating-ui)[\\/]/,
+            },
+            {
+              name: 'tanstack',
+              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+            },
+          ],
+        },
+      },
+    },
   },
 })
