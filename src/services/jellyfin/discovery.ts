@@ -33,8 +33,6 @@ export async function discoverServers(
   address: string,
   options?: ApiOptions & { minimumScore?: RecommendedServerInfoScore },
 ): Promise<DiscoveryResult> {
-  // Normalize the address to extract only scheme, host and port
-  // This allows users to paste full URLs like "https://jellyfin.example.com/web/#/home"
   const normalized = normalizeServerAddress(address)
   const trimmed = normalized.trim()
 
