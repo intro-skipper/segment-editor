@@ -628,7 +628,7 @@ function useRenderPlayerEditor({
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 side:self-stretch">
         {isLoading ? (
           <SegmentLoadingState count={2} />
         ) : editingSegments.length === 0 ? (

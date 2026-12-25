@@ -97,18 +97,21 @@ export function EditorActionBar({
               {t('editor.discard', 'Discard')}
             </Button>
           )}
-          {/* The longest translations of Discard and Save need a phone's whole bar. */}
-          <Button
-            variant="outline"
-            className={isDirty ? '@max-sm:hidden' : undefined}
-            onClick={onPaste}
-            aria-label={t('editor.paste', 'Paste segment from clipboard')}
-          >
-            <ClipboardPaste className="size-4" aria-hidden="true" />
-            <span className={isDirty ? '@max-lg:hidden' : '@max-xs:hidden'}>
-              {t('editor.paste', 'Paste')}
-            </span>
-          </Button>
+          {/* The empty list has its own Paste. */}
+          {segmentCount > 0 && (
+            <Button
+              variant="outline"
+              // The longest translations of Discard and Save need a phone's whole bar.
+              className={isDirty ? '@max-sm:hidden' : undefined}
+              onClick={onPaste}
+              aria-label={t('editor.paste', 'Paste segment from clipboard')}
+            >
+              <ClipboardPaste className="size-4" aria-hidden="true" />
+              <span className={isDirty ? '@max-lg:hidden' : '@max-sm:hidden'}>
+                {t('editor.paste', 'Paste')}
+              </span>
+            </Button>
+          )}
           <Button
             onClick={onSave}
             // Keeps the focus in a time field, so an unusable time stays there to be corrected.
