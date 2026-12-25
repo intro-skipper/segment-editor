@@ -2,12 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { ClipboardPaste, Loader, Save, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 /** Pre-computed platform-aware shortcut display for the save button title */
 const MOD_S_DISPLAY = formatForDisplay('Mod+S')
 
 /** Sticky bottom toolbar: dirty/saving status plus discard, paste and save. */
 export function EditorActionBar({
+  canSave,
   isDirty,
   isSaving,
   segmentCount,
@@ -15,6 +17,7 @@ export function EditorActionBar({
   onPaste,
   onSave,
 }: {
+  canSave: boolean
   isDirty: boolean
   isSaving: boolean
   segmentCount: number
@@ -27,7 +30,10 @@ export function EditorActionBar({
   return (
     <div className="sticky inset-be-0 z-20 bg-background border-bs border-border/40 pbe-safe">
       <div
-        className="flex items-center justify-between gap-3 py-3"
+        className={cn(
+          'flex items-center justify-between gap-3 py-3',
+          !canSave && 'flex-wrap',
+        )}
         role="toolbar"
         aria-label={t('editor.actions', 'Segment actions')}
       >
@@ -36,16 +42,18 @@ export function EditorActionBar({
           role="status"
           aria-live="polite"
         >
-          {isDirty ? (
+          {!canSave || isDirty ? (
             <>
               <span
                 className="size-2 rounded-full bg-warning shrink-0"
                 aria-hidden="true"
               />
-              <span className="truncate">
-                {isSaving
-                  ? t('editor.saving', 'Saving…')
-                  : t('editor.unsavedChanges', 'Unsaved changes')}
+              <span className={canSave ? 'truncate' : undefined}>
+                {!canSave
+                  ? t('editor.cannotSave')
+                  : isSaving
+                    ? t('editor.saving', 'Saving…')
+                    : t('editor.unsavedChanges', 'Unsaved changes')}
               </span>
             </>
           ) : (
@@ -81,7 +89,7 @@ export function EditorActionBar({
           </Button>
           <Button
             onClick={onSave}
-            disabled={isSaving || !isDirty}
+            disabled={!canSave || isSaving || !isDirty}
             aria-label={t('editor.saveSegment', 'Save all segments')}
             aria-busy={isSaving}
             title={`${t('editor.saveSegment', 'Save')} (${MOD_S_DISPLAY})`}

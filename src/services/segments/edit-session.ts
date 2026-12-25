@@ -259,6 +259,7 @@ export function useSegmentEditSession(
   const isSaving = saveMutation.isPending
 
   const segments = draft.segments ?? serverSegments
+  const canSave = snapshot?.version.kind !== 'unsupported'
   // A draft stays unsaved until its save settles, even if it meanwhile
   // matches the server set: the save in flight may still write older edits.
   const isDirty =
@@ -357,7 +358,7 @@ export function useSegmentEditSession(
   }
 
   const save = async (): Promise<void> => {
-    if (!isDirty || isSaving || isSaveRunning.current) return
+    if (!canSave || !isDirty || isSaving || isSaveRunning.current) return
     if (draft.segments === null) return
     isSaveRunning.current = true
     const saving = draft.segments
@@ -397,6 +398,7 @@ export function useSegmentEditSession(
     segments,
     activeIndex: draft.activeIndex,
     isLoading: query.isLoading,
+    canSave,
     isDirty,
     isSaving,
     create,
