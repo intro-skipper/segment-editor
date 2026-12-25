@@ -36,17 +36,17 @@ vi.mock('@/services/video/compatibility', async (importOriginal) => {
 
 function createAudioTrack(
   index: number,
-  relativeIndex: number,
-  language = 'eng',
+  overrides: Partial<AudioTrackInfo> = {},
 ): AudioTrackInfo {
   return {
     index,
-    relativeIndex,
-    language,
+    language: 'eng',
     displayTitle: `Track ${index}`,
-    codec: 'aac',
+    codec: 'AAC',
     channels: 2,
-    isDefault: relativeIndex === 0,
+    isDefault: false,
+    isExternal: false,
+    ...overrides,
   }
 }
 
@@ -91,84 +91,57 @@ describe('switchAudioTrack native and HLS runtime selection', () => {
     vi.clearAllMocks()
   })
 
-  it('uses native audio track language matching when relative index is invalid', async () => {
-    const video = document.createElement('video')
-    const { list, tracks } = createNativeAudioTracks(['eng', 'jpn'])
-    Object.defineProperty(video, 'audioTracks', {
-      configurable: true,
-      value: list,
-    })
-    const onReloadHls = vi.fn<() => Promise<void>>()
+  it.each([
+    {
+      name: 'the browser leaves an undecodable track out of its list',
+      other: createAudioTrack(2, { codec: 'DTS' }),
+      nativeLanguages: ['eng', 'deu', 'fra'],
+      expected: [false, true, false],
+    },
+    {
+      name: 'the browser lists a track whose codec is not on the allowlist',
+      other: createAudioTrack(2, { codec: 'VORBIS' }),
+      nativeLanguages: ['eng', 'eng', 'deu', 'fra'],
+      expected: [false, false, true, false],
+    },
+    {
+      name: 'an external audio file is listed with the item',
+      other: createAudioTrack(2, { isExternal: true }),
+      nativeLanguages: ['eng', 'deu', 'fra'],
+      expected: [false, true, false],
+    },
+  ])(
+    'enables the picked track when $name',
+    async ({ other, nativeLanguages, expected }) => {
+      const video = document.createElement('video')
+      const { list, tracks } = createNativeAudioTracks(nativeLanguages)
+      Object.defineProperty(video, 'audioTracks', {
+        configurable: true,
+        value: list,
+      })
+      const onReloadHls = vi.fn<() => Promise<void>>()
 
-    await expect(
-      switchAudioTrack(7, {
-        strategy: 'direct',
-        videoElement: video,
-        audioTracks: [createAudioTrack(5, 0), createAudioTrack(7, 99, 'jpn')],
-        itemId: 'item-native',
-        onReloadHls,
-      }),
-    ).resolves.toEqual({ success: true })
+      await expect(
+        switchAudioTrack(3, {
+          strategy: 'direct',
+          videoElement: video,
+          audioTracks: [
+            createAudioTrack(1),
+            other,
+            createAudioTrack(3, { language: 'deu' }),
+            createAudioTrack(4, { language: 'fra' }),
+          ],
+          itemId: 'item-native',
+          onReloadHls,
+        }),
+      ).resolves.toEqual({ success: true })
 
-    expect(tracks.map((track) => track.enabled)).toEqual([false, true])
-    expect(onReloadHls).not.toHaveBeenCalled()
-  })
+      expect(tracks.map((track) => track.enabled)).toEqual(expected)
+      expect(onReloadHls).not.toHaveBeenCalled()
+    },
+  )
 
-  it('uses native audio track position fallback when relative index and language do not match', async () => {
-    const video = document.createElement('video')
-    const { list, tracks } = createNativeAudioTracks(['spa', 'fra'])
-    Object.defineProperty(video, 'audioTracks', {
-      configurable: true,
-      value: list,
-    })
-    const onReloadHls = vi.fn<() => Promise<void>>()
-
-    await expect(
-      switchAudioTrack(7, {
-        strategy: 'direct',
-        videoElement: video,
-        audioTracks: [
-          createAudioTrack(5, 0, 'eng'),
-          createAudioTrack(7, 99, 'jpn'),
-        ],
-        itemId: 'item-native',
-        onReloadHls,
-      }),
-    ).resolves.toEqual({ success: true })
-
-    expect(tracks.map((track) => track.enabled)).toEqual([false, true])
-    expect(onReloadHls).not.toHaveBeenCalled()
-  })
-
-  it('skips a native audio track with unknown language when matching by language', async () => {
-    const video = document.createElement('video')
-    // The HTML AudioTrack API reports an empty language string when unknown; it
-    // must not match every requested language and shadow the real match.
-    const { list, tracks } = createNativeAudioTracks(['', 'jpn'])
-    Object.defineProperty(video, 'audioTracks', {
-      configurable: true,
-      value: list,
-    })
-    const onReloadHls = vi.fn<() => Promise<void>>()
-
-    await expect(
-      switchAudioTrack(7, {
-        strategy: 'direct',
-        videoElement: video,
-        audioTracks: [
-          createAudioTrack(5, 0, 'eng'),
-          createAudioTrack(7, 99, 'jpn'),
-        ],
-        itemId: 'item-native',
-        onReloadHls,
-      }),
-    ).resolves.toEqual({ success: true })
-
-    expect(tracks.map((track) => track.enabled)).toEqual([false, true])
-    expect(onReloadHls).not.toHaveBeenCalled()
-  })
-
-  it('falls back to HLS reload when no native audio track matches', async () => {
+  it('falls back to HLS reload when the native list has an unexplained length', async () => {
     createPlaySessionIdMock.mockReturnValue('play-session-1')
     getVideoStreamUrlMock.mockReturnValue('https://example.com/hls.m3u8')
     const video = document.createElement('video')
@@ -180,13 +153,13 @@ describe('switchAudioTrack native and HLS runtime selection', () => {
     const onReloadHls = vi.fn<() => Promise<void>>()
 
     await expect(
-      switchAudioTrack(9, {
+      switchAudioTrack(7, {
         strategy: 'direct',
         videoElement: video,
         audioTracks: [
-          createAudioTrack(5, 99, 'eng'),
-          createAudioTrack(7, 99, 'jpn'),
-          createAudioTrack(9, 99, 'kor'),
+          createAudioTrack(5, { language: 'eng' }),
+          createAudioTrack(7, { language: 'jpn' }),
+          createAudioTrack(9, { language: 'kor' }),
         ],
         itemId: 'item-native',
         onReloadHls,
@@ -218,9 +191,9 @@ describe('switchAudioTrack native and HLS runtime selection', () => {
         strategy: 'direct',
         videoElement: video,
         audioTracks: [
-          createAudioTrack(5, 99, 'eng'),
-          createAudioTrack(7, 99, 'jpn'),
-          createAudioTrack(9, 99, 'kor'),
+          createAudioTrack(5, { language: 'eng' }),
+          createAudioTrack(7, { language: 'jpn' }),
+          createAudioTrack(9, { language: 'kor' }),
         ],
         itemId: 'item-native',
         onReloadHls,
@@ -249,7 +222,10 @@ describe('switchAudioTrack native and HLS runtime selection', () => {
         strategy: 'hls',
         videoElement: document.createElement('video'),
         hlsInstance,
-        audioTracks: [createAudioTrack(5, 0), createAudioTrack(7, 1, 'jpn')],
+        audioTracks: [
+          createAudioTrack(5),
+          createAudioTrack(7, { language: 'jpn' }),
+        ],
         itemId: 'item-hls',
         onReloadHls,
       }),
@@ -257,6 +233,30 @@ describe('switchAudioTrack native and HLS runtime selection', () => {
 
     expect(hlsInstance.audioTrack).toBe(1)
     expect(onReloadHls).not.toHaveBeenCalled()
+  })
+})
+
+describe('switchAudioTrack before hls.js is attached', () => {
+  it('restarts the stream on the picked track', async () => {
+    createPlaySessionIdMock.mockReturnValue('play-session-1')
+    getVideoStreamUrlMock.mockReturnValue('https://example.com/hls.m3u8')
+    const onReloadHls = vi.fn<() => Promise<void>>()
+
+    await expect(
+      switchAudioTrack(7, {
+        strategy: 'hls',
+        videoElement: document.createElement('video'),
+        hlsInstance: null,
+        audioTracks: [createAudioTrack(5), createAudioTrack(7)],
+        itemId: 'item-hls',
+        onReloadHls,
+      }),
+    ).resolves.toEqual({ success: true, reloadRequired: true })
+
+    expect(onReloadHls).toHaveBeenCalledWith({
+      url: 'https://example.com/hls.m3u8',
+      playSessionId: 'play-session-1',
+    })
   })
 })
 
@@ -275,7 +275,7 @@ describe('switchAudioTrack async reload failures', () => {
     const result = await switchAudioTrack(5, {
       strategy: 'direct',
       videoElement: document.createElement('video'),
-      audioTracks: [createAudioTrack(5, 0)],
+      audioTracks: [createAudioTrack(5)],
       itemId: 'item-direct',
       mediaSourceId: 'media-source-direct',
       onReloadHls,
@@ -319,7 +319,7 @@ describe('switchAudioTrack async reload failures', () => {
       strategy: 'hls',
       videoElement: document.createElement('video'),
       hlsInstance,
-      audioTracks: [createAudioTrack(7, 0)],
+      audioTracks: [createAudioTrack(7)],
       itemId: 'item-hls',
       mediaSourceId: 'media-source-hls',
       onReloadHls,
@@ -354,7 +354,7 @@ describe('switchAudioTrack async reload failures', () => {
     const result = await switchAudioTrack(5, {
       strategy: 'direct',
       videoElement: document.createElement('video'),
-      audioTracks: [createAudioTrack(5, 0)],
+      audioTracks: [createAudioTrack(5)],
       itemId: 'item-direct',
       onReloadHls,
     })

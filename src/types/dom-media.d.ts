@@ -1,10 +1,10 @@
 /**
  * HTML media track APIs that TypeScript's DOM lib no longer ships
- * (removed in TS 4.4 because Firefox does not implement them).
+ * (removed in TS 4.4 because Firefox does not enable them).
  *
  * `audioTracks` is optional on HTMLMediaElement to model reality: Safari
  * exposes it by default, Chromium only behind the `AudioVideoTracks` blink
- * feature, Firefox not at all.
+ * feature, Firefox only behind the `media.track.enabled` preference.
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/AudioTrackList
  */

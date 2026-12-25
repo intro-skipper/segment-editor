@@ -66,19 +66,20 @@ export function probeCanPlayType(mimeType: string): CanPlayTypeResult {
 }
 
 /**
- * Whether the browser exposes the HTML `audioTracks` API, which allows
- * switching the active audio track of a direct-played file without
- * interrupting playback.
+ * Whether the HTML `audioTracks` API can switch the active audio track of a
+ * direct-played file without interrupting playback.
  *
  * Safari ships this natively. Chromium keeps it behind the `AudioVideoTracks`
  * blink runtime feature (`--enable-blink-features=AudioVideoTracks` or the
  * experimental web platform features flag), where the property is completely
- * absent when disabled. Firefox does not implement it.
+ * absent when disabled. Firefox hides it behind the `media.track.enabled`
+ * preference and then lists a single track, so nothing can be switched there.
  *
  * @returns true when native audio track switching is available
  */
 export function supportsNativeAudioTrackSwitching(): boolean {
   return (
+    !isFirefox() &&
     typeof HTMLMediaElement !== 'undefined' &&
     'audioTracks' in HTMLMediaElement.prototype
   )
@@ -87,8 +88,8 @@ export function supportsNativeAudioTrackSwitching(): boolean {
 /**
  * Whether enabling a browser flag could unlock native audio track switching.
  *
- * Only Chromium gates the `audioTracks` API behind a flag: Firefox does not
- * implement it at all and Safari ships it enabled, so an absent API on a
+ * Only Chromium has a flag that makes switching work: the Firefox preference
+ * does not help and Safari ships the API enabled, so an absent API on a
  * non-Firefox, non-Safari browser is the flagged Chromium case.
  *
  * @returns true when suggesting the Chromium flag is useful

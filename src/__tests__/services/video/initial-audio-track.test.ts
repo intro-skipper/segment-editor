@@ -43,17 +43,16 @@ type TestNativeAudioTrackList = Array<TestNativeAudioTrack> & {
 
 function createAudioTrack(
   index: number,
-  relativeIndex: number,
   overrides: Partial<AudioTrackInfo> = {},
 ): AudioTrackInfo {
   return {
     index,
-    relativeIndex,
     language: 'eng',
     displayTitle: `Track ${index}`,
     codec: 'aac',
     channels: 2,
-    isDefault: relativeIndex === 0,
+    isDefault: false,
+    isExternal: false,
     ...overrides,
   }
 }
@@ -85,28 +84,6 @@ describe('applyInitialAudioTrack', () => {
     getVideoStreamUrlMock.mockReturnValue('https://example.com/hls.m3u8')
   })
 
-  it('leaves the container default track untouched', async () => {
-    const nativeTracks = createNativeTrackList(['eng', 'jpn'])
-    const onReloadHls = vi.fn<() => Promise<void>>()
-
-    await expect(
-      applyInitialAudioTrack(7, {
-        strategy: 'direct',
-        videoElement: createVideoWithNativeTracks(nativeTracks),
-        audioTracks: [
-          createAudioTrack(5, 0, { isDefault: false }),
-          createAudioTrack(7, 1, { language: 'jpn', isDefault: true }),
-        ],
-        itemId: 'item-native',
-        onReloadHls,
-        nativeTrackTimeoutMs: 0,
-      }),
-    ).resolves.toEqual({ success: true })
-
-    expect(nativeTracks.map((track) => track.enabled)).toEqual([true, false])
-    expect(onReloadHls).not.toHaveBeenCalled()
-  })
-
   it('waits for the native track list to populate before enabling', async () => {
     const listeners: Array<() => void> = []
     const nativeTracks: TestNativeAudioTrackList = createNativeTrackList([
@@ -122,8 +99,8 @@ describe('applyInitialAudioTrack', () => {
       strategy: 'direct',
       videoElement: createVideoWithNativeTracks(nativeTracks),
       audioTracks: [
-        createAudioTrack(5, 0),
-        createAudioTrack(7, 1, { language: 'jpn' }),
+        createAudioTrack(5),
+        createAudioTrack(7, { language: 'jpn' }),
       ],
       itemId: 'item-native',
       onReloadHls,
@@ -150,8 +127,8 @@ describe('applyInitialAudioTrack', () => {
         strategy: 'direct',
         videoElement: createVideoWithNativeTracks(nativeTracks),
         audioTracks: [
-          createAudioTrack(5, 0),
-          createAudioTrack(7, 1, { language: 'jpn' }),
+          createAudioTrack(5),
+          createAudioTrack(7, { language: 'jpn' }),
         ],
         itemId: 'item-native',
         mediaSourceId: 'source-1',
@@ -187,8 +164,8 @@ describe('applyInitialAudioTrack', () => {
         strategy: 'direct',
         videoElement: video,
         audioTracks: [
-          createAudioTrack(5, 0),
-          createAudioTrack(7, 1, { language: 'jpn' }),
+          createAudioTrack(5),
+          createAudioTrack(7, { language: 'jpn' }),
         ],
         itemId: 'item-native',
         onReloadHls,
@@ -208,8 +185,8 @@ describe('applyInitialAudioTrack', () => {
         strategy: 'direct',
         videoElement: createVideoWithNativeTracks(nativeTracks),
         audioTracks: [
-          createAudioTrack(5, 0),
-          createAudioTrack(7, 1, { language: 'jpn', codec: 'DTS' }),
+          createAudioTrack(5),
+          createAudioTrack(7, { language: 'jpn', codec: 'DTS' }),
         ],
         itemId: 'item-native',
         onReloadHls,
@@ -237,8 +214,8 @@ describe('applyInitialAudioTrack', () => {
       strategy: 'direct',
       videoElement: createVideoWithNativeTracks(nativeTracks),
       audioTracks: [
-        createAudioTrack(5, 0),
-        createAudioTrack(7, 1, { language: 'jpn' }),
+        createAudioTrack(5),
+        createAudioTrack(7, { language: 'jpn' }),
       ],
       itemId: 'item-native',
       onReloadHls,
@@ -275,8 +252,8 @@ describe('applyInitialAudioTrack', () => {
         strategy: 'direct',
         videoElement: video,
         audioTracks: [
-          createAudioTrack(5, 0),
-          createAudioTrack(7, 1, { language: 'jpn' }),
+          createAudioTrack(5),
+          createAudioTrack(7, { language: 'jpn' }),
         ],
         itemId: 'item-native',
         onReloadHls,
@@ -295,7 +272,7 @@ describe('applyInitialAudioTrack', () => {
       applyInitialAudioTrack(99, {
         strategy: 'direct',
         videoElement: createVideoWithNativeTracks(nativeTracks),
-        audioTracks: [createAudioTrack(5, 0)],
+        audioTracks: [createAudioTrack(5)],
         itemId: 'item-native',
         onReloadHls: vi.fn<() => Promise<void>>(),
         nativeTrackTimeoutMs: 0,
@@ -327,8 +304,8 @@ describe('switchAudioTrack direct play codec gating', () => {
         strategy: 'direct',
         videoElement: createVideoWithNativeTracks(nativeTracks),
         audioTracks: [
-          createAudioTrack(5, 0),
-          createAudioTrack(7, 1, { language: 'jpn', codec: 'DTS' }),
+          createAudioTrack(5),
+          createAudioTrack(7, { language: 'jpn', codec: 'DTS' }),
         ],
         itemId: 'item-native',
         onReloadHls,

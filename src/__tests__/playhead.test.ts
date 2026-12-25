@@ -45,7 +45,7 @@ function setReadOnly(video: HTMLVideoElement, key: string, value: unknown) {
 /** A connected playhead on a jsdom <video>, ready to offer skips, at frame step 0.5 s and duration 100 s. */
 function createPlayhead(segments: Array<Segment> = []) {
   const video = createVideo()
-  const playhead = new Playhead({ current: video })
+  const playhead = new Playhead({ current: video }, { current: null })
   playhead.frameStepSeconds = 0.5
   playhead.setSegments(segments)
   playhead.setPlaybackReady(true)
@@ -231,6 +231,18 @@ describe('Playhead position', () => {
     video.currentTime = 0.2
     playhead.stepFrame(-1)
     expect(video.currentTime).toBeCloseTo(0, 2)
+  })
+
+  it('steps and skips forward before the duration is known', () => {
+    const { video, playhead } = createPlayhead()
+    const fiveSeconds = 3
+    playhead.reset()
+    video.currentTime = 40
+
+    playhead.stepFrame(1)
+    expect(playhead.getCurrentTime()).toBe(40.5)
+    playhead.skip(1, fiveSeconds)
+    expect(playhead.getCurrentTime()).toBe(45.5)
   })
 
   it('skips by the chosen size, snapped and clamped to [0, duration]', () => {

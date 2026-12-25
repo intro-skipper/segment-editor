@@ -32,6 +32,7 @@ vi.mock('@/services/video/compatibility', async (importOriginal) => {
 
 vi.mock('@/services/video/capabilities', () => ({
   supportsNativeAudioTrackSwitching: vi.fn(),
+  isFirefox: vi.fn(() => false),
 }))
 
 vi.mock('@/services/video/session', () => ({
@@ -141,7 +142,13 @@ describe('extractMediaSourceInfo stream metadata', () => {
       frameRate: 25,
     })
     expect(info?.audioStreams).toEqual([
-      { index: 0, codec: 'flac', channels: undefined, isDefault: false },
+      {
+        index: 0,
+        codec: 'flac',
+        channels: undefined,
+        isDefault: false,
+        isExternal: false,
+      },
     ])
   })
 
@@ -262,17 +269,42 @@ describe('getPlaybackConfig non-default audio track selection', () => {
     expect(supportsNativeAudioTrackSwitching).not.toHaveBeenCalled()
   })
 
-  it('direct plays the IsDefault track without native support even when it is not first', async () => {
-    vi.mocked(supportsNativeAudioTrackSwitching).mockReturnValue(false)
+  it.each([
+    {
+      container: 'mkv',
+      starts: AAC_STREAM_INDEX,
+      other: SECOND_AAC_STREAM_INDEX,
+    },
+    {
+      container: 'mp4',
+      starts: SECOND_AAC_STREAM_INDEX,
+      other: AAC_STREAM_INDEX,
+    },
+  ])(
+    'direct plays only the track an $container starts on when the second is flagged default',
+    async ({ container, starts, other }) => {
+      vi.mocked(supportsNativeAudioTrackSwitching).mockReturnValue(false)
+      const item = createMultiAudioItem()
+      const source = item.MediaSources![0]
+      source.Container = container
+      for (const stream of source.MediaStreams!) {
+        stream.IsDefault = stream.Index === SECOND_AAC_STREAM_INDEX
+      }
 
+      const direct = await getPlaybackConfig(item, undefined, starts)
+      expect(direct.strategy).toBe('direct')
+
+      const transcode = await getPlaybackConfig(item, undefined, other)
+      const params = new URLSearchParams(transcode.url.split('?')[1])
+      expect(transcode.strategy).toBe('hls')
+      expect(params.get('AudioStreamIndex')).toBe(String(other))
+    },
+  )
+
+  it('transcodes an external audio file, which the played file does not contain', async () => {
     const item = createMultiAudioItem()
     const streams = item.MediaSources![0].MediaStreams!
-    const firstAudio = streams.find((s) => s.Index === AAC_STREAM_INDEX)!
-    const secondAudio = streams.find(
-      (s) => s.Index === SECOND_AAC_STREAM_INDEX,
-    )!
-    firstAudio.IsDefault = false
-    secondAudio.IsDefault = true
+    streams.find((s) => s.Index === SECOND_AAC_STREAM_INDEX)!.IsExternal = true
 
     const config = await getPlaybackConfig(
       item,
@@ -280,27 +312,7 @@ describe('getPlaybackConfig non-default audio track selection', () => {
       SECOND_AAC_STREAM_INDEX,
     )
 
-    expect(config.strategy).toBe('direct')
-    expect(supportsNativeAudioTrackSwitching).not.toHaveBeenCalled()
-  })
-
-  it('treats the first audio stream as non-default when another stream holds the flag', async () => {
-    vi.mocked(supportsNativeAudioTrackSwitching).mockReturnValue(false)
-
-    const item = createMultiAudioItem()
-    const streams = item.MediaSources![0].MediaStreams!
-    const firstAudio = streams.find((s) => s.Index === AAC_STREAM_INDEX)!
-    const secondAudio = streams.find(
-      (s) => s.Index === SECOND_AAC_STREAM_INDEX,
-    )!
-    firstAudio.IsDefault = false
-    secondAudio.IsDefault = true
-
-    const config = await getPlaybackConfig(item, undefined, AAC_STREAM_INDEX)
-
-    const params = new URLSearchParams(config.url.split('?')[1])
     expect(config.strategy).toBe('hls')
-    expect(params.get('AudioStreamIndex')).toBe(String(AAC_STREAM_INDEX))
   })
 
   it('keeps forcing HLS during direct play fallback', async () => {

@@ -8,11 +8,10 @@
 
 import {
   clearCapabilityProbeCache,
-  isFirefox,
   isSafari,
   probeCanPlayType,
 } from '@/services/video/capabilities'
-import { getContainerDefaultAudioTrack } from '@/services/video/tracks'
+import { getDirectPlayStartTrack } from '@/services/video/tracks'
 import { lookup } from '@/lib/utils'
 
 // ============================================================================
@@ -50,6 +49,8 @@ export interface AudioStreamInfo {
   channels?: number
   /** Whether the container flags this stream as the default audio track */
   isDefault?: boolean
+  /** Whether the stream is a separate file, which the direct-played file lacks */
+  isExternal?: boolean
 }
 
 /**
@@ -102,8 +103,13 @@ export const DIRECT_PLAY_CONTAINERS: ReadonlyArray<string> = [
   'webm',
 ]
 
-/** MIME type probed to detect Matroska direct play support. */
-const MATROSKA_MIME_TYPE = 'video/x-matroska'
+/**
+ * Probed to detect Matroska direct play. Firefox plays Matroska since 145, but
+ * reads files with AAC to the end before starting until 158 (Bugzilla 2000420)
+ * and drops FLAC and MP3 audio until 160. Asking for FLAC keeps those versions
+ * out. Chromium answers since 145.
+ */
+const MATROSKA_CONTENT_TYPE = 'video/x-matroska; codecs="flac"'
 
 /** Decoding config defaults used when the media source lacks metadata. */
 const DEFAULT_VIDEO_WIDTH = 1920
@@ -428,23 +434,8 @@ export function getDirectPlayContainers(): ReadonlyArray<string> {
 }
 
 /**
- * Feature detects Matroska direct play support.
- *
- * MKV is feature detected instead of assumed: Chromium only recognizes
- * `video/x-matroska` from version 145 onwards (older builds return `''` and
- * must transcode).
- */
-function isMkvDirectPlayable(): boolean {
-  // Firefox 145+ plays MKV, but any MKV with a supported audio track is
-  // buffered in full before playback starts (Bugzilla 2000420, unfixed),
-  // so MKV direct play stays disabled there.
-  if (isFirefox()) return false
-  return probeCanPlayType(MATROSKA_MIME_TYPE) !== ''
-}
-
-/**
  * Checks if a container is supported for direct play in the current browser.
- * MKV support is feature detected per browser, see {@link isMkvDirectPlayable}.
+ * MKV support is feature detected, see {@link MATROSKA_CONTENT_TYPE}.
  */
 export function isDirectPlayContainerSupported(container: string): boolean {
   const normalized = container.toLowerCase()
@@ -453,11 +444,7 @@ export function isDirectPlayContainerSupported(container: string): boolean {
     return false
   }
 
-  if (normalized === 'mkv') {
-    return isMkvDirectPlayable()
-  }
-
-  return true
+  return normalized !== 'mkv' || probeCanPlayType(MATROSKA_CONTENT_TYPE) !== ''
 }
 
 function clampNumber(value: number | undefined, fallback: number): number {
@@ -693,7 +680,7 @@ export function isAudioTrackDirectPlayable(codec: string): boolean {
  * variants without proprietary codecs).
  *
  * The playback strategy decision, the native track switch, and the transcode
- * hint all resolve through here, so they cannot disagree about which tracks
+ * hint all resolve through here, so they cannot disagree about which codecs
  * transcode.
  */
 export async function isAudioTrackDecodable(track: {
@@ -715,10 +702,9 @@ export async function isAudioTrackDecodable(track: {
  * 2. Video codec compatibility (both in list and browser support)
  * 3. Audio codec compatibility (both in list and browser support)
  *
- * Only the container-default audio stream (the `IsDefault`-flagged one, or
- * the first when no flag is set) gates direct play, because that is the track
- * the browser starts on; unsupported codecs on other audio streams merely
- * constrain track switching.
+ * Only the audio stream the browser starts on (see
+ * {@link getDirectPlayStartTrack}) gates direct play; unsupported codecs on
+ * other audio streams merely constrain track switching.
  *
  * @param mediaSource - Media source information from Jellyfin
  * @returns Promise resolving to compatibility result
@@ -736,13 +722,12 @@ export async function checkCompatibility(
 
   const { container, videoCodec } = mediaSource
 
-  // The browser starts playback on the container-default track, so that is
-  // the stream that decides direct play; a source without audio streams falls
-  // back to the flat audioCodec field.
-  const defaultAudioStream = getContainerDefaultAudioTrack(
+  // A source without audio streams falls back to the flat audioCodec field.
+  const startAudioStream = getDirectPlayStartTrack(
+    container,
     mediaSource.audioStreams ?? [],
   )
-  const audioCodec = defaultAudioStream?.codec || mediaSource.audioCodec
+  const audioCodec = startAudioStream?.codec || mediaSource.audioCodec
 
   // Check container compatibility
   if (!container || !isDirectPlayContainerSupported(container)) {
@@ -773,7 +758,7 @@ export async function checkCompatibility(
   const [videoSupported, audioSupported] = await Promise.all([
     isCodecSupported(videoCodec, 'video', { video: mediaSource.video }),
     isCodecSupported(audioCodec, 'audio', {
-      channels: defaultAudioStream?.channels,
+      channels: startAudioStream?.channels,
     }),
   ])
 

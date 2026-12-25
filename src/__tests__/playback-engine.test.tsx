@@ -32,6 +32,11 @@ const AUDIO_RELOAD = {
   playSessionId: 'reload-session',
 }
 
+const SECOND_AUDIO_RELOAD = {
+  url: 'https://jellyfin.example/Videos/item-1/master.m3u8?PlaySessionId=second-session&AudioStreamIndex=3',
+  playSessionId: 'second-session',
+}
+
 /** Dispatches media events on the element, in order. */
 function emit(video: HTMLVideoElement, ...types: Array<string>) {
   for (const type of types) video.dispatchEvent(new Event(type))
@@ -854,6 +859,138 @@ describe('PlaybackEngine sources', () => {
 
     expect(video.currentTime).toBeCloseTo(42, 2)
     expect(video.play).not.toHaveBeenCalled()
+  })
+
+  it('keeps the position when a second reload lands before the first can play', async () => {
+    const { engine, video } = createPlayback()
+    engine.load(createItem())
+    await settle()
+
+    video.currentTime = 42
+    setPaused(video, false)
+    await engine.reloadHlsWithUrl(AUDIO_RELOAD)
+    await engine.reloadHlsWithUrl(SECOND_AUDIO_RELOAD)
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeCloseTo(42, 2)
+    expect(video.play).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a seek and play made while a stream loads', async () => {
+    const { engine, video } = createPlayback()
+    engine.load(createItem())
+    await settle()
+
+    video.currentTime = 42
+    await engine.reloadHlsWithUrl(AUDIO_RELOAD)
+    engine.playhead.seek(100)
+    engine.togglePlay()
+    await engine.reloadHlsWithUrl(SECOND_AUDIO_RELOAD)
+    vi.mocked(video.play).mockClear()
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeCloseTo(100, 2)
+    expect(video.play).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a pause made while a stream loads', async () => {
+    const { engine, video } = createPlayback()
+    engine.load(createItem())
+    await settle()
+
+    setPaused(video, false)
+    await engine.reloadHlsWithUrl(AUDIO_RELOAD)
+    // The user pressed play on the loading element and then pauses it.
+    setPaused(video, false)
+    engine.togglePlay()
+    emit(video, 'canplay')
+
+    expect(video.play).not.toHaveBeenCalled()
+  })
+
+  it('skips from the carried position while a stream loads', async () => {
+    const { engine, video } = createPlayback()
+    engine.load(createItem())
+    await settle()
+
+    video.currentTime = 42
+    await engine.reloadHlsWithUrl(AUDIO_RELOAD)
+    engine.playhead.skip(1, 0)
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeGreaterThan(42.01)
+  })
+
+  it('keeps the position when Retry rebuilds the stream while an audio reload waits', async () => {
+    const { engine, video, backend } = createPlayback()
+    engine.load(createItem())
+    await settle()
+
+    video.currentTime = 42
+    const stopEncoding = deferred()
+    backend.stopEncoding.mockReturnValueOnce(stopEncoding.promise)
+    const reload = engine.reloadHlsWithUrl(AUDIO_RELOAD)
+    engine.retry()
+    stopEncoding.resolve()
+    await reload
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeCloseTo(42, 2)
+  })
+
+  it('resumes where a direct network error interrupted playback', async () => {
+    const { engine, video } = createPlayback({ strategy: 'direct' })
+    engine.load(createItem())
+    await settle()
+
+    video.currentTime = 42
+    setPaused(video, false)
+    failMedia(video, MediaError.MEDIA_ERR_NETWORK)
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeCloseTo(42, 2)
+    expect(video.play).toHaveBeenCalledTimes(1)
+  })
+
+  it('carries the newer position when the first reload plays while the second waits', async () => {
+    const { engine, video, backend } = createPlayback()
+    engine.load(createItem())
+    await settle()
+    video.currentTime = 42
+    await engine.reloadHlsWithUrl(AUDIO_RELOAD)
+
+    const stopEncoding = deferred()
+    backend.stopEncoding.mockReturnValueOnce(stopEncoding.promise)
+    const second = engine.reloadHlsWithUrl(SECOND_AUDIO_RELOAD)
+    emit(video, 'canplay')
+    video.currentTime = 45
+    stopEncoding.resolve()
+    await second
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeCloseTo(45, 2)
+  })
+
+  it('keeps the position and a pause when Retry plays the direct source after its fallback failed', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined)
+    const { engine, video, backend } = createPlayback({ strategy: 'direct' })
+    engine.load(createItem())
+    await settle()
+    video.currentTime = 42
+    setPaused(video, false)
+    backend.getPlaybackConfig.mockRejectedValueOnce(new Error('offline'))
+    failMedia(video)
+    await settle()
+
+    engine.togglePlay()
+    engine.retry()
+    emit(video, 'canplay')
+
+    expect(video.currentTime).toBeCloseTo(42, 2)
+    expect(video.play).not.toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 
   it('carries the position to another media source of the same item', async () => {
