@@ -12,7 +12,7 @@ import {
   isSafari,
   probeCanPlayType,
 } from '@/services/video/capabilities'
-import { getContainerDefaultAudioTrack } from '@/services/video/tracks'
+import { getDirectPlayStartTrack } from '@/services/video/tracks'
 import { lookup } from '@/lib/utils'
 
 // ============================================================================
@@ -50,6 +50,8 @@ export interface AudioStreamInfo {
   channels?: number
   /** Whether the container flags this stream as the default audio track */
   isDefault?: boolean
+  /** Whether the stream is a separate file, which the direct-played file lacks */
+  isExternal?: boolean
 }
 
 /**
@@ -693,7 +695,7 @@ export function isAudioTrackDirectPlayable(codec: string): boolean {
  * variants without proprietary codecs).
  *
  * The playback strategy decision, the native track switch, and the transcode
- * hint all resolve through here, so they cannot disagree about which tracks
+ * hint all resolve through here, so they cannot disagree about which codecs
  * transcode.
  */
 export async function isAudioTrackDecodable(track: {
@@ -715,10 +717,9 @@ export async function isAudioTrackDecodable(track: {
  * 2. Video codec compatibility (both in list and browser support)
  * 3. Audio codec compatibility (both in list and browser support)
  *
- * Only the container-default audio stream (the `IsDefault`-flagged one, or
- * the first when no flag is set) gates direct play, because that is the track
- * the browser starts on; unsupported codecs on other audio streams merely
- * constrain track switching.
+ * Only the audio stream the browser starts on (see
+ * {@link getDirectPlayStartTrack}) gates direct play; unsupported codecs on
+ * other audio streams merely constrain track switching.
  *
  * @param mediaSource - Media source information from Jellyfin
  * @returns Promise resolving to compatibility result
@@ -736,13 +737,12 @@ export async function checkCompatibility(
 
   const { container, videoCodec } = mediaSource
 
-  // The browser starts playback on the container-default track, so that is
-  // the stream that decides direct play; a source without audio streams falls
-  // back to the flat audioCodec field.
-  const defaultAudioStream = getContainerDefaultAudioTrack(
+  // A source without audio streams falls back to the flat audioCodec field.
+  const startAudioStream = getDirectPlayStartTrack(
+    container,
     mediaSource.audioStreams ?? [],
   )
-  const audioCodec = defaultAudioStream?.codec || mediaSource.audioCodec
+  const audioCodec = startAudioStream?.codec || mediaSource.audioCodec
 
   // Check container compatibility
   if (!container || !isDirectPlayContainerSupported(container)) {
@@ -773,7 +773,7 @@ export async function checkCompatibility(
   const [videoSupported, audioSupported] = await Promise.all([
     isCodecSupported(videoCodec, 'video', { video: mediaSource.video }),
     isCodecSupported(audioCodec, 'audio', {
-      channels: defaultAudioStream?.channels,
+      channels: startAudioStream?.channels,
     }),
   ])
 

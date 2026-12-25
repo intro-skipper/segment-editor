@@ -16,7 +16,9 @@ import {
   isDirectPlayContainerSupported,
 } from '@/services/video/compatibility'
 
-const probeCanPlayTypeMock = vi.hoisted(() => vi.fn<() => string>(() => ''))
+const probeCanPlayTypeMock = vi.hoisted(() =>
+  vi.fn<(type: string) => string>(() => ''),
+)
 const isFirefoxMock = vi.hoisted(() => vi.fn<() => boolean>(() => false))
 const isSafariMock = vi.hoisted(() => vi.fn<() => boolean>(() => false))
 
@@ -331,7 +333,7 @@ describe('checkCompatibility decoding configs', () => {
     expect(result.reason).toContain('container')
   })
 
-  it('gates direct play on the IsDefault audio stream, not the first one', async () => {
+  it('gates mp4 direct play on the IsDefault audio stream, not the first one', async () => {
     const rejected = await checkCompatibility({
       container: 'mp4',
       videoCodec: 'h264',
@@ -365,6 +367,20 @@ describe('checkCompatibility decoding configs', () => {
         samplerate: 48_000,
       },
     })
+  })
+
+  it('gates mkv direct play on the first audio stream, not the IsDefault one', async () => {
+    const accepted = await checkCompatibility({
+      container: 'mkv',
+      videoCodec: 'h264',
+      audioCodec: 'aac',
+      audioStreams: [
+        { index: 1, codec: 'aac', channels: 2 },
+        { index: 2, codec: 'dts', channels: 8, isDefault: true },
+      ],
+    })
+
+    expect(accepted).toEqual({ canDirectPlay: true })
   })
 
   it('probes HDR streams with the HDR decoding dictionary', async () => {

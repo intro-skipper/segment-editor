@@ -8,7 +8,6 @@
 import type { AudioTrackInfo, SubtitleTrackInfo } from '@/services/video/tracks'
 import type { PlaybackStrategy } from '@/services/video/api'
 import type { MediaSourceInfo } from '@/services/video/compatibility'
-import { getContainerDefaultAudioTrack } from '@/services/video/tracks'
 import { getVideoStreamUrl } from '@/services/video/api'
 import { createPlaySessionId } from '@/services/video/session'
 import { isAudioTrackDecodable } from '@/services/video/compatibility'
@@ -38,7 +37,6 @@ export interface TrackMedia {
  */
 type TrackSwitchErrorType =
   | 'track_unavailable'
-  | 'api_unsupported'
   | 'network_error'
   | 'unknown_error'
 
@@ -169,76 +167,6 @@ function findHlsAudioTrackIndex(
     : -1
 }
 
-function isNativeAudioTrackIndex(
-  index: number,
-  nativeAudioTracks: AudioTrackList,
-): boolean {
-  return index >= 0 && index < nativeAudioTracks.length
-}
-
-function nativeAudioTrackLanguageMatches(
-  targetLanguage: string,
-  nativeLanguage: string,
-): boolean {
-  const targetLang = targetLanguage.toLowerCase()
-  const nativeLang = nativeLanguage.toLowerCase()
-
-  // A track whose language is unknown (the HTML AudioTrack API reports an empty
-  // string) must not match every requested language. Bail out before the prefix
-  // comparisons below, where slicing "" produces a wildcard prefix that
-  // startsWith() always matches. An empty target language is already rejected by
-  // the prefix-length guard further down, so only the native side needs this.
-  if (!nativeLang) {
-    return false
-  }
-
-  if (nativeLang === targetLang) {
-    return true
-  }
-
-  // Compare ISO language prefixes, but only when both prefixes are at least two
-  // characters so a one-character code cannot collapse into a wildcard prefix.
-  const targetPrefix = targetLang.slice(0, 2)
-  const nativePrefix = nativeLang.slice(0, 2)
-  if (targetPrefix.length < 2 || nativePrefix.length < 2) {
-    return false
-  }
-
-  return (
-    nativeLang.startsWith(targetPrefix) || targetLang.startsWith(nativePrefix)
-  )
-}
-
-function findNativeAudioTrackIndex(
-  trackIndex: number,
-  targetTrack: AudioTrackInfo,
-  nativeAudioTracks: AudioTrackList,
-  audioTracks: Array<AudioTrackInfo> | undefined,
-): number {
-  if (isNativeAudioTrackIndex(targetTrack.relativeIndex, nativeAudioTracks)) {
-    return targetTrack.relativeIndex
-  }
-
-  if (targetTrack.language) {
-    for (let i = 0; i < nativeAudioTracks.length; i++) {
-      if (
-        nativeAudioTrackLanguageMatches(
-          targetTrack.language,
-          nativeAudioTracks[i].language,
-        )
-      ) {
-        return i
-      }
-    }
-  }
-
-  const trackPosition =
-    audioTracks?.findIndex((track) => track.index === trackIndex) ?? -1
-  return isNativeAudioTrackIndex(trackPosition, nativeAudioTracks)
-    ? trackPosition
-    : -1
-}
-
 function enableOnlyNativeAudioTrack(
   nativeAudioTracks: AudioTrackList,
   enabledIndex: number,
@@ -265,7 +193,6 @@ function enableOnlyNativeAudioTrack(
  *   must fall back to an HLS transcode
  */
 async function tryEnableNativeAudioTrack(
-  trackIndex: number,
   targetTrack: AudioTrackInfo,
   options: TrackSwitchOptions,
 ): Promise<boolean> {
@@ -274,8 +201,8 @@ async function tryEnableNativeAudioTrack(
     return false
   }
 
-  // The decoder probe and the track-list wait are independent, so they run
-  // overlapped; awaiting the probe first keeps the undecodable early-exit
+  // The decoder probes and the track-list wait are independent, so they run
+  // overlapped; awaiting the probes first keeps the undecodable early-exit
   // from paying the track-list timeout (the wait self-cleans on timeout or
   // abort when left behind).
   const trackListPopulated = waitForNativeAudioTracks(
@@ -284,8 +211,12 @@ async function tryEnableNativeAudioTrack(
     options.signal,
   )
 
-  const codecDecodable = await isAudioTrackDecodable(targetTrack)
-  if (!codecDecodable || options.signal?.aborted) {
+  const fileTracks = (options.audioTracks ?? []).filter(
+    (track) => !track.isExternal,
+  )
+  const probes = await Promise.all(fileTracks.map(isAudioTrackDecodable))
+  const decodableTracks = fileTracks.filter((_, position) => probes[position])
+  if (!decodableTracks.includes(targetTrack) || options.signal?.aborted) {
     return false
   }
 
@@ -297,21 +228,19 @@ async function tryEnableNativeAudioTrack(
     return false
   }
 
-  if (nativeAudioTracks.length <= 1) {
-    return false
-  }
-
-  const nativeTrackIndex = findNativeAudioTrackIndex(
-    trackIndex,
-    targetTrack,
-    nativeAudioTracks,
-    options.audioTracks,
+  // Chromium leaves the tracks it cannot decode out of its list, which shifts
+  // every later one. A list of any other length cannot be matched safely.
+  const listedTracks = [fileTracks, decodableTracks].find(
+    (tracks) => tracks.length === nativeAudioTracks.length,
   )
-  if (nativeTrackIndex === -1) {
+  if (!listedTracks) {
     return false
   }
 
-  enableOnlyNativeAudioTrack(nativeAudioTracks, nativeTrackIndex)
+  enableOnlyNativeAudioTrack(
+    nativeAudioTracks,
+    listedTracks.indexOf(targetTrack),
+  )
   return true
 }
 
@@ -422,7 +351,7 @@ async function reloadHlsAudioTrack(
  * with a new URL.
  *
  * @param trackIndex - The Jellyfin MediaStream index of the audio track to switch to
- * @param hlsInstance - The HLS.js instance
+ * @param hlsInstance - The HLS.js instance, or null before it is attached and with native HLS
  * @param audioTracks - Array of audio tracks for validation
  * @returns Result indicating success, or that a reload is required
  */
@@ -431,14 +360,6 @@ function switchHlsAudioTrack(
   hlsInstance: HlsTrackController | null | undefined,
   audioTracks?: Array<AudioTrackInfo>,
 ): TrackSwitchResult {
-  if (!hlsInstance) {
-    return createTrackSwitchError(
-      'api_unsupported',
-      'HLS instance not available',
-      trackIndex,
-    )
-  }
-
   const targetTrack = findTrackByMediaStreamIndex(audioTracks, trackIndex)
   const trackPosition =
     audioTracks?.findIndex((track) => track.index === trackIndex) ?? -1
@@ -451,9 +372,10 @@ function switchHlsAudioTrack(
     )
   }
 
-  const hlsAudioTracks = hlsInstance.audioTracks
-
-  if (hlsAudioTracks.length > 1) {
+  // Null until hls.js is attached, and always with native HLS: then only a
+  // reload can change the track.
+  if (hlsInstance && hlsInstance.audioTracks.length > 1) {
+    const hlsAudioTracks = hlsInstance.audioTracks
     const relativeIndex = findHlsAudioTrackIndex(
       targetTrack,
       trackPosition,
@@ -482,7 +404,7 @@ function switchHlsAudioTrack(
  * Switches audio track in direct play mode.
  *
  * Strategy:
- * 1. Try native AudioTrack API (only works in Safari and some Chromium with flags)
+ * 1. Try native AudioTrack API (Safari, and Chromium with its flag enabled)
  * 2. If native API unavailable, fall back to HLS with the selected audio track
  *
  * @param trackIndex - The Jellyfin MediaStream index of the audio track to switch to
@@ -505,13 +427,10 @@ async function switchDirectPlayAudioTrack(
     )
   }
 
-  // Strategy 1: Try native AudioTrack API (Safari, some Chromium)
-  if (await tryEnableNativeAudioTrack(trackIndex, targetTrack, options)) {
+  if (await tryEnableNativeAudioTrack(targetTrack, options)) {
     return { success: true }
   }
 
-  // Strategy 2: Fall back to HLS transcoding with selected audio track
-  // This is the only way to switch audio in Chrome/Firefox for direct play content
   return reloadHlsAudioTrack(
     trackIndex,
     options,
@@ -522,8 +441,8 @@ async function switchDirectPlayAudioTrack(
 /**
  * Applies the initially selected audio track once direct play has metadata.
  *
- * Direct play always starts on the container's default track, so a session
- * that starts on any other track has to enable the matching native track. When
+ * The browser picks the track direct play starts on, so a session that starts
+ * on any other track has to enable the matching native track. When
  * the native list never populates, holds no match, or the track cannot be
  * decoded, the stream reloads as an HLS transcode with the requested
  * `AudioStreamIndex` instead of silently playing the wrong audio.
@@ -540,15 +459,7 @@ export async function applyInitialAudioTrack(
   trackIndex: number,
   options: TrackSwitchOptions,
 ): Promise<TrackSwitchResult> {
-  const { strategy, audioTracks, signal } = options
-
-  if (strategy !== 'direct' || signal?.aborted) {
-    return { success: true }
-  }
-
-  // The container default is already playing; nothing to enable.
-  const defaultTrack = getContainerDefaultAudioTrack(audioTracks ?? [])
-  if (defaultTrack?.index === trackIndex) {
+  if (options.strategy !== 'direct' || options.signal?.aborted) {
     return { success: true }
   }
 

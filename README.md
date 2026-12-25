@@ -78,7 +78,7 @@ restarting the stream as a transcode, because most browsers do not expose the HT
   interrupting playback. Note that the chrome://flags route enables a broader set of experimental
   features browser-wide; if the native switch fails for a particular file, the player automatically
   falls back to the transcode restart.
-- **Firefox** does not implement the API; audio switching always uses the transcode fallback.
+- **Firefox** has no working version of the API; audio switching always uses the transcode restart.
 
 ## Development
 

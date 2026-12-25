@@ -20,7 +20,7 @@ import type {
 import {
   extractTracks,
   findPreferredAudioStreamIndex,
-  getContainerDefaultAudioTrack,
+  getDirectPlayStartTrack,
 } from '@/services/video/tracks'
 import { supportsNativeAudioTrackSwitching } from '@/services/video/capabilities'
 import {
@@ -62,6 +62,7 @@ export interface PlaybackTrackMedia extends TrackMedia {
 interface TrackLoad extends SubtitleLoad {
   readonly itemId: string
   readonly controller: AbortController
+  readonly started: boolean
 }
 
 type Outcome = 'switched' | 'failed' | 'skipped'
@@ -105,6 +106,7 @@ function audioSwitchTranscodeScope(
   // the first gate the switch itself applies.
   const transcodes = (track: AudioTrackInfo) =>
     !native ||
+    track.isExternal ||
     !isAudioTrackDirectPlayable(track.codec) ||
     (decodable !== null && !decodable.has(track.index))
 
@@ -224,7 +226,7 @@ export class PlaybackTracks {
   /**
    * Called for every source the engine applies: shows the selected subtitle,
    * and for direct play applies the active audio stream once metadata loads
-   * (the file starts on its container default).
+   * (the browser may start the file on another one).
    */
   sourceApplied(strategy: PlaybackStrategy): void {
     this.strategy = strategy
@@ -244,7 +246,7 @@ export class PlaybackTracks {
     if (strategy !== 'direct') return
 
     // Stays subscribed: a direct reload (Retry, network retry) starts the
-    // file on its default track again.
+    // file on the browser's own choice again.
     media.addEventListener('loadedmetadata', this.applyActiveAudio, {
       signal: load.controller.signal,
     })
@@ -255,7 +257,8 @@ export class PlaybackTracks {
   selectAudio = async (index: number): Promise<boolean> => {
     const load = this.current
     const media = this.media.current
-    if (!load || !media) return false
+    // The first source is still being resolved for the track chosen at load.
+    if (!load?.started || !media) return false
 
     const track = this.state.audioTracks.find((t) => t.index === index)
     if (!track) {
@@ -322,18 +325,14 @@ export class PlaybackTracks {
     const load = this.current
     const media = this.media.current
     const index = this.state.activeAudioIndex
-    const defaultIndex = getContainerDefaultAudioTrack(
-      this.state.audioTracks,
-    )?.index
-    if (
-      !load ||
-      !media ||
-      this.strategy !== 'direct' ||
-      index === undefined ||
-      index === defaultIndex
-    ) {
+    if (!load || !media || this.strategy !== 'direct' || index === undefined) {
       return
     }
+    const startIndex = getDirectPlayStartTrack(
+      load.item.MediaSources?.[0]?.Container,
+      this.state.audioTracks,
+    )?.index
+    if (index === startIndex) return
 
     void this.run(
       load,
@@ -348,9 +347,9 @@ export class PlaybackTracks {
         ),
       () => {},
     ).then((outcome) => {
-      // The element still plays the container default: show that.
+      // The element still plays the track it started on: show that.
       if (outcome === 'failed' && this.current === load) {
-        this.set({ activeAudioIndex: defaultIndex })
+        this.set({ activeAudioIndex: startIndex })
       }
     })
   }

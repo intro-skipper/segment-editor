@@ -11,7 +11,7 @@ import {
   isCodecSupported,
 } from '@/services/video/compatibility'
 import { supportsNativeAudioTrackSwitching } from '@/services/video/capabilities'
-import { getContainerDefaultAudioTrack } from '@/services/video/tracks'
+import { getDirectPlayStartTrack } from '@/services/video/tracks'
 import { createPlaySessionId } from '@/services/video/session'
 
 interface VideoStreamOptions {
@@ -334,13 +334,14 @@ export function extractMediaSourceInfo(
       codec: stream.Codec ?? '',
       channels: stream.Channels ?? undefined,
       isDefault: stream.IsDefault ?? false,
+      isExternal: stream.IsExternal ?? false,
     }),
   )
-  // The codec that gates direct play is the container-default track's (the
-  // stream the browser starts on), resolved through the shared helper so this
-  // flat field cannot drift from the audioStreams-based decisions.
+  // The codec that gates direct play is that of the stream the browser starts
+  // on, resolved through the shared helper so this flat field cannot drift
+  // from the audioStreams-based decisions.
   const audioCodec =
-    getContainerDefaultAudioTrack(audioStreamInfos)?.codec ?? ''
+    getDirectPlayStartTrack(container, audioStreamInfos)?.codec ?? ''
 
   return {
     container,
@@ -383,7 +384,7 @@ async function canStartDirectPlayWithAudioTrack(
 
   const targetStream: AudioStreamInfo | undefined =
     mediaSourceInfo?.audioStreams?.find(
-      (stream) => stream.index === audioStreamIndex,
+      (stream) => stream.index === audioStreamIndex && !stream.isExternal,
     )
   if (!targetStream) return false
 
@@ -413,16 +414,21 @@ export async function getPlaybackConfig(
   const mediaSourceId = getPlaybackMediaSourceId(item)
 
   if (!forceHls) {
-    const needsNonDefaultAudio =
+    const startStream = getDirectPlayStartTrack(
+      mediaSourceInfo?.container,
+      mediaSourceInfo?.audioStreams ?? [],
+    )
+    const needsAudioSwitch =
       audioStreamIndex !== undefined &&
-      isNonDefaultAudioTrack(mediaSourceInfo, audioStreamIndex)
+      startStream !== undefined &&
+      startStream.index !== audioStreamIndex
 
-    // A non-default audio track only forces a transcode when the browser
-    // cannot select that track natively on the direct-played file. Both
+    // An audio track the browser does not start on only forces a transcode
+    // when it cannot be selected natively on the direct-played file. Both
     // checks probe independent codec shapes, so they run concurrently rather
     // than paying two serial MediaCapabilities round trips on playback start.
     const [canDirectPlayRequestedAudio, compatibility] = await Promise.all([
-      needsNonDefaultAudio
+      needsAudioSwitch
         ? canStartDirectPlayWithAudioTrack(mediaSourceInfo, audioStreamIndex)
         : true,
       checkCompatibility(mediaSourceInfo),
@@ -460,24 +466,4 @@ export async function getPlaybackConfig(
     url,
     startTime,
   }
-}
-
-/**
- * Whether the requested audio stream differs from the track the container
- * plays by default. Resolved through the shared
- * {@link getContainerDefaultAudioTrack}, so the strategy decision and the
- * initial native track application cannot disagree on what "default" means.
- */
-function isNonDefaultAudioTrack(
-  mediaSourceInfo: MediaSourceInfo | null,
-  audioStreamIndex: number,
-): boolean {
-  const defaultStream = getContainerDefaultAudioTrack(
-    mediaSourceInfo?.audioStreams ?? [],
-  )
-  if (!defaultStream) {
-    return false
-  }
-
-  return defaultStream.index !== audioStreamIndex
 }
