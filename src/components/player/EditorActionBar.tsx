@@ -30,9 +30,12 @@ export function EditorActionBar({
   const { t } = useTranslation()
 
   return (
-    <div className="sticky inset-be-0 z-20 -mx-px mbs-auto short:static side:col-span-full bg-background px-px border-bs border-border/40 pbe-safe">
+    <div
+      className="@container sticky inset-be-0 z-20 -mx-px mbs-auto border-bs border-border/40 bg-background px-px pbe-safe short:static side:sticky"
+      data-stays
+    >
       <div
-        className="flex items-center justify-between gap-3 py-3"
+        className="flex items-center justify-between gap-3 py-3 short:py-1.5"
         role="toolbar"
         aria-label={t('editor.actions', 'Segment actions')}
       >
@@ -44,17 +47,17 @@ export function EditorActionBar({
           {isDirty ? (
             <>
               <span
-                className="size-2 rounded-full bg-warning shrink-0"
+                className="size-2 shrink-0 rounded-full bg-warning @max-sm:hidden"
                 aria-hidden="true"
               />
-              <span className="line-clamp-2 hyphens-auto max-sm:text-xs max-[22rem]:sr-only">
+              <span className="truncate @max-md:sr-only">
                 {isSaving
                   ? t('editor.saving', 'Saving…')
                   : t('editor.unsavedChanges', 'Unsaved changes')}
               </span>
             </>
           ) : (
-            <span className="truncate tabular-nums">
+            <span className="truncate tabular-nums @max-md:text-xs">
               {t('editor.segmentCount', {
                 count: segmentCount,
                 defaultValue: '{{count}} segments',
@@ -63,7 +66,7 @@ export function EditorActionBar({
           )}
         </p>
 
-        <div className="flex items-center gap-2 shrink-0 max-sm:gap-1">
+        <div className="flex items-center gap-2 shrink-0 @max-md:gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -81,13 +84,13 @@ export function EditorActionBar({
           )}
           <Button
             variant="outline"
+            // The longest translations of Discard and Save need the whole bar.
+            className={isDirty ? '@max-xs:hidden' : undefined}
             onClick={onPaste}
-            // On a phone, Discard needs its room.
-            className={isDirty ? 'max-sm:hidden' : undefined}
             aria-label={t('editor.paste', 'Paste segment from clipboard')}
           >
             <ClipboardPaste className="size-4" aria-hidden="true" />
-            <span className="max-[22rem]:hidden">
+            <span className={isDirty ? '@max-md:hidden' : '@max-xs:hidden'}>
               {t('editor.paste', 'Paste')}
             </span>
           </Button>
@@ -103,7 +106,7 @@ export function EditorActionBar({
             {isSaving ? (
               <Loader className="size-4" aria-hidden="true" />
             ) : (
-              <Save className="size-4" aria-hidden="true" />
+              <Save className="size-4 @max-sm:hidden" aria-hidden="true" />
             )}
             {isSaving && <span className="sr-only">{t('editor.saving')}</span>}
             {t('editor.saveSegment')}

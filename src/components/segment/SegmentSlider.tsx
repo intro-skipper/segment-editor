@@ -249,7 +249,7 @@ function BoundaryField({
           else if (event.key !== 'Enter' || isInvalid) return
           event.currentTarget.blur()
         }}
-        className="h-8 w-auto min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-xs:px-2.5 @4xl:w-32 @4xl:flex-none"
+        className="h-8 w-auto min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-sm:px-2 @4xl:w-32 @4xl:flex-none"
       />
       {hasPlayer && (
         <BoundaryButtons
@@ -404,10 +404,10 @@ const frameStep = (frameStepSeconds: number | undefined) =>
 /**
  * How much slower than the pointer a boundary moves. On the track they move
  * together, where one pixel of a long episode is seconds; away from it, up or
- * down, the boundary slows down to half every 20 pixels.
+ * down, the boundary slows down to half every 25 pixels.
  */
 const dragFineness = (distanceFromTrack: number) =>
-  2 ** (Math.max(0, distanceFromTrack - 40) / 20)
+  2 ** (Math.max(0, distanceFromTrack - 40) / 25)
 
 type RangeEditsOptions = Pick<
   SegmentSliderProps,

@@ -80,7 +80,18 @@
     "unreachable": "Server nicht erreichbar",
     "unreachableDescription": "{{address}} hat nicht geantwortet. Prüfe, ob der Server läuft."
   },
+  "itemType": {
+    "Movie": "Film",
+    "Series": "Serie",
+    "MusicArtist": "Interpret",
+    "MusicAlbum": "Album",
+    "Audio": "Titel",
+    "Episode": "Folge",
+    "Video": "Video"
+  },
   "items": {
+    "previousPage": "Zurück",
+    "nextPage": "Weiter",
     "filter": {
       "collection": "Sammlung",
       "selectCollection": "Sammlung auswählen"

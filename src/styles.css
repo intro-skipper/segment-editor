@@ -112,32 +112,41 @@
   --spacing-header: 4.8125rem;
   /* Scroll areas inside menus and dialogs */
   --spacing-popup-max-height: min(30rem, 60dvh);
+  /* Between the header and the footer of a dialog as tall as the page allows */
+  --spacing-dialog-body-max-height: min(46rem, 100dvh - 11rem);
   /* Touch target minimum size (WCAG 2.5.5) */
   --spacing-touch-target-min: 2.75rem;
 }
 
-/* What is scrolled to or focused stops clear of the bars that stay. */
+/* What is scrolled to or focused stops clear of the bars that stay. As a margin
+   of the content, not a scroll-padding, which would also scroll the page when a
+   control of such a bar gets the focus. */
 :root {
-  scroll-padding-block: calc(var(--spacing-header) + 1rem) 5rem;
+  --cover-start: calc(var(--spacing-header) + 1rem);
+  --cover-end: 5rem;
 
   @media (height >= 40rem) {
     &:has([data-pinned-player]) {
-      scroll-padding-block-start: calc(
+      --cover-start: calc(
         var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
           8.5rem
       );
     }
   }
 
-  /* Neither bar stays there. */
   @media (height < 30rem) {
-    scroll-padding-block: 1rem;
+    --cover-start: 1rem;
+    --cover-end: 4rem;
   }
 
   /* Beside the segments, the player fits below the header without scrolling. */
   @media (height < 30rem) and (width >= 40rem) {
     --spacing-player-max-height: max(8rem, 100svh - 12rem);
   }
+}
+
+main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
+  scroll-margin-block: var(--cover-start) var(--cover-end);
 }
 
 /* The player covers the app then, with its controls at the bottom. */
@@ -395,6 +404,13 @@
   &:has([aria-invalid='true']) {
     content-visibility: visible;
   }
+}
+
+/* A row of tabs that scrolls sideways fades out at its end; the padding keeps
+   the last tab clear of the fade. */
+@utility scroll-fade-end {
+  padding-inline-end: 2rem;
+  mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
 }
 
 /* Vertical range input whose track fills from the bottom up */

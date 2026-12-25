@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { ItemImage } from '@/components/media/ItemImage'
 import { InteractiveCard } from '@/components/ui/interactive-card'
@@ -27,7 +28,11 @@ export function MediaListRow({
   onActivate,
 }: MediaListRowProps) {
   const animationDelay = staggerDelay(index, STAGGER_FAST)
-  const secondaryParts = [item.ProductionYear, item.Type].filter(Boolean)
+  const { t } = useTranslation()
+  const secondaryParts = [
+    item.ProductionYear,
+    item.Type && t(`itemType.${item.Type}`, item.Type),
+  ].filter(Boolean)
 
   return (
     <InteractiveCard

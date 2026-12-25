@@ -349,6 +349,7 @@ export function PlayerSurface({
           'tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 side:sticky side:inset-bs-4',
       )}
       data-pinned-player
+      data-stays
     >
       <section
         aria-label={t('player.videoPlayer')}

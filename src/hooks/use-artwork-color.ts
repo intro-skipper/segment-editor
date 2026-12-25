@@ -8,7 +8,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import type * as M3Theme from '@/lib/m3-dynamic-theme'
-import type { Theme } from '@/stores/app-store'
+import type { AppStore, Theme } from '@/stores/app-store'
 import { LRUCache, blobCache, fetchBlobUrl } from '@/lib/cache-manager'
 import { CACHE_CONFIG } from '@/lib/constants'
 import { selectMonochrome, selectTheme, useAppStore } from '@/stores/app-store'
@@ -30,6 +30,9 @@ darkModeQuery?.addEventListener('change', (e) => {
 
 const resolveTheme = (theme: Theme): ResolvedTheme =>
   theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme
+
+const isDarkTheme = (state: AppStore): boolean =>
+  resolveTheme(selectTheme(state)) === 'dark'
 
 const seedListeners = new Map<string, Set<() => void>>()
 
@@ -102,6 +105,8 @@ const getCanvas = () => {
   }
   return sharedCanvas
 }
+
+const nextTask = () => new Promise((resolve) => setTimeout(resolve))
 
 const EXTRACTION_TIMEOUT_MS = 5000
 const MAX_SAMPLE_DIMENSION = 50
@@ -199,7 +204,13 @@ export async function getSeedColor(url: string): Promise<string | null> {
       if (!blobUrl) return null
 
       const seed = await extractSeed(blobUrl, theme.quantizeSeed)
-      if (seed) seedCache.set(url, seed)
+      if (!seed) return null
+      // Builds the scheme ahead of the render that shows it, each in a task of
+      // its own, as together they block a phone for over 100 ms.
+      await nextTask()
+      theme.buildDynamicThemeVars(seed, isDarkTheme(useAppStore.getState()))
+      await nextTask()
+      seedCache.set(url, seed)
       return seed
     })().catch(() => null)
     pendingSeeds.set(url, promise)
@@ -243,7 +254,7 @@ export function useArtworkTheme(imageUrl: string | null | undefined): void {
   const seedColor = useArtworkColor(imageUrl ?? null)
   const monochrome = useAppStore(selectMonochrome)
   const shownVarsRef = useRef<Array<string>>([])
-  const isDark = resolveTheme(useAppStore(selectTheme)) === 'dark'
+  const isDark = useAppStore(isDarkTheme)
   const vars = seedColor ? getDynamicThemeVars(seedColor, isDark) : null
 
   useLayoutEffect(() => {

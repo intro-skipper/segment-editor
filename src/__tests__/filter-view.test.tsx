@@ -597,7 +597,9 @@ describe('FilterView', () => {
     ).toBe('page')
     expect(screen.getByRole('button', { name: 'Page 6' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Page 10' })).toBeTruthy()
-    expect(screen.getAllByText('More pages')).toHaveLength(2)
+    expect(
+      document.querySelectorAll('[data-slot="pagination-ellipsis"]'),
+    ).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Page 5' }))
 

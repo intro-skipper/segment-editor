@@ -449,6 +449,8 @@ function useRenderPlayerEditor({
       showNotification({ type: 'negative', message: t('editor.correctTime') })
       return
     }
+    // A save ends what can be undone.
+    dismissNotification(UNDO_TOAST)
     void save()
   }
 
@@ -520,7 +522,7 @@ function useRenderPlayerEditor({
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         {isLoading ? (
           <SegmentLoadingState count={2} />
         ) : editingSegments.length === 0 ? (
@@ -576,6 +578,19 @@ function useRenderPlayerEditor({
             ))}
           </div>
         )}
+
+        {(editingSegments.length > 0 || isDirty) && (
+          <EditorActionBar
+            isDirty={isDirty}
+            isSaving={isSaving}
+            canUndo={canUndo}
+            segmentCount={editingSegments.length}
+            onUndo={undo}
+            onDiscard={handleDiscard}
+            onPaste={handlePasteFromClipboard}
+            onSave={handleSave}
+          />
+        )}
       </div>
 
       <ImportSegmentsDialog
@@ -600,19 +615,6 @@ function useRenderPlayerEditor({
         // The effect above leaves once nothing is unsaved.
         onSaveAndLeave={() => void save()}
       />
-
-      {(editingSegments.length > 0 || isDirty) && (
-        <EditorActionBar
-          isDirty={isDirty}
-          isSaving={isSaving}
-          canUndo={canUndo}
-          segmentCount={editingSegments.length}
-          onUndo={undo}
-          onDiscard={handleDiscard}
-          onPaste={handlePasteFromClipboard}
-          onSave={handleSave}
-        />
-      )}
     </div>
   )
 }

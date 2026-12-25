@@ -80,7 +80,18 @@
     "unreachable": "Serveur injoignable",
     "unreachableDescription": "{{address}} n’a pas répondu. Vérifiez que le serveur est démarré."
   },
+  "itemType": {
+    "Movie": "Film",
+    "Series": "Série",
+    "MusicArtist": "Artiste",
+    "MusicAlbum": "Album",
+    "Audio": "Titre",
+    "Episode": "Épisode",
+    "Video": "Vidéo"
+  },
   "items": {
+    "previousPage": "Précédent",
+    "nextPage": "Suivant",
     "filter": {
       "collection": "Collection",
       "selectCollection": "Sélectionner une collection"

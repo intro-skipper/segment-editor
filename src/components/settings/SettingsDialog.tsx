@@ -57,7 +57,7 @@ export default function SettingsDialog({
         <DialogCloseButton />
         <SettingsHeader title={t('settings.title')} />
 
-        <div className="max-h-(--spacing-popup-max-height) scroll-shade overflow-y-auto px-3 pbe-3">
+        <div className="max-h-(--spacing-dialog-body-max-height) scroll-shade overflow-y-auto px-3 pbe-3">
           {!pluginMode && <ServerConnectionSection />}
           <AppearanceSection />
           <LanguageSection />

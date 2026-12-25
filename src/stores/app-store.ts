@@ -50,7 +50,7 @@ interface AppActions {
   setJellyfinPlaybackSyncEnabled: (enabled: boolean) => void
 }
 
-type AppStore = AppState & AppActions
+export type AppStore = AppState & AppActions
 
 const applyTheme = (theme: Theme): void => {
   if (typeof document === 'undefined') return

@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { XIcon } from 'lucide-react'
 
@@ -63,6 +64,7 @@ function DialogCloseButton({
   className,
   ...props
 }: React.ComponentProps<typeof Button>) {
+  const { t } = useTranslation()
   return (
     <DialogPrimitive.Close
       data-slot="dialog-close"
@@ -71,13 +73,12 @@ function DialogCloseButton({
           variant="ghost"
           className={cn('absolute inset-bs-4 inset-e-4', className)}
           size="icon-sm"
-          aria-label="Close dialog"
+          aria-label={t('close')}
           {...props}
         />
       }
     >
       <XIcon aria-hidden="true" />
-      <span className="sr-only">Close</span>
     </DialogPrimitive.Close>
   )
 }

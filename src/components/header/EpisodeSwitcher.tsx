@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, Play, Tv } from 'lucide-react'
 
@@ -85,6 +86,7 @@ const EpisodeItem = function EpisodeItemComponent({
     <button
       type="button"
       data-interactive-transition="true"
+      data-episode
       onClick={selectEpisode}
       className={cn(
         'group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-start',
@@ -172,6 +174,8 @@ const SeasonButton = function SeasonButtonComponent({
       variant={isSelected ? 'default' : 'secondary'}
       onClick={selectSeason}
       role="tab"
+      id={`switcher-season-${season.Id}`}
+      aria-controls="switcher-episodes"
       aria-selected={isSelected}
       tabIndex={isSelected ? 0 : -1}
       aria-label={fullLabel}
@@ -200,7 +204,7 @@ const SeasonSelector = function SeasonSelectorComponent({
     <>
       <div className="pbs-2">
         <div
-          className="flex gap-1.5 px-2 pbe-2 overflow-x-auto no-scrollbar"
+          className="flex gap-1.5 scroll-fade-end ps-2 pbe-2 overflow-x-auto no-scrollbar"
           role="tablist"
           onKeyDown={handleTablistKeyDown}
           aria-label={t('series.seasons')}
@@ -344,6 +348,28 @@ const EpisodeListContent = function EpisodeListContentComponent({
   )
 }
 
+/** Up and Down move through the episodes; from the season tabs to the current one and back. */
+function handleSwitcherKeyDown(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  const { currentTarget: menu, target } = event
+  const episodes = [...menu.querySelectorAll<HTMLElement>('[data-episode]')]
+  const index = episodes.findIndex((episode) => episode === target)
+  const current = menu.querySelector<HTMLElement>(
+    '[data-episode][aria-current]',
+  )
+  const next =
+    index === -1
+      ? (current ?? episodes.at(0))
+      : event.key === 'ArrowDown'
+        ? episodes.at(index + 1)
+        : index > 0
+          ? episodes[index - 1]
+          : menu.querySelector<HTMLElement>('[role=tab][aria-selected=true]')
+  event.preventDefault()
+  event.stopPropagation()
+  next?.focus()
+}
+
 export default function EpisodeSwitcher({
   currentEpisode,
   className,
@@ -400,6 +426,7 @@ export default function EpisodeSwitcher({
         align="start"
         sideOffset={8}
         className="w-72 p-0 overflow-clip"
+        onKeyDown={handleSwitcherKeyDown}
       >
         <SeasonSelector
           seasons={seasons}
@@ -420,6 +447,13 @@ export default function EpisodeSwitcher({
           ref={setEpisodeListElement}
           className="overflow-y-auto max-h-(--spacing-popup-max-height) px-1.5 pbe-1.5"
           role="tabpanel"
+          id="switcher-episodes"
+          aria-labelledby={
+            seasons.length > 1
+              ? `switcher-season-${selectedSeasonId}`
+              : undefined
+          }
+          aria-label={seasons.length > 1 ? undefined : t('series.episodes')}
         >
           <EpisodeListContent
             episodes={episodes}

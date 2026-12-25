@@ -1,7 +1,7 @@
 import type { RangeRules } from './segment-range'
 import { maxEndSeconds } from './segment-range'
 
-const TIME_TEXT_REGEX = /^-?[\d:.,eE+\- ]+$/
+const TIME_TEXT_REGEX = /^-?[\d:., ]*\d[\d:., ]*$/
 const TIME_MULTIPLIERS = [1, 60, 3600] as const
 
 /** Seconds from `83.5`, `1:23.5`, `1:01:23,5` or `1 01 23`; null for anything else. */

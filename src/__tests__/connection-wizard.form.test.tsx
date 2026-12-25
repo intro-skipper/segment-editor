@@ -360,7 +360,7 @@ describe('ConnectionWizard TanStack Form migration', () => {
 
     const finishExit = holdExitAnimation()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }))
 
     // Aborted while the dialog is still animating out, so a late response cannot land.
     await waitFor(() => {
@@ -393,7 +393,7 @@ describe('ConnectionWizard TanStack Form migration', () => {
     })
 
     holdExitAnimation()
-    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }))
+    fireEvent.click(screen.getByRole('button', { name: /^close$/i }))
     await waitFor(() => {
       expect(screen.getByRole('dialog').hasAttribute('data-closed')).toBe(true)
     })

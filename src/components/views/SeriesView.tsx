@@ -48,7 +48,7 @@ const SeasonTabs = function SeasonTabsComponent({
 
   return (
     <div
-      className="flex gap-2 md:gap-3 overflow-x-auto pbe-2 md:pbe-3 no-scrollbar relative z-10"
+      className="flex gap-2 md:gap-3 scroll-fade-end overflow-x-auto pbe-2 md:pbe-3 no-scrollbar relative z-10"
       role="tablist"
       onKeyDown={handleTablistKeyDown}
       aria-label={t('series.seasons')}
@@ -67,6 +67,7 @@ const SeasonTabs = function SeasonTabsComponent({
             variant={isSelected ? 'default' : 'secondary'}
             role="tab"
             aria-selected={isSelected}
+            id={`season-${season.Id}`}
             aria-controls="season-panel"
             tabIndex={isSelected ? 0 : -1}
             onClick={() => season.Id && onSeasonSelect(season.Id)}
@@ -305,7 +306,12 @@ export function SeriesView({
         onSeasonIntent={prefetchSeason}
       />
 
-      <div className="mbs-2 md:mbs-4" role="tabpanel" id="season-panel">
+      <div
+        className="mbs-2 md:mbs-4"
+        role="tabpanel"
+        id="season-panel"
+        aria-labelledby={`season-${resolvedSelectedSeasonId}`}
+      >
         {selectedSeason && series.Id && (
           <SeasonEpisodes
             key={selectedSeason.Id}

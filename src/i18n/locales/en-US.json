@@ -80,7 +80,18 @@
     "unreachable": "Server not reachable",
     "unreachableDescription": "{{address}} did not answer. Check that the server is running."
   },
+  "itemType": {
+    "Movie": "Movie",
+    "Series": "Series",
+    "MusicArtist": "Artist",
+    "MusicAlbum": "Album",
+    "Audio": "Track",
+    "Episode": "Episode",
+    "Video": "Video"
+  },
   "items": {
+    "previousPage": "Previous",
+    "nextPage": "Next",
     "filter": {
       "collection": "Collection",
       "selectCollection": "Select collection"
