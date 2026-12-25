@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest'
 import * as fc from 'fast-check'
-import { getScoreDisplay } from '@/services/jellyfin'
+import { getScoreDisplay } from '@/services/jellyfin/discovery'
 import { RecommendedServerInfoScore } from '@/types/jellyfin'
 
 // ─────────────────────────────────────────────────────────────────────────────

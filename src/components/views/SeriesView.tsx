@@ -43,15 +43,19 @@ const SeasonTabs = function SeasonTabsComponent({
   onSeasonSelect,
   onSeasonIntent,
 }: SeasonTabsProps) {
+  const { t } = useTranslation()
+
   return (
     <div
       className="flex gap-2 md:gap-3 overflow-x-auto pbe-2 md:pbe-3 no-scrollbar relative z-10"
       role="tablist"
-      aria-label="Seasons"
+      aria-label={t('series.seasons')}
     >
       {seasons.map((season, index) => {
         const isSelected = season.Id === selectedSeasonId
-        const label = season.Name ?? `Season ${season.IndexNumber ?? index + 1}`
+        const label =
+          season.Name ??
+          t('series.season', { number: season.IndexNumber ?? index + 1 })
 
         return (
           <Button
@@ -132,9 +136,10 @@ const EpisodeCard = function EpisodeCardComponent({
     ? Math.round(episode.RunTimeTicks / 600_000_000)
     : null
   const episodeName = episode.Name || episodeLabel
-  const ariaLabel = runtime
-    ? `${episodeLabel}: ${episodeName}, ${runtime} minutes`
-    : `${episodeLabel}: ${episodeName}`
+  const runtimeLabel = runtime && t('series.minutes', { count: runtime })
+  const ariaLabel = [`${episodeLabel}: ${episodeName}`, runtimeLabel]
+    .filter(Boolean)
+    .join(', ')
   const selectEpisode = () => {
     onEpisodeClick(episodeId)
   }
@@ -165,7 +170,7 @@ const EpisodeCard = function EpisodeCardComponent({
         </p>
         <p className="text-fluid-body truncate mbs-0.5 md:mbs-1 text-muted-foreground tabular-nums">
           {episode.Name ? episodeLabel : t('series.episode')}
-          {runtime && ` · ${runtime} min`}
+          {runtimeLabel && ` · ${runtimeLabel}`}
         </p>
         <EpisodeSegmentTimeline
           episodeId={episodeId}

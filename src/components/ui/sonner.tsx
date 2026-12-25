@@ -44,16 +44,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
       offset={TOAST_OFFSET}
       mobileOffset={TOAST_OFFSET}
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
+        success: <CircleCheckIcon className="size-4 text-success" />,
         info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
+        warning: <TriangleAlertIcon className="size-4 text-warning" />,
+        error: <OctagonXIcon className="size-4 text-destructive" />,
         loading: <LoaderIcon className="size-4" aria-hidden="true" />,
       }}
       style={
         // SAFETY: CSSProperties declares no index signature for custom
         // properties, but React forwards `--*` keys to the DOM untouched.
         {
+          // Above dialogs, below menus.
+          zIndex: 55,
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border':

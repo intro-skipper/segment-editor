@@ -327,7 +327,7 @@ describe('FilterView', () => {
 
     const { rerender } = render(<FilterView />)
 
-    expect(screen.getByText('Loading media items')).toBeTruthy()
+    expect(screen.getByText('accessibility.loading')).toBeTruthy()
 
     setCollectionsQuery({
       data: undefined,

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { useTranslation } from 'react-i18next'
 import { ChevronRight } from 'lucide-react'
@@ -18,20 +19,11 @@ interface NextEpisodeArrowProps {
   target: BaseItemDto | null
   label: string
   onSelect: (episodeId: string) => void
-  onIntent: (episodeId: string) => void
 }
 
-function NextEpisodeArrow({
-  target,
-  label,
-  onSelect,
-  onIntent,
-}: NextEpisodeArrowProps) {
+function NextEpisodeArrow({ target, label, onSelect }: NextEpisodeArrowProps) {
   const targetId = target?.Id
   const targetLabel = formatEpisodeLabel(target)
-  const intent = () => {
-    if (targetId) onIntent(targetId)
-  }
 
   return (
     <Button
@@ -41,8 +33,6 @@ function NextEpisodeArrow({
       onClick={() => {
         if (targetId) onSelect(targetId)
       }}
-      onPointerEnter={intent}
-      onFocus={intent}
       className="size-11"
       aria-label={targetLabel ? `${label}: ${targetLabel}` : label}
       title={`${targetLabel ?? label} (${NEXT_HOTKEY_DISPLAY})`}
@@ -75,6 +65,12 @@ export default function EpisodeNavigation({
   const previous = adjacent?.previous ?? null
   const next = adjacent?.next ?? null
 
+  // A sweep through a season waits for the next episode every time.
+  const nextId = next?.Id
+  useEffect(() => {
+    if (nextId) preloadEpisode(nextId)
+  }, [nextId, preloadEpisode])
+
   useHotkey(EPISODE_HOTKEYS.previousEpisode, () => {
     if (previous?.Id) goToEpisode(previous.Id)
   })
@@ -91,7 +87,6 @@ export default function EpisodeNavigation({
         target={next}
         label={t('player.nextEpisode', 'Next episode')}
         onSelect={goToEpisode}
-        onIntent={preloadEpisode}
       />
     </div>
   )

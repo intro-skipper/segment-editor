@@ -9,7 +9,7 @@
  */
 
 import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 import FilterView from '@/components/filter/FilterView'
 import { FeatureErrorBoundary } from '@/components/ui/feature-error-boundary'
@@ -25,8 +25,11 @@ import { useSessionStore } from '@/stores/session-store'
 
 /** URL search params schema for the index route */
 const indexSearchSchema = z.object({
-  page: z.coerce.number().positive().int().optional().catch(1),
-  search: z.string().optional().catch(undefined),
+  page: z.catch(
+    z.optional(z.coerce.number().check(z.positive(), z.multipleOf(1))),
+    1,
+  ),
+  search: z.catch(z.optional(z.string()), undefined),
 })
 
 /** Loading skeleton for the index page. */

@@ -79,7 +79,6 @@ function SegmentListRow({
   return (
     <div
       style={SEGMENT_VIRTUALIZATION_STYLE}
-      className="scroll-mbe-20 scroll-mbs-24"
       data-active={isActive || undefined}
     >
       <SegmentSlider
@@ -181,7 +180,18 @@ function useRenderPlayerEditor({
 
   const { engine, videoRef } = usePlaybackSession({ item: playbackItem })
 
-  const runtimeSeconds = ticksToSeconds(playbackItem.RunTimeTicks) || 0
+  const mediaDuration = React.useSyncExternalStore(
+    engine.playhead.subscribe,
+    () => engine.playhead.getTimeline().duration,
+  )
+  const itemRuntime = ticksToSeconds(playbackItem.RunTimeTicks) || 0
+  // Jellyfin's runtime can be stale, as after a file was replaced.
+  const runtimeSeconds =
+    Number.isFinite(mediaDuration) &&
+    mediaDuration > 0 &&
+    Math.abs(mediaDuration - itemRuntime) > 1
+      ? mediaDuration
+      : itemRuntime
   const frameStepSeconds = resolveFrameStepSeconds(playbackItem)
 
   // Destructured so handlers close over the commands, which keep their
@@ -192,6 +202,7 @@ function useRenderPlayerEditor({
     isLoading,
     isDirty,
     isSaving,
+    canUndo,
     create,
     update,
     remove,
@@ -201,6 +212,7 @@ function useRenderPlayerEditor({
     save,
     discard,
     undo,
+    redo,
   } = useSegmentEditSession(item.Id ?? '', {
     enabled: fetchSegments && !!item.Id,
     rules: { runtimeSeconds, frameStepSeconds },
@@ -407,6 +419,15 @@ function useRenderPlayerEditor({
 
   // In a text field, the browser's own undo runs.
   useHotkey('Mod+Z', undo, { ignoreInputs: true })
+  useHotkey('Mod+Shift+Z', redo, { ignoreInputs: true })
+  useHotkey('Mod+Y', redo, { ignoreInputs: true })
+
+  const seekToActive = (boundary: 'startSeconds' | 'endSeconds') => {
+    const segment = elementAt(editingSegments, activeIndex)
+    if (segment) handlePlayerTimestamp(segment[boundary])
+  }
+  useHotkey('Shift+E', () => seekToActive('startSeconds'))
+  useHotkey('Shift+F', () => seekToActive('endSeconds'))
 
   useHotkey('[', () => {
     step(-1)
@@ -538,7 +559,9 @@ function useRenderPlayerEditor({
         <EditorActionBar
           isDirty={isDirty}
           isSaving={isSaving}
+          canUndo={canUndo}
           segmentCount={editingSegments.length}
+          onUndo={undo}
           onDiscard={handleDiscard}
           onPaste={handlePasteFromClipboard}
           onSave={() => void save()}

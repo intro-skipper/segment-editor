@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 import { parseFrameRate } from './time-utils'
 import { DEFAULT_FRAME_STEP } from './constants'
@@ -13,10 +13,10 @@ const FRAME_RATE_FIELDS: ReadonlyArray<FrameRateField> = [
 ]
 
 /** A frame rate as servers report it: a number, or a rational string. */
-const FrameRateValueSchema = z
-  .union([z.string(), z.number()])
-  .optional()
-  .catch(undefined)
+const FrameRateValueSchema = z.catch(
+  z.optional(z.union([z.string(), z.number()])),
+  undefined,
+)
 
 /**
  * The frame-rate fields this module reads. `FrameRate` is absent from the SDK's

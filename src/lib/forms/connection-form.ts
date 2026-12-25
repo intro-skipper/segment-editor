@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 import type { AuthMethod } from '@/stores/api-store'
 import type { AuthCredentials } from '@/services/jellyfin'
@@ -23,29 +23,27 @@ export const CONNECTION_WIZARD_DEFAULT_VALUES: ConnectionWizardFormValues = {
 
 const ConnectionAddressFieldSchema = z
   .string()
-  .trim()
-  .min(1, 'Please enter a server address')
+  .check(z.trim(), z.minLength(1, 'Please enter a server address'))
 
 const ConnectionSelectedServerFieldSchema = z
   .string()
-  .trim()
-  .min(1, 'Please select a server')
+  .check(z.trim(), z.minLength(1, 'Please select a server'))
 
 const ConnectionApiKeyFieldSchema = z
   .string()
-  .trim()
-  .min(1, 'API key is required')
+  .check(z.trim(), z.minLength(1, 'API key is required'))
 
 const ConnectionUsernameFieldSchema = z
   .string()
-  .trim()
-  .min(1, 'Username is required')
+  .check(z.trim(), z.minLength(1, 'Username is required'))
 
 const ConnectionPasswordFieldSchema = z
   .string()
-  .refine(
-    (value) => value === '' || value.trim().length > 0,
-    'Password cannot be only whitespace',
+  .check(
+    z.refine(
+      (value) => value === '' || value.trim().length > 0,
+      'Password cannot be only whitespace',
+    ),
   )
 
 const ConnectionWizardSchema = z.object({
@@ -58,7 +56,7 @@ const ConnectionWizardSchema = z.object({
 })
 
 function appendFieldIssues(
-  ctx: z.RefinementCtx,
+  ctx: z.core.$RefinementCtx,
   field: keyof ConnectionWizardFormValues,
   issues: Array<{ message: string }>,
 ) {
@@ -71,17 +69,17 @@ function appendFieldIssues(
   }
 }
 
-export const ConnectionDiscoverSchema = ConnectionWizardSchema.superRefine(
-  (value, ctx) => {
+export const ConnectionDiscoverSchema = ConnectionWizardSchema.check(
+  z.superRefine((value, ctx) => {
     const result = ConnectionAddressFieldSchema.safeParse(value.address)
     if (result.success) return
 
     appendFieldIssues(ctx, 'address', result.error.issues)
-  },
+  }),
 )
 
-export const ConnectionAuthSchema = ConnectionWizardSchema.superRefine(
-  (value, ctx) => {
+export const ConnectionAuthSchema = ConnectionWizardSchema.check(
+  z.superRefine((value, ctx) => {
     const selectedServerResult = ConnectionSelectedServerFieldSchema.safeParse(
       value.selectedServerAddress,
     )
@@ -114,7 +112,7 @@ export const ConnectionAuthSchema = ConnectionWizardSchema.superRefine(
     if (!passwordResult.success) {
       appendFieldIssues(ctx, 'password', passwordResult.error.issues)
     }
-  },
+  }),
 )
 
 export function buildCredentialsFromForm(

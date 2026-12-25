@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { itemsQueryOptions, seriesQueryOptions } from '@/services/items/queries'
 import { useQueryIdentity } from '@/hooks/queries/query-identity'
@@ -10,6 +11,7 @@ import { FeatureErrorBoundary } from '@/components/ui/feature-error-boundary'
 const routeApi = getRouteApi('/series/$itemId')
 
 export function SeriesPage() {
+  const { t } = useTranslation()
   const { itemId } = routeApi.useParams()
   const identity = useQueryIdentity()
   const { seasonId } = routeApi.useSearch()
@@ -30,7 +32,7 @@ export function SeriesPage() {
   }
 
   if (!series) {
-    return <RouteErrorFallback message="Series not found" />
+    return <RouteErrorFallback message={t('items.notFound')} />
   }
 
   if (seasons.length === 0) {

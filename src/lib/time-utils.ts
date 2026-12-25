@@ -102,11 +102,11 @@ export function formatTime(timeInSeconds: number): string {
  * @returns Human-readable time string
  */
 export function formatReadableTime(timeInSeconds: number): string {
-  const time = clampToTimeRange(timeInSeconds)
+  const time = Math.round(clampToTimeRange(timeInSeconds) * 10) / 10
 
   const hours = Math.floor(time / 3600)
   const minutes = Math.floor((time % 3600) / 60)
-  const seconds = Math.floor(time % 60)
+  const seconds = Number((time % 60).toFixed(1))
 
   const parts = [
     hours > 0 ? `${hours}h` : null,

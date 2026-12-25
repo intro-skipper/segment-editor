@@ -14,7 +14,7 @@ import type {
   Segment,
   TimestampUpdate,
 } from '@/types/segment'
-import { getBestImageUrl } from '@/services/video/api'
+import { getPosterUrl } from '@/services/items/images'
 import { useBlobUrl } from '@/hooks/useBlobUrl'
 import { usePlayerKeyboard } from '@/hooks/use-player-keyboard'
 
@@ -81,13 +81,16 @@ export function Player({
     engine.playhead.setSegments(segments)
   }, [engine, segments])
 
-  const posterUrl = useBlobUrl(getBestImageUrl(item, 900, 506) ?? null)
+  const posterUrl = useBlobUrl(getPosterUrl(item) ?? null)
 
   // From the item, not the engine: the <track>s must exist before the engine
   // loads it and shows the selected one.
   const nativeCaptionTracks = buildNativeCaptionTracks(item)
 
+  const isAudio = item.Type === 'Audio'
+
   const toggleFullscreen = () => {
+    if (isAudio) return
     const container = containerRef.current
     if (!container) return
 
@@ -152,14 +155,16 @@ export function Player({
       video={{
         posterUrl,
         captionTracks: nativeCaptionTracks,
+        isAudio,
         onInteraction: handleVideoInteraction,
       }}
       timelineScrubber={<TimelineScrubber item={item} segments={segments} />}
       controls={
         <PlayerControls
           display={{
-            onToggleFullscreen: toggleFullscreen,
-            portalContainer: containerRef,
+            onToggleFullscreen: isAudio ? undefined : toggleFullscreen,
+            // Inline, the pinned player would trap its menus below the action bar.
+            portalContainer: isFullscreen ? containerRef : undefined,
             ...(isFullscreen
               ? {
                   mode: 'fullscreen',

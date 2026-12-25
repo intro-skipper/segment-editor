@@ -93,6 +93,9 @@ const router = createRouter({
   history: history,
   context: routerContext,
   defaultPreload: 'intent',
+  // The first page shows its skeleton at once, as nothing else is on screen.
+  defaultPendingMs: 0,
+  defaultPendingMinMs: 0,
   scrollRestoration: true,
   defaultStructuralSharing: true,
   // Route loaders delegate data freshness to TanStack Query via ensureQueryData.
@@ -138,6 +141,10 @@ const router = createRouter({
         },
       }
     : undefined,
+})
+const stopWaitingForFirstPage = router.subscribe('onResolved', () => {
+  stopWaitingForFirstPage()
+  router.update({ ...router.options, defaultPendingMs: 200 })
 })
 dropPreviousIdentities(queryClient, () => void router.invalidate())
 

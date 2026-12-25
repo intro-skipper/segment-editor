@@ -1,4 +1,4 @@
-import type { BaseItemDto, ImageType } from '@/types/jellyfin'
+import type { BaseItemDto } from '@/types/jellyfin'
 import type {
   AudioStreamInfo,
   MediaSourceInfo,
@@ -35,17 +35,6 @@ interface PlaybackConfig {
   strategy: PlaybackStrategy
   url: string
   startTime?: number
-}
-
-interface ImageUrlOptions {
-  itemId: string
-  imageType?: ImageType
-  maxWidth?: number
-  maxHeight?: number
-  quality?: number
-  tag?: string
-  fillWidth?: number
-  fillHeight?: number
 }
 
 function buildUrl(endpoint: string, query: URLSearchParams): string {
@@ -159,127 +148,6 @@ export function getSubtitleUrl(
     `Videos/${itemId}/${mediaSourceId}/Subtitles/${streamIndex}/0/Stream.${format}`,
     new URLSearchParams({ DeviceId: getDeviceId() }),
   )
-}
-
-function getImageUrl(options: ImageUrlOptions): string {
-  const {
-    itemId,
-    imageType = 'Primary',
-    maxWidth,
-    maxHeight,
-    quality = 90,
-    tag,
-    fillWidth,
-    fillHeight,
-  } = options
-
-  const query = new URLSearchParams({ quality: String(quality) })
-  if (maxWidth != null) query.set('maxWidth', String(maxWidth))
-  if (maxHeight != null) query.set('maxHeight', String(maxHeight))
-  if (fillWidth != null) query.set('fillWidth', String(fillWidth))
-  if (fillHeight != null) query.set('fillHeight', String(fillHeight))
-  if (tag) query.set('tag', tag)
-
-  return buildUrl(`Items/${itemId}/Images/${imageType}`, query)
-}
-
-type ImageCandidate = { itemId: string; imageType: ImageType; tag?: string }
-
-const IMAGE_URL_CACHE_MAX_SIZE = 2000
-const imageUrlCache = new Map<string, string | null>()
-
-function setImageUrlCache(cacheKey: string, value: string | null): void {
-  if (imageUrlCache.has(cacheKey)) {
-    imageUrlCache.delete(cacheKey)
-  } else if (imageUrlCache.size >= IMAGE_URL_CACHE_MAX_SIZE) {
-    const firstKey = imageUrlCache.keys().next().value!
-    imageUrlCache.delete(firstKey)
-  }
-
-  imageUrlCache.set(cacheKey, value)
-}
-
-function getImageCacheKey(
-  item: BaseItemDto,
-  maxWidth?: number,
-  maxHeight?: number,
-): string {
-  return [
-    item.Id ?? '',
-    maxWidth ?? '',
-    maxHeight ?? '',
-    item.ImageTags?.Primary ?? '',
-    item.ImageTags?.Thumb ?? '',
-    item.BackdropImageTags?.[0] ?? '',
-    item.ParentThumbItemId ?? '',
-    item.SeriesId ?? '',
-    item.SeriesPrimaryImageTag ?? '',
-  ].join('|')
-}
-
-export function getBestImageUrl(
-  item: BaseItemDto,
-  maxWidth?: number,
-  maxHeight?: number,
-): string | undefined {
-  if (!item.Id) return undefined
-
-  const cacheKey = getImageCacheKey(item, maxWidth, maxHeight)
-  const cached = imageUrlCache.get(cacheKey)
-  if (cached !== undefined) {
-    return cached ?? undefined
-  }
-
-  const candidates: Array<ImageCandidate | null> = [
-    item.ImageTags?.Primary
-      ? { itemId: item.Id, imageType: 'Primary', tag: item.ImageTags.Primary }
-      : null,
-    item.BackdropImageTags?.[0]
-      ? {
-          itemId: item.Id,
-          imageType: 'Backdrop',
-          tag: item.BackdropImageTags[0],
-        }
-      : null,
-    item.ImageTags?.Thumb
-      ? { itemId: item.Id, imageType: 'Thumb', tag: item.ImageTags.Thumb }
-      : null,
-    item.ParentThumbItemId
-      ? { itemId: item.ParentThumbItemId, imageType: 'Thumb' }
-      : null,
-    item.SeriesId && item.SeriesPrimaryImageTag
-      ? {
-          itemId: item.SeriesId,
-          imageType: 'Primary',
-          tag: item.SeriesPrimaryImageTag,
-        }
-      : null,
-  ]
-
-  for (const c of candidates) {
-    if (c) {
-      const url = getImageUrl({
-        itemId: c.itemId,
-        imageType: c.imageType,
-        maxWidth,
-        maxHeight,
-        tag: c.tag,
-      })
-      if (url) {
-        setImageUrlCache(cacheKey, url)
-        return url
-      }
-    }
-  }
-
-  setImageUrlCache(cacheKey, null)
-  return undefined
-}
-
-export function getImageBlurhash(item: BaseItemDto): string | undefined {
-  const hashes = item.ImageBlurHashes?.Primary
-  if (!hashes) return undefined
-  return Object.values(hashes)[0] ?? undefined
 }
 
 export function extractMediaSourceInfo(

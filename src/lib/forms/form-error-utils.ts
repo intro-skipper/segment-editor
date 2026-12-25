@@ -1,14 +1,16 @@
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 /**
  * A nested collection of error nodes. TanStack Form keys them by field name,
  * but Standard Schema issues arrive as a plain list, so both shapes decode
  * here and `Object.values` reads either one.
  */
-const ErrorCollectionSchema = z
-  .union([z.array(z.unknown()), z.record(z.string(), z.unknown())])
-  .optional()
-  .catch(undefined)
+const ErrorCollectionSchema = z.catch(
+  z.optional(
+    z.union([z.array(z.unknown()), z.record(z.string(), z.unknown())]),
+  ),
+  undefined,
+)
 
 /**
  * One node of TanStack Form's error tree. Nested collections are decoded
@@ -17,7 +19,7 @@ const ErrorCollectionSchema = z
 const ValidationContainerSchema = z.object({
   fields: ErrorCollectionSchema,
   form: ErrorCollectionSchema,
-  message: z.string().optional().catch(undefined),
+  message: z.catch(z.optional(z.string()), undefined),
 })
 
 /**

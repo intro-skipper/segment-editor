@@ -121,17 +121,14 @@ describe('EpisodeNavigation', () => {
     expect(nextButton.hasAttribute('disabled')).toBe(true)
   })
 
-  it('navigates to the next episode on click and preloads it on hover', () => {
+  it('loads the next episode ahead and navigates to it on click', () => {
     render(<EpisodeNavigation currentEpisode={current} />)
 
-    const nextButton = screen.getByRole('button', {
-      name: 'Next episode: S1E3 Last',
-    })
-
-    fireEvent.pointerEnter(nextButton)
     expect(preloadRouteMock).toHaveBeenCalledWith(expectedRoute('ep-3'))
 
-    fireEvent.click(nextButton)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next episode: S1E3 Last' }),
+    )
     expect(navigateMock).toHaveBeenCalledWith(expectedRoute('ep-3'))
   })
 

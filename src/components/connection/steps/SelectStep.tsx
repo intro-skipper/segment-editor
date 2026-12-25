@@ -20,7 +20,7 @@ import type { RecommendedServerInfo } from '@/types/jellyfin'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { getScoreDisplay } from '@/services/jellyfin'
+import { getScoreDisplay } from '@/services/jellyfin/discovery'
 import { staggerDelay, STAGGER_SLOW } from '@/lib/animation-utils'
 
 interface SelectStepProps {

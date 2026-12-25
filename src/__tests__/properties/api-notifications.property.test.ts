@@ -92,7 +92,7 @@ describe('API Operation Notifications', () => {
           expect(toast.error).toHaveBeenCalledTimes(1)
           expect(toast.error).toHaveBeenCalledWith(message, {
             description,
-            duration: 4000, // default duration
+            duration: 10_000,
           })
 
           return true
@@ -152,7 +152,7 @@ describe('API Operation Notifications', () => {
           expect(toast.error).toHaveBeenCalledTimes(1)
           expect(toast.error).toHaveBeenCalledWith(message, {
             description,
-            duration: 4000,
+            duration: 10_000,
           })
 
           return true
@@ -190,7 +190,7 @@ describe('API Operation Notifications', () => {
           expect(toast[toastMethod]).toHaveBeenCalledTimes(1)
           expect(toast[toastMethod]).toHaveBeenCalledWith(message, {
             description: undefined,
-            duration: 4000,
+            duration: type === 'negative' ? 10_000 : 4000,
           })
 
           return true
@@ -203,7 +203,7 @@ describe('API Operation Notifications', () => {
   /**
    * Property: Default duration is applied when not specified
    * For any notification without explicit duration, the default
-   * duration of 4000ms SHALL be applied.
+   * duration of 4000ms SHALL be applied, or 10 s when it is negative.
    */
   it('applies default duration when not specified', async () => {
     await fc.assert(
@@ -228,7 +228,7 @@ describe('API Operation Notifications', () => {
                 : type
           const [, options] = vi.mocked(toast[toastMethod]).mock.calls[0]
 
-          expect(options?.duration).toBe(4000)
+          expect(options?.duration).toBe(type === 'negative' ? 10_000 : 4000)
 
           return true
         },

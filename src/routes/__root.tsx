@@ -1,5 +1,5 @@
 import { createRootRouteWithContext } from '@tanstack/react-router'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 // Initialize i18next
 import '../i18n/config'
@@ -13,7 +13,7 @@ interface MyRouterContext {
 }
 
 const rootSearchSchema = z.object({
-  collection: z.string().optional().catch(undefined),
+  collection: z.catch(z.optional(z.string()), undefined),
 })
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({

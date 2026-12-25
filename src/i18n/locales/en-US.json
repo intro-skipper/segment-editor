@@ -1,9 +1,8 @@
 {
   "accessibility": {
-    "copySegment": "Copy segment to clipboard",
     "deleteSegment": "Delete segment",
-    "seekToStart": "Seek to start time",
-    "seekToEnd": "Seek to end time",
+    "seekToStart": "Show start in player",
+    "seekToEnd": "Show end in player",
     "playPause": "Play or pause video",
     "skipToMain": "Skip to main content",
     "mainContent": "Main content",
@@ -46,10 +45,11 @@
       "system": "System",
       "dark": "Dark",
       "light": "Light",
-      "colorMode": "Color mode",
+      "colorMode": "Colors",
       "monochrome": "Monochrome",
       "color": "Color",
-      "monochromeDescription": "Disable artwork and accent colors"
+      "monochromeDescription": "Monochrome turns off artwork and accent colors",
+      "appearance": "Appearance"
     },
     "locale": {
       "auto": "Auto",
@@ -97,7 +97,8 @@
     "noItems": "No items found",
     "noMatches": "No results for “{{search}}”",
     "perPage": "Items per page",
-    "loadError": "Unable to load media items"
+    "loadError": "Unable to load media items",
+    "notFound": "Item not found"
   },
   "editor": {
     "videoVersion": "Video version",
@@ -154,7 +155,8 @@
     "copyFailed": "Clipboard access denied",
     "setStartTime": "Set start from player",
     "setEndTime": "Set end from player",
-    "delete": "Delete"
+    "delete": "Delete",
+    "moreActions": "More actions"
   },
   "segment": {
     "start": "Start",
@@ -171,12 +173,9 @@
     }
   },
   "validation": {
-    "startNotNumber": "Start time must be a valid number",
-    "endNotNumber": "End time must be a valid number",
-    "startNegative": "Start time cannot be negative",
-    "endNegative": "End time cannot be negative",
-    "startNotBeforeEnd": "Start time must be less than end time",
-    "endAfterMedia": "End time exceeds media duration"
+    "notATime": "Enter a time such as 1:23.5",
+    "negative": "A time cannot be negative",
+    "afterMedia": "Past the end of the media"
   },
   "close": "Close",
   "back": "Back",
@@ -276,11 +275,14 @@
     "changeSkipTime": "Change skip time",
     "setStartTime": "Set start time",
     "setEndTime": "Set end time",
+    "seekToStart": "Go to start time",
+    "seekToEnd": "Go to end time",
     "toggleMute": "Toggle mute",
     "toggleFullscreen": "Toggle fullscreen",
     "toggleSubtitles": "Toggle subtitles",
     "saveAll": "Save all",
     "undo": "Undo",
+    "redo": "Redo",
     "prevSegment": "Previous segment",
     "nextSegment": "Next segment",
     "prevEpisode": "Previous episode",
@@ -296,7 +298,12 @@
     "episodeLoadError": "Failed to load episodes",
     "episodes": "Episodes",
     "loadError": "Failed to load episodes",
-    "episode": "Episode"
+    "episode": "Episode",
+    "seasons": "Seasons",
+    "season": "Season {{number}}",
+    "specials": "Specials",
+    "episodeNumber": "Episode {{number}}",
+    "minutes": "{{count}} min"
   },
   "search": {
     "open": "Open search",
@@ -323,7 +330,27 @@
       "disabled": "Disabled - keep playback private",
       "description": "When enabled, Jellyfin can show Now Playing, save resume position, and mark media as played."
     },
-    "privacyPolicy": "Privacy Policy"
+    "privacyPolicy": "Privacy Policy",
+    "title": "Settings",
+    "description": "Preferences for this browser",
+    "server": {
+      "title": "Server connection",
+      "connected": "Connected",
+      "loggedInAs": "Logged in as {{name}}",
+      "change": "Change server",
+      "disconnect": "Disconnect"
+    },
+    "directPlay": {
+      "title": "Direct play compatibility",
+      "check": "Check compatibility",
+      "refresh": "Check again",
+      "checking": "Checking…",
+      "containers": "Supported containers",
+      "videoCodecs": "Video codecs",
+      "audioCodecs": "Audio codecs",
+      "supported": "Green: plays directly",
+      "transcoded": "Red: needs transcoding (HLS)"
+    }
   },
   "navigation": {
     "back": "Go back",
@@ -336,5 +363,15 @@
     "Recap": "Recap",
     "Commercial": "Commercial",
     "Unknown": "Unknown"
+  },
+  "music": {
+    "unknownAlbum": "Unknown album",
+    "unknownArtist": "Unknown artist",
+    "track": "Track {{number}}",
+    "trackCount_one": "{{count}} track",
+    "trackCount_other": "{{count}} tracks",
+    "noTracks": "No tracks found for this album",
+    "noAlbums": "No albums found for this artist",
+    "albumsBy": "Albums by {{name}}"
   }
 }

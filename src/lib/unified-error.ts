@@ -5,12 +5,10 @@
  * Tokens, API keys, and other sensitive data are never exposed in error messages.
  */
 
-import { z } from 'zod'
-
 import { lookup } from './utils'
 
 import type { ErrorInfo } from 'react'
-import type { ZodError } from 'zod'
+import type { $ZodError } from 'zod/v4/core'
 
 export const ErrorCodes = {
   API_UNAVAILABLE: 'API_UNAVAILABLE',
@@ -52,78 +50,12 @@ function sanitizeErrorMessage(message: string): string {
   return sanitized
 }
 
-// Error detection helpers
-const NETWORK_CODES = new Set([
-  'ECONNRESET',
-  'ENOTFOUND',
-  'ETIMEDOUT',
-  'ERR_NETWORK',
-])
-
-/**
- * The diagnostic fields HTTP clients and the platform attach to thrown values.
- * Every field falls back to undefined so one off-type field cannot discard the
- * others. Decoding is not free, so the entry points below decode once and
- * thread the result through every predicate.
- */
-const ThrownErrorSchema = z.object({
-  code: z.string().optional().catch(undefined),
-  status: z.number().optional().catch(undefined),
-  response: z
-    .object({ status: z.number().optional().catch(undefined) })
-    .optional()
-    .catch(undefined),
-})
-
-type ThrownError = z.infer<typeof ThrownErrorSchema>
-
-/** A caught value carrying none of the fields we know how to read. */
-const OPAQUE_THROWN: ThrownError = {}
-
-/** Decodes a caught value into the error fields this module understands. */
-const parseThrown = (cause: unknown): ThrownError => {
-  const parsed = ThrownErrorSchema.safeParse(cause)
-  return parsed.success ? parsed.data : OPAQUE_THROWN
-}
-
-/** Axios reports the status on a nested response; fetch wrappers hoist it. */
-const getStatus = (thrown: ThrownError): number | undefined =>
-  thrown.response?.status ?? thrown.status
-
-const isAborted = (cause: unknown, thrown: ThrownError): boolean =>
-  (cause instanceof DOMException && cause.name === 'AbortError') ||
-  thrown.code === 'ERR_CANCELED' ||
-  thrown.code === ErrorCodes.CANCELLED
-
-const isTimeout = (thrown: ThrownError): boolean =>
-  thrown.code === 'ECONNABORTED'
-
-const isNetwork = (thrown: ThrownError): boolean =>
-  thrown.code !== undefined && NETWORK_CODES.has(thrown.code)
-
-const isRecoverable = (cause: unknown, thrown: ThrownError): boolean => {
-  if (isAborted(cause, thrown)) return false
-
-  const status = getStatus(thrown)
-  if (status !== undefined) return status >= 500 || status === 429
-
-  if (
-    thrown.code === ErrorCodes.TIMEOUT ||
-    thrown.code === ErrorCodes.NETWORK_ERROR
-  ) {
-    return true
-  }
-
-  if (isTimeout(thrown) || isNetwork(thrown)) return true
-
-  return cause instanceof AppError && cause.recoverable
-}
-
 export const isAbortError = (cause: unknown): boolean =>
-  isAborted(cause, parseThrown(cause))
+  (cause instanceof DOMException && cause.name === 'AbortError') ||
+  (cause instanceof AppError && cause.code === ErrorCodes.CANCELLED)
 
 export const isRecoverableError = (cause: unknown): boolean =>
-  isRecoverable(cause, parseThrown(cause))
+  cause instanceof AppError && cause.recoverable
 
 // HTTP status mapping
 const STATUS_MAP = {
@@ -171,11 +103,7 @@ export class AppError extends Error {
   static from(cause: unknown, context?: string): AppError {
     if (cause instanceof AppError) return cause
 
-    // Decoded once here and threaded through every check below; `from` runs on
-    // every retry decision, so a parse per predicate is not affordable.
-    const thrown = parseThrown(cause)
-
-    if (isAborted(cause, thrown))
+    if (isAbortError(cause))
       return new AppError(
         'Request cancelled',
         ErrorCodes.CANCELLED,
@@ -183,32 +111,13 @@ export class AppError extends Error {
         undefined,
         cause,
       )
-    if (isTimeout(thrown))
-      return new AppError(
-        'Request timed out',
-        ErrorCodes.TIMEOUT,
-        true,
-        undefined,
-        cause,
-      )
-    if (isNetwork(thrown))
-      return new AppError(
-        'Network connection failed',
-        ErrorCodes.NETWORK_ERROR,
-        true,
-        undefined,
-        cause,
-      )
-
-    const status = getStatus(thrown)
-    if (status !== undefined) return AppError.fromStatus(status, cause)
 
     // Security: Sanitize error message to prevent credential leakage
     const msg = getErrorMessage(cause)
     return new AppError(
       context ? `${context}: ${msg}` : msg,
       ErrorCodes.UNKNOWN,
-      isRecoverable(cause, thrown),
+      false,
       undefined,
       cause,
     )
@@ -324,7 +233,7 @@ export function logError(
 }
 
 /** Logs validation warnings for API responses with context. */
-export function logValidationWarning(context: string, error: ZodError): void {
+export function logValidationWarning(context: string, error: $ZodError): void {
   console.warn(`[${context}] Validation warning:`, {
     issues: error.issues.map((i) => ({
       path: i.path.join('.'),

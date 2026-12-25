@@ -31,11 +31,13 @@ const findBestServerMock = vi.hoisted(() => vi.fn())
 const storeAuthResultMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/services/jellyfin', () => ({
-  authenticate: authenticateMock,
+  storeAuthResult: storeAuthResultMock,
+}))
+vi.mock('@/services/jellyfin/auth', () => ({ authenticate: authenticateMock }))
+vi.mock('@/services/jellyfin/discovery', () => ({
   discoverServers: discoverServersMock,
   findBestServer: findBestServerMock,
   getScoreDisplay: () => ({ label: 'Great', variant: 'success' as const }),
-  storeAuthResult: storeAuthResultMock,
 }))
 
 interface HarnessProps {

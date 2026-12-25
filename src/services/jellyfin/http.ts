@@ -1,9 +1,9 @@
 import { AppError, ErrorCodes, isAbortError } from '@/lib/unified-error'
+import { getClientIdentity } from './core'
 import { isValidEndpoint } from './security'
+import type { JellyfinServer } from './types'
 
-export interface JellyfinFetchOptions {
-  baseUrl: string
-  accessToken?: string
+export interface JellyfinFetchOptions extends JellyfinServer {
   headers?: Record<string, string>
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   endpoint: string
@@ -16,6 +16,21 @@ export interface JellyfinFetchOptions {
 
 interface RequestOptions extends JellyfinFetchOptions {
   expectJson: boolean
+}
+
+/** Jellyfin refuses a login, and names a session wrongly, without the client and device. */
+function authorizationHeader(accessToken: string): string {
+  const { clientInfo, deviceInfo } = getClientIdentity()
+  const fields = {
+    Client: clientInfo.name,
+    Device: deviceInfo.name,
+    DeviceId: deviceInfo.id,
+    Version: clientInfo.version,
+    Token: accessToken,
+  }
+  return `MediaBrowser ${Object.entries(fields)
+    .map(([key, value]) => `${key}="${encodeURIComponent(value)}"`)
+    .join(', ')}`
 }
 
 const trimSlashes = (value: string): string => value.replace(/^\/+|\/+$/g, '')
@@ -118,9 +133,10 @@ async function jellyfinRequest<T>(options: RequestOptions): Promise<T> {
   const requestSignal = createRequestSignal(signal, timeout)
 
   try {
-    const headers: Record<string, string> = { ...options.headers }
-    if (accessToken)
-      headers.Authorization = `MediaBrowser Token="${accessToken}"`
+    const headers: Record<string, string> = {
+      ...options.headers,
+      Authorization: authorizationHeader(accessToken),
+    }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
 
     const response = await fetch(

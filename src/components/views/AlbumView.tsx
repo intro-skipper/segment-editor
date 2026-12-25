@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { Music, Play } from 'lucide-react'
 
 import type { BaseItemDto } from '@/types/jellyfin'
@@ -25,9 +26,11 @@ const TrackRow = function TrackRowComponent({
   index,
   onTrackSelect,
 }: TrackRowProps) {
+  const { t } = useTranslation()
   const trackNumber = track.IndexNumber ?? index
+  const trackName = track.Name || t('music.track', { number: trackNumber })
   const duration = track.RunTimeTicks
-    ? formatReadableTime(ticksToSeconds(track.RunTimeTicks))
+    ? formatReadableTime(Math.floor(ticksToSeconds(track.RunTimeTicks)))
     : '--:--'
 
   const handleSelectTrack = () => {
@@ -37,7 +40,7 @@ const TrackRow = function TrackRowComponent({
   return (
     <InteractiveCard
       onClick={handleSelectTrack}
-      aria-label={`Play track ${trackNumber}: ${track.Name || `Track ${trackNumber}`}, duration ${duration}`}
+      aria-label={`${trackNumber}. ${trackName}, ${duration}`}
     >
       <div
         className="w-8 text-center text-muted-foreground tabular-nums"
@@ -48,15 +51,10 @@ const TrackRow = function TrackRowComponent({
       </div>
 
       <div className="flex-grow min-w-0">
-        <p className="text-sm font-medium truncate">
-          {track.Name || `Track ${trackNumber}`}
-        </p>
+        <p className="text-sm font-medium truncate">{trackName}</p>
       </div>
 
-      <div
-        className="text-sm text-muted-foreground tabular-nums"
-        aria-label={`Duration: ${duration}`}
-      >
+      <div className="text-sm text-muted-foreground tabular-nums">
         {duration}
       </div>
     </InteractiveCard>
@@ -64,10 +62,12 @@ const TrackRow = function TrackRowComponent({
 }
 
 export function AlbumView({ album, tracks }: AlbumViewProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate({ from: '/album/$itemId' })
 
-  const albumName = album.Name || 'Unknown Album'
-  const artistName = album.AlbumArtist || album.Artists?.[0] || 'Unknown Artist'
+  const trackCount = t('music.trackCount', { count: tracks.length })
+  const artistName =
+    album.AlbumArtist || album.Artists?.[0] || t('music.unknownArtist')
   const handleTrackClick = (trackId: string) => {
     void navigate({
       to: '/player/$itemId',
@@ -92,21 +92,17 @@ export function AlbumView({ album, tracks }: AlbumViewProps) {
           <p className="text-fluid-body font-medium text-foreground break-words">
             {artistName}
           </p>
-          {album.ProductionYear && (
-            <p className="text-sm text-muted-foreground mbs-1">
-              {album.ProductionYear} • {tracks.length} tracks
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground mbs-1">
+            {album.ProductionYear && `${album.ProductionYear} · `}
+            {trackCount}
+          </p>
         </div>
       </div>
 
       {tracks.length === 0 ? (
-        <EmptyState icon={<Music />} message="No tracks found for this album" />
+        <EmptyState icon={<Music />} message={t('music.noTracks')} />
       ) : (
-        <ul
-          className="flex flex-col gap-2 md:gap-3"
-          aria-label={`${tracks.length} tracks in ${albumName}`}
-        >
+        <ul className="flex flex-col gap-2 md:gap-3" aria-label={trackCount}>
           {tracks.map((track, index) => (
             <li
               key={track.Id}

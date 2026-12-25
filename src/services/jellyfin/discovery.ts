@@ -4,7 +4,7 @@
  * @module services/jellyfin/discovery
  */
 
-import { getJellyfinClient, isAborted } from './core'
+import { getClientIdentity, isAborted } from './core'
 import { normalizeServerAddress } from './security'
 import { RecommendedServerInfoScore } from '@/types/jellyfin'
 import type { ApiOptions } from './types'
@@ -43,11 +43,14 @@ export async function discoverServers(
     return { servers: [], error: 'Discovery cancelled' }
 
   try {
-    const servers =
-      await getJellyfinClient().discovery.getRecommendedServerCandidates(
-        trimmed,
-        options?.minimumScore ?? RecommendedServerInfoScore.BAD,
-      )
+    // Only the setup needs the SDK, so it stays out of the entry script.
+    const { Jellyfin } = await import('@jellyfin/sdk')
+    const servers = await new Jellyfin(
+      getClientIdentity(),
+    ).discovery.getRecommendedServerCandidates(
+      trimmed,
+      options?.minimumScore ?? RecommendedServerInfoScore.BAD,
+    )
 
     return isAborted(options?.signal)
       ? { servers: [], error: 'Discovery cancelled' }

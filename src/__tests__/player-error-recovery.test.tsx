@@ -88,7 +88,7 @@ describe('HLS error recovery', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to the recovery timer when no fragment buffers', async () => {
+  it('offers Retry when no fragment buffers in time', async () => {
     const { engine, hls } = await playHls()
     vi.useFakeTimers()
 
@@ -97,7 +97,7 @@ describe('HLS error recovery', () => {
 
     vi.advanceTimersByTime(2100)
 
-    expect(engine.getSnapshot().status).toEqual({ kind: 'ready' })
+    expect(engine.getSnapshot().status.kind).toBe('failed')
   })
 
   it('keeps unknown fatal errors recoverable and rebuilds hls.js at the current position on retry', async () => {
@@ -164,13 +164,10 @@ describe('HLS error recovery', () => {
     vi.useFakeTimers()
 
     hls.emit(FakeHls.Events.ERROR, fatalMediaError)
-    // The blind fallback timer clears the visible error, but it is not a
-    // success signal: the swap window stays armed until playback genuinely
-    // progresses.
     vi.advanceTimersByTime(2100)
-    expect(engine.getSnapshot().status).toEqual({ kind: 'ready' })
 
     hls.emit(FakeHls.Events.FRAG_BUFFERED)
+    expect(engine.getSnapshot().status).toEqual({ kind: 'ready' })
     hls.emit(FakeHls.Events.ERROR, fatalMediaError)
 
     expect(hls.swapAudioCodecCalls).toBe(0)

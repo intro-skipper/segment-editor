@@ -67,11 +67,14 @@ const EpisodeItem = function EpisodeItemComponent({
   onSelect,
   onIntent,
 }: EpisodeItemProps) {
+  const { t } = useTranslation()
   const episodeNum = episode.IndexNumber ?? index + 1
   const runtime = episode.RunTimeTicks
     ? Math.round(episode.RunTimeTicks / TICKS_TO_MINUTES)
     : null
-  const episodeName = episode.Name || `Episode ${episodeNum}`
+  const runtimeLabel = runtime && t('series.minutes', { count: runtime })
+  const episodeName =
+    episode.Name || t('series.episodeNumber', { number: episodeNum })
 
   const selectEpisode = () => {
     if (episode.Id) onSelect(episode.Id)
@@ -95,7 +98,9 @@ const EpisodeItem = function EpisodeItemComponent({
         if (episode.Id) onIntent(episode.Id)
       }}
       aria-current={isActive ? 'true' : undefined}
-      aria-label={`Episode ${episodeNum}: ${episodeName}${runtime ? `, ${runtime} minutes` : ''}${isActive ? ', currently playing' : ''}`}
+      aria-label={[`${episodeNum}. ${episodeName}`, runtimeLabel]
+        .filter(Boolean)
+        .join(', ')}
     >
       <span
         className={cn(
@@ -118,9 +123,9 @@ const EpisodeItem = function EpisodeItemComponent({
         >
           {episodeName}
         </p>
-        {runtime && (
+        {runtimeLabel && (
           <p className="text-xs text-muted-foreground mbs-0.5 tabular-nums">
-            {runtime} min
+            {runtimeLabel}
           </p>
         )}
       </div>
@@ -149,14 +154,15 @@ const SeasonButton = function SeasonButtonComponent({
   isSelected,
   onSeasonSelect,
 }: SeasonButtonProps) {
+  const { t } = useTranslation()
   const selectSeason = () => {
     if (season.Id) onSeasonSelect(season.Id)
   }
 
   const label = isSpecialSeason(season) ? 'SP' : `S${season.IndexNumber ?? '?'}`
   const fullLabel = isSpecialSeason(season)
-    ? 'Specials'
-    : `Season ${season.IndexNumber ?? '?'}`
+    ? t('series.specials')
+    : t('series.season', { number: season.IndexNumber ?? '?' })
 
   return (
     <Button
@@ -185,6 +191,7 @@ const SeasonSelector = function SeasonSelectorComponent({
   selectedSeasonId,
   onSeasonSelect,
 }: SeasonSelectorProps) {
+  const { t } = useTranslation()
   if (seasons.length <= 1) return null
 
   return (
@@ -193,7 +200,7 @@ const SeasonSelector = function SeasonSelectorComponent({
         <div
           className="flex gap-1.5 px-2 pbe-2 overflow-x-auto no-scrollbar"
           role="tablist"
-          aria-label="Select season"
+          aria-label={t('series.seasons')}
         >
           {seasons.map((season) => {
             const isSelected = season.Id === selectedSeasonId
@@ -251,7 +258,7 @@ const EpisodeListContent = function EpisodeListContentComponent({
         aria-live="polite"
         aria-busy="true"
       >
-        <span className="sr-only">Loading episodes</span>
+        <span className="sr-only">{t('accessibility.loading')}</span>
         {['skeleton-1', 'skeleton-2', 'skeleton-3', 'skeleton-4'].map(
           (skeletonId, index) => (
             <EpisodeItemSkeleton key={skeletonId} index={index} />
@@ -283,7 +290,7 @@ const EpisodeListContent = function EpisodeListContentComponent({
   if (shouldVirtualize) {
     return (
       <div
-        aria-label="Episodes"
+        aria-label={t('series.episodes')}
         style={{
           height: totalVirtualHeight,
           position: 'relative',
@@ -319,7 +326,7 @@ const EpisodeListContent = function EpisodeListContentComponent({
   }
 
   return (
-    <div className="flex flex-col gap-0.5" aria-label="Episodes">
+    <div className="flex flex-col gap-0.5" aria-label={t('series.episodes')}>
       {episodes.map((episode, index) => (
         <EpisodeItem
           key={episode.Id}

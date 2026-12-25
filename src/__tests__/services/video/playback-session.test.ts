@@ -7,6 +7,7 @@ import {
   stopPlaybackStatusKeepalive,
 } from '@/services/video/playback-session'
 import { buildApiUrl, getCredentials, withApi } from '@/services/jellyfin'
+import { jellyfinFetchEmpty } from '@/services/jellyfin/http'
 
 vi.mock('@/services/jellyfin', () => ({
   buildApiUrl: vi.fn(),
@@ -14,9 +15,9 @@ vi.mock('@/services/jellyfin', () => ({
   withApi: vi.fn(),
 }))
 
-const reportPlaybackStart = vi.fn()
-const reportPlaybackProgressApi = vi.fn()
-const reportPlaybackStopped = vi.fn()
+vi.mock('@/services/jellyfin/http', () => ({ jellyfinFetchEmpty: vi.fn() }))
+
+const SERVER = { baseUrl: 'https://jellyfin.example', accessToken: 'token' }
 
 const statusOptions = {
   itemId: 'item-1',
@@ -30,24 +31,17 @@ const statusOptions = {
 describe('playback-session status helpers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(withApi).mockImplementation(async (callback) => {
-      // SAFETY: withApi hands its callback the full Jellyfin API set, but
-      // this path reaches only the single API stubbed below.
-      return callback({
-        sessionApi: {
-          reportPlaybackStart,
-          reportPlaybackProgress: reportPlaybackProgressApi,
-          reportPlaybackStopped,
-        },
-      } as never)
-    })
+    vi.mocked(withApi).mockImplementation((callback) => callback(SERVER))
   })
 
   it('reports playback start with position and selected media source', async () => {
     await startPlaybackStatus(statusOptions)
 
-    expect(reportPlaybackStart).toHaveBeenCalledWith({
-      playbackStartInfo: {
+    expect(jellyfinFetchEmpty).toHaveBeenCalledWith({
+      ...SERVER,
+      endpoint: 'Sessions/Playing',
+      method: 'POST',
+      body: {
         ItemId: 'item-1',
         MediaSourceId: 'media-source-1',
         PlaySessionId: 'play-session-1',
@@ -62,8 +56,11 @@ describe('playback-session status helpers', () => {
   it('reports playback progress with paused state and position', async () => {
     await reportPlaybackProgress({ ...statusOptions, isPaused: true })
 
-    expect(reportPlaybackProgressApi).toHaveBeenCalledWith({
-      playbackProgressInfo: {
+    expect(jellyfinFetchEmpty).toHaveBeenCalledWith({
+      ...SERVER,
+      endpoint: 'Sessions/Playing/Progress',
+      method: 'POST',
+      body: {
         ItemId: 'item-1',
         MediaSourceId: 'media-source-1',
         PlaySessionId: 'play-session-1',
@@ -83,8 +80,11 @@ describe('playback-session status helpers', () => {
       positionTicks: 456_000_000,
     })
 
-    expect(reportPlaybackStopped).toHaveBeenCalledWith({
-      playbackStopInfo: {
+    expect(jellyfinFetchEmpty).toHaveBeenCalledWith({
+      ...SERVER,
+      endpoint: 'Sessions/Playing/Stopped',
+      method: 'POST',
+      body: {
         ItemId: 'item-1',
         MediaSourceId: 'media-source-1',
         PlaySessionId: 'play-session-1',

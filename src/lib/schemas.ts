@@ -6,21 +6,24 @@
  * and ensure data integrity before use in application logic.
  */
 
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 /**
  * Jellyfin ID schema - accepts both standard UUID format (with dashes)
  * and Jellyfin's 32-character hex format (without dashes).
  * Security: Strict regex prevents injection via malformed IDs.
  */
-const JellyfinIdSchema = z
+export const JellyfinIdSchema = z
   .string()
-  .regex(
-    /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i,
-    'Invalid Jellyfin ID format',
+  .check(
+    z.regex(
+      /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i,
+      'Invalid Jellyfin ID format',
+    ),
   )
 
-const ItemIdSchema = JellyfinIdSchema
+/** The `$itemId` path parameter every detail route takes. */
+export const ItemParamsSchema = z.object({ itemId: JellyfinIdSchema })
 
 const MediaSegmentTypeSchema = z.enum([
   'Intro',
@@ -36,11 +39,11 @@ const MediaSegmentTypeSchema = z.enum([
  * Security: Validates all fields to prevent malformed segment data.
  */
 export const MediaSegmentSchema = z.object({
-  Id: JellyfinIdSchema.optional(),
-  ItemId: JellyfinIdSchema.optional(),
+  Id: z.optional(JellyfinIdSchema),
+  ItemId: z.optional(JellyfinIdSchema),
   Type: MediaSegmentTypeSchema,
-  StartTicks: z.number().nonnegative(),
-  EndTicks: z.number().nonnegative(),
+  StartTicks: z.number().check(z.nonnegative()),
+  EndTicks: z.number().check(z.nonnegative()),
 })
 
 export const MediaSegmentArraySchema = z.array(MediaSegmentSchema)
@@ -50,29 +53,29 @@ export const MediaSegmentArraySchema = z.array(MediaSegmentSchema)
  * Uses passthrough() to allow additional fields from API while validating core fields.
  */
 const BaseItemSchema = z.looseObject({
-  Id: JellyfinIdSchema.optional(),
-  Name: z.string().optional(),
-  Type: z.string().optional(),
-  ParentId: JellyfinIdSchema.optional().nullable(),
-  SeriesId: JellyfinIdSchema.optional().nullable(),
-  SeasonId: JellyfinIdSchema.optional().nullable(),
-  RunTimeTicks: z.number().nonnegative().optional().nullable(),
-  IndexNumber: z.number().int().optional().nullable(),
-  ParentIndexNumber: z.number().int().optional().nullable(),
+  Id: z.optional(JellyfinIdSchema),
+  Name: z.optional(z.string()),
+  Type: z.optional(z.string()),
+  ParentId: z.nullish(JellyfinIdSchema),
+  SeriesId: z.nullish(JellyfinIdSchema),
+  SeasonId: z.nullish(JellyfinIdSchema),
+  RunTimeTicks: z.nullish(z.number().check(z.nonnegative())),
+  IndexNumber: z.nullish(z.int()),
+  ParentIndexNumber: z.nullish(z.int()),
 })
 
 export const BaseItemArraySchema = z.array(BaseItemSchema)
 
 const VirtualFolderSchema = z.looseObject({
-  Name: z.string().optional(),
-  ItemId: z.string().optional(),
-  CollectionType: z.string().optional().nullable(),
+  Name: z.optional(z.string()),
+  ItemId: z.optional(z.string()),
+  CollectionType: z.nullish(z.string()),
 })
 
 export const VirtualFolderArraySchema = z.array(VirtualFolderSchema)
 
 export const isValidItemId = (id: string | null | undefined): id is string =>
-  ItemIdSchema.safeParse(id).success
+  JellyfinIdSchema.safeParse(id).success
 
 /**
  * Safely encodes a value for use in URL path segments.

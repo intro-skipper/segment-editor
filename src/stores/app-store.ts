@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { persist } from 'zustand/middleware'
 
 export type Theme = 'auto' | 'dark' | 'light'
@@ -94,12 +94,12 @@ const detectBrowserLocale = (): ResolvedLocale => {
  * three live modes would catch `'auto'` to a default and lose the rewrite.
  */
 const LegacyPersistedAppSchema = z.looseObject({
-  segmentSkipMode: z
-    .enum(['button', 'skip', 'disabled', 'auto'])
-    .optional()
-    .catch(undefined),
-  jellyfinPlaybackSyncEnabled: z.boolean().optional().catch(undefined),
-  monochrome: z.boolean().optional().catch(undefined),
+  segmentSkipMode: z.catch(
+    z.optional(z.enum(['button', 'skip', 'disabled', 'auto'])),
+    undefined,
+  ),
+  jellyfinPlaybackSyncEnabled: z.catch(z.optional(z.boolean()), undefined),
+  monochrome: z.catch(z.optional(z.boolean()), undefined),
 })
 
 const initialState: AppState = {

@@ -1,6 +1,8 @@
+import { useTranslation } from 'react-i18next'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function AlbumSkeleton() {
+  const { t } = useTranslation()
   return (
     <div
       className="flex-1 px-fluid-md py-6"
@@ -8,7 +10,7 @@ export function AlbumSkeleton() {
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="sr-only">Loading album</span>
+      <span className="sr-only">{t('accessibility.loading')}</span>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
         <div className="flex flex-col sm:flex-row gap-fluid-md">
           <Skeleton className="shrink-0 size-(--spacing-thumbnail-sm) sm:size-(--spacing-thumbnail-md) rounded-2xl mx-auto sm:mx-0" />

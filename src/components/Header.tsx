@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import {
   Link,
@@ -22,7 +22,8 @@ import {
 import { TitleMenuTrigger } from '@/components/header/TitleMenuTrigger'
 import { useSessionStore } from '@/stores/session-store'
 import { useCollections, useItem } from '@/services/items/queries'
-import { getBestImageUrl } from '@/services/video/api'
+import { getBestImageUrl } from '@/services/items/images'
+import { isPluginMode } from '@/services/jellyfin'
 import { useArtworkTheme } from '@/hooks/use-artwork-color'
 import { formatEpisodeLabel } from '@/lib/header-utils'
 import { getSeriesNavigationRoute } from '@/lib/navigation-utils'
@@ -275,9 +276,22 @@ export default function Header() {
   })
   const currentItem = queriedItem ?? undefined
 
-  useArtworkTheme(currentItem ? getBestImageUrl(currentItem, 300) : undefined)
+  const isItemPending = !!itemId && queriedItem === undefined
+  useArtworkTheme(
+    isItemPending
+      ? undefined
+      : ((currentItem && getBestImageUrl(currentItem, 300)) ?? null),
+  )
 
   const detailInfo = getHeaderDetailInfo(currentItem)
+  const { pageTitle } = detailInfo
+  useEffect(() => {
+    // As a plugin, the page and its title are Jellyfin's.
+    if (isPluginMode()) return
+    document.title = pageTitle
+      ? `${pageTitle} · Segment Editor`
+      : 'Segment Editor'
+  }, [pageTitle])
 
   const openCommandPalette = () => {
     preloadCommandPalette()
@@ -317,7 +331,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky inset-bs-0 z-40 border-be border-border/40 bg-background">
+      <header className="sticky inset-bs-0 z-40 short:static border-be border-border/40 bg-background">
         <nav
           className="px-fluid-md py-4"
           aria-label={t('accessibility.navigation', 'Main navigation')}

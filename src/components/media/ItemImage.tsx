@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { decodeBlurHash } from 'fast-blurhash'
 import { ImageOff } from 'lucide-react'
 
 import type { BaseItemDto } from '@/types/jellyfin'
-import { getBestImageUrl, getImageBlurhash } from '@/services/video/api'
+import { getBestImageUrl, getImageBlurhash } from '@/services/items/images'
 import { useBlobUrl } from '@/hooks/useBlobUrl'
 import { cn } from '@/lib/utils'
 import { PAGE_SIZE_OPTIONS } from '@/stores/session-store'
@@ -62,8 +62,7 @@ function decodeBlurhashToDataUrl(
 }
 
 /**
- * Resolves the item's image source and tracks its load lifecycle. A failed
- * direct load is retried once through a blob URL (authenticated fetch); a
+ * Resolves the item's image source. A failed direct load is retried once through a blob URL (authenticated fetch); a
  * failure of that retry is final.
  */
 function useItemImageSource(
@@ -71,7 +70,6 @@ function useItemImageSource(
   maxWidth: number,
   maxHeight: number | undefined,
 ) {
-  const [loadedSource, setLoadedSource] = useState<string | null>(null)
   const [failedSource, setFailedSource] = useState<string | null>(null)
   const [blobFallbackSource, setBlobFallbackSource] = useState<string | null>(
     null,
@@ -82,13 +80,6 @@ function useItemImageSource(
     rawImageUrl !== null && blobFallbackSource === rawImageUrl
   const blobImageUrl = useBlobUrl(useBlobFallback ? rawImageUrl : null)
   const imageUrl = useBlobFallback ? blobImageUrl : rawImageUrl
-
-  const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
-    const src = event.currentTarget.currentSrc || imageUrl
-    if (!src) return
-    setLoadedSource(src)
-    setFailedSource((previous) => (previous === src ? null : previous))
-  }
 
   const handleError = (event: React.SyntheticEvent<HTMLImageElement>) => {
     const failedUrl = event.currentTarget.currentSrc || imageUrl
@@ -106,11 +97,7 @@ function useItemImageSource(
   return {
     rawImageUrl,
     imageUrl,
-    isLoaded: imageUrl !== null && loadedSource === imageUrl,
     hasFinalImageError: imageUrl !== null && failedSource === imageUrl,
-    /** For images that were already complete when the element mounted. */
-    markLoaded: setLoadedSource,
-    handleLoad,
     handleError,
   }
 }
@@ -142,16 +129,8 @@ export function ItemImage({
   className,
   aspectRatio = 'aspect-2/3',
 }: ItemImageProps) {
-  const imgRef = useRef<HTMLImageElement>(null)
-  const {
-    rawImageUrl,
-    imageUrl,
-    isLoaded,
-    hasFinalImageError,
-    markLoaded,
-    handleLoad,
-    handleError,
-  } = useItemImageSource(item, maxWidth, maxHeight)
+  const { rawImageUrl, imageUrl, hasFinalImageError, handleError } =
+    useItemImageSource(item, maxWidth, maxHeight)
 
   const blurhash = getImageBlurhash(item) ?? null
   const blurhashDataUrl = blurhash ? decodeBlurhashToDataUrl(blurhash) : null
@@ -175,7 +154,6 @@ export function ItemImage({
         className,
       )}
     >
-      {/* Stays under the photo so the photo fades in over it, not over bg-muted. */}
       {blurhashDataUrl && (
         <img
           src={blurhashDataUrl}
@@ -189,24 +167,14 @@ export function ItemImage({
 
       {imageUrl && (
         <img
-          ref={(el) => {
-            imgRef.current = el
-            if (el?.complete && el.naturalWidth > 0) {
-              markLoaded(el.currentSrc || imageUrl)
-            }
-          }}
           src={imageUrl}
           alt={displayAlt}
           width={1}
           height={1}
           loading="lazy"
           decoding="async"
-          onLoad={handleLoad}
           onError={handleError}
-          className={cn(
-            'absolute inset-0 w-full h-full object-cover transition-opacity duration-300',
-            isLoaded ? 'opacity-100' : 'opacity-0',
-          )}
+          className="absolute inset-0 w-full h-full object-cover"
         />
       )}
     </div>

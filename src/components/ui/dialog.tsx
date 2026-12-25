@@ -76,35 +76,6 @@ function DialogCloseButton({
   )
 }
 
-function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn('gap-2 flex flex-col', className)}
-      {...props}
-    />
-  )
-}
-
-function DialogFooter({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn(
-        'gap-2 flex flex-col-reverse sm:flex-row sm:justify-end',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
-  )
-}
-
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
@@ -136,7 +107,5 @@ export {
   DialogCloseButton,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 }

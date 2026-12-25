@@ -34,9 +34,10 @@ import {
 
 export interface PlayerControlsProps {
   display: {
-    onToggleFullscreen: () => void
-    /** Container element for dropdown portals (needed for fullscreen) */
-    portalContainer: React.RefObject<HTMLElement | null>
+    /** Missing when there is nothing to show in fullscreen. */
+    onToggleFullscreen?: () => void
+    /** Container element for dropdown portals in fullscreen */
+    portalContainer: React.RefObject<HTMLElement | null> | undefined
   } & (
     | { mode: 'inline' }
     | {
@@ -251,22 +252,24 @@ export function PlayerControls({
         )}
 
         {/* Fullscreen button */}
-        <Button
-          variant="player"
-          size="icon-xl"
-          onClick={display.onToggleFullscreen}
-          aria-label={
-            isFullscreen
-              ? t('player.exitFullscreen', 'Exit fullscreen')
-              : t('player.fullscreen', 'Fullscreen')
-          }
-        >
-          {isFullscreen ? (
-            <Minimize strokeWidth={2.5} aria-hidden="true" />
-          ) : (
-            <Maximize strokeWidth={2.5} aria-hidden="true" />
-          )}
-        </Button>
+        {display.onToggleFullscreen && (
+          <Button
+            variant="player"
+            size="icon-xl"
+            onClick={display.onToggleFullscreen}
+            aria-label={
+              isFullscreen
+                ? t('player.exitFullscreen', 'Exit fullscreen')
+                : t('player.fullscreen', 'Fullscreen')
+            }
+          >
+            {isFullscreen ? (
+              <Minimize strokeWidth={2.5} aria-hidden="true" />
+            ) : (
+              <Maximize strokeWidth={2.5} aria-hidden="true" />
+            )}
+          </Button>
+        )}
 
         {/* Settings menu */}
         <PlayerSettingsMenu

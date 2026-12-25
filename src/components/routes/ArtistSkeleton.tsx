@@ -1,7 +1,9 @@
+import { useTranslation } from 'react-i18next'
 import { staggerDelay } from '@/lib/animation-utils'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function ArtistSkeleton() {
+  const { t } = useTranslation()
   return (
     <div
       className="flex-1 px-fluid-md py-6"
@@ -9,7 +11,7 @@ export function ArtistSkeleton() {
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="sr-only">Loading artist</span>
+      <span className="sr-only">{t('accessibility.loading')}</span>
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
         <div className="grid grid-cols-media gap-fluid-md">
           {Array.from({ length: 8 }).map((_, i) => (

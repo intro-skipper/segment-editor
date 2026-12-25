@@ -26,7 +26,7 @@ export const showNotification = ({
   type,
   message,
   description,
-  duration = 4000,
+  duration = type === 'negative' ? 10_000 : 4000,
   action,
 }: NotificationOptions): void => {
   toastMethods[type](message, { description, duration, action })

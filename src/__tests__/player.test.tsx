@@ -97,7 +97,6 @@ vi.mock('@/services/video/api', async (importOriginal) => ({
     (options: { itemId: string }, audioStreamIndex?: number) =>
       `https://jellyfin.example/Videos/${options.itemId}/master.m3u8?AudioStreamIndex=${audioStreamIndex}`,
   ),
-  getBestImageUrl: () => null,
 }))
 
 vi.mock('@/services/video/playback-session', () => ({
@@ -752,6 +751,20 @@ describe('PlayerEditor segment edits', () => {
     expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
   })
 
+  it('moves the player to the start on Shift+E and to the end on Shift+F', async () => {
+    const { video } = await renderEditorWithIntro()
+    playAt(video, 2)
+    press('e')
+    playAt(video, 40)
+    press('f')
+
+    press('E', { shiftKey: true })
+    expect(video.currentTime).toBeCloseTo(2, 2)
+    press('F', { shiftKey: true })
+    expect(video.currentTime).toBeCloseTo(40, 2)
+    expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
+  })
+
   it('carries the end along when E stamps a start past it', async () => {
     const { video } = await renderEditorWithIntro()
 
@@ -759,6 +772,19 @@ describe('PlayerEditor segment edits', () => {
     press('e')
 
     expect(shownRange()).toEqual(['00:50.000', '00:51.000'])
+  })
+
+  it('takes the runtime from the video when Jellyfin has another one', async () => {
+    const { video } = await renderEditorWithIntro()
+    Object.defineProperty(video, 'duration', { configurable: true, value: 200 })
+    act(() => {
+      video.dispatchEvent(new Event('durationchange'))
+    })
+
+    playAt(video, 150)
+    press('f')
+
+    expect(shownRange()).toEqual(['00:12.250', '02:30.000'])
   })
 
   it('saves a time that is still being typed', async () => {

@@ -2,7 +2,7 @@
  * The rules a segment's range follows, in seconds: it lies inside the media,
  * runs at least MIN_SEGMENT_GAP, and its boundaries sit on frames. Every way
  * of editing a segment (slider, time fields, player, create, import) goes
- * through placeRange; typed and imported ranges are checked with rangeError.
+ * through placeRange; imported ranges are checked with isUsableRange first.
  */
 
 import { SEGMENT_CONFIG } from './constants'
@@ -92,21 +92,10 @@ export function setBoundary(
       }
 }
 
-/** The translation key saying why a range is unusable. */
-export type RangeErrorKey =
-  | 'validation.startNegative'
-  | 'validation.endNegative'
-  | 'validation.startNotBeforeEnd'
-  | 'validation.endAfterMedia'
-
-/** Why a typed or imported range is unusable, or null when it is usable. */
-export function rangeError(
+/** Whether an imported range runs forward inside the media. */
+export function isUsableRange(
   { start, end }: SegmentRange,
   rules: RangeRules,
-): RangeErrorKey | null {
-  if (start < 0) return 'validation.startNegative'
-  if (end < 0) return 'validation.endNegative'
-  if (start >= end) return 'validation.startNotBeforeEnd'
-  if (end > maxEndSeconds(rules)) return 'validation.endAfterMedia'
-  return null
+): boolean {
+  return start >= 0 && start < end && end <= maxEndSeconds(rules)
 }

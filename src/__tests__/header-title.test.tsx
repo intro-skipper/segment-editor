@@ -80,7 +80,7 @@ vi.mock('@/services/items/queries', () => ({
   }),
 }))
 
-vi.mock('@/services/video/api', () => ({
+vi.mock('@/services/items/images', () => ({
   getBestImageUrl: () => null,
 }))
 

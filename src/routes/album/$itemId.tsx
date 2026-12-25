@@ -1,7 +1,7 @@
 // @refresh reset
 import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
 
+import { ItemParamsSchema } from '@/lib/schemas'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { albumQueryOptions, itemsQueryOptions } from '@/services/items/queries'
 import { AlbumPage } from '@/components/routes/AlbumItemRoute'
@@ -12,20 +12,9 @@ import {
   assertJellyfinCredentials,
 } from '../-detail-route-loader-utils'
 
-const jellyfinIdSchema = z
-  .string()
-  .regex(
-    /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i,
-    'Invalid album ID format',
-  )
-
-const albumParamsSchema = z.object({
-  itemId: jellyfinIdSchema,
-})
-
 export const Route = createFileRoute('/album/$itemId')({
   params: {
-    parse: (params) => albumParamsSchema.parse(params),
+    parse: (params) => ItemParamsSchema.parse(params),
     stringify: (params) => params,
   },
   loader: async ({ params, context, abortController }) => {

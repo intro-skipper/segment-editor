@@ -1,9 +1,8 @@
 {
   "accessibility": {
-    "copySegment": "Copier le segment dans le presse-papiers",
     "deleteSegment": "Supprimer le segment",
-    "seekToStart": "Aller au temps de début",
-    "seekToEnd": "Aller au temps de fin",
+    "seekToStart": "Afficher le début dans le lecteur",
+    "seekToEnd": "Afficher la fin dans le lecteur",
     "playPause": "Lire ou mettre en pause la vidéo",
     "skipToMain": "Aller au contenu principal",
     "mainContent": "Contenu principal",
@@ -46,10 +45,11 @@
       "system": "Système",
       "dark": "Sombre",
       "light": "Clair",
-      "colorMode": "Mode couleur",
+      "colorMode": "Couleurs",
       "monochrome": "Monochrome",
       "color": "Couleur",
-      "monochromeDescription": "Désactiver les couleurs d'illustration et d'accentuation"
+      "monochromeDescription": "Monochrome désactive les couleurs des visuels et d'accentuation",
+      "appearance": "Apparence"
     },
     "locale": {
       "auto": "Auto",
@@ -97,7 +97,8 @@
     "noItems": "Aucun élément trouvé",
     "noMatches": "Aucun résultat pour « {{search}} »",
     "perPage": "Éléments par page",
-    "loadError": "Impossible de charger les éléments multimédias"
+    "loadError": "Impossible de charger les éléments multimédias",
+    "notFound": "Élément introuvable"
   },
   "editor": {
     "videoVersion": "Version vidéo",
@@ -154,7 +155,8 @@
     "copyFailed": "Accès au presse-papiers refusé",
     "setStartTime": "Définir le début depuis le lecteur",
     "setEndTime": "Définir la fin depuis le lecteur",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "moreActions": "Plus d'actions"
   },
   "segment": {
     "start": "Début",
@@ -171,12 +173,9 @@
     }
   },
   "validation": {
-    "startNotNumber": "L'heure de début doit être un nombre valide",
-    "endNotNumber": "L'heure de fin doit être un nombre valide",
-    "startNegative": "L'heure de début ne peut pas être négative",
-    "endNegative": "L'heure de fin ne peut pas être négative",
-    "startNotBeforeEnd": "L'heure de début doit précéder l'heure de fin",
-    "endAfterMedia": "L'heure de fin dépasse la durée du média"
+    "notATime": "Saisissez un temps comme 1:23.5",
+    "negative": "Un temps ne peut pas être négatif",
+    "afterMedia": "Au-delà de la fin du média"
   },
   "close": "Fermer",
   "back": "Retour",
@@ -276,11 +275,14 @@
     "changeSkipTime": "Modifier le temps de saut",
     "setStartTime": "Définir le temps de début",
     "setEndTime": "Définir le temps de fin",
+    "seekToStart": "Aller à l'heure de début",
+    "seekToEnd": "Aller à l'heure de fin",
     "toggleMute": "Activer/Désactiver le son",
     "toggleFullscreen": "Plein écran",
     "toggleSubtitles": "Sous-titres",
     "saveAll": "Tout enregistrer",
     "undo": "Annuler",
+    "redo": "Rétablir",
     "prevSegment": "Segment précédent",
     "nextSegment": "Segment suivant",
     "prevEpisode": "Épisode précédent",
@@ -296,7 +298,12 @@
     "episodeLoadError": "Échec du chargement des épisodes",
     "episodes": "Épisodes",
     "loadError": "Impossible de charger les épisodes",
-    "episode": "Épisode"
+    "episode": "Épisode",
+    "seasons": "Saisons",
+    "season": "Saison {{number}}",
+    "specials": "Épisodes spéciaux",
+    "episodeNumber": "Épisode {{number}}",
+    "minutes": "{{count}} min"
   },
   "search": {
     "open": "Ouvrir la recherche",
@@ -323,7 +330,27 @@
       "disabled": "Désactivé - garder la lecture privée",
       "description": "Lorsqu'il est activé, Jellyfin peut afficher la lecture en cours, enregistrer la position de reprise et marquer les médias comme lus."
     },
-    "privacyPolicy": "Politique de confidentialité"
+    "privacyPolicy": "Politique de confidentialité",
+    "title": "Paramètres",
+    "description": "Préférences pour ce navigateur",
+    "server": {
+      "title": "Connexion au serveur",
+      "connected": "Connecté",
+      "loggedInAs": "Connecté en tant que {{name}}",
+      "change": "Changer de serveur",
+      "disconnect": "Déconnecter"
+    },
+    "directPlay": {
+      "title": "Compatibilité de la lecture directe",
+      "check": "Vérifier la compatibilité",
+      "refresh": "Vérifier à nouveau",
+      "checking": "Vérification…",
+      "containers": "Conteneurs pris en charge",
+      "videoCodecs": "Codecs vidéo",
+      "audioCodecs": "Codecs audio",
+      "supported": "Vert : lecture directe",
+      "transcoded": "Rouge : transcodage nécessaire (HLS)"
+    }
   },
   "navigation": {
     "back": "Retour",
@@ -336,5 +363,15 @@
     "Recap": "Résumé",
     "Commercial": "Publicité",
     "Unknown": "Inconnu"
+  },
+  "music": {
+    "unknownAlbum": "Album inconnu",
+    "unknownArtist": "Artiste inconnu",
+    "track": "Piste {{number}}",
+    "trackCount_one": "{{count}} piste",
+    "trackCount_other": "{{count}} pistes",
+    "noTracks": "Aucune piste trouvée pour cet album",
+    "noAlbums": "Aucun album trouvé pour cet artiste",
+    "albumsBy": "Albums de {{name}}"
   }
 }

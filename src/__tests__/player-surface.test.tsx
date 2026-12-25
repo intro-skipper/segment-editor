@@ -64,6 +64,7 @@ function createProps(overrides: SurfacePropOverrides = {}): SurfaceProps {
     },
     video: {
       posterUrl: null,
+      isAudio: false,
       captionTracks: [
         {
           index: 1,

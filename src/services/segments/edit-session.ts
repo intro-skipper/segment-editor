@@ -64,6 +64,8 @@ interface Draft {
   inProgressId: string | null
   /** The draft before the last step; null at the first and after a save. */
   undoTo: Draft | null
+  /** The draft the last undo left; null once another edit follows it. */
+  redoTo: Draft | null
 }
 
 interface Edit {
@@ -87,7 +89,14 @@ const emptyDraft = (itemId: string): Draft => ({
   base: UNREAD_SNAPSHOT,
   inProgressId: null,
   undoTo: null,
+  redoTo: null,
 })
+
+/** `to`, still saving from what `from` started from, since a failed save may have moved that. */
+const stepTo = (from: Draft, to: Draft): Draft =>
+  from.segments === null || to.segments === null
+    ? to
+    : { ...to, base: from.base }
 
 /** Insertion point after every segment that starts earlier, or ends no later at the same start. */
 function findInsertionIndex(
@@ -271,13 +280,20 @@ export function useSegmentEditSession(
     draft.segments !== null &&
     (isSaving || !isSameSegmentSet(draft.segments, serverSegments))
 
-  const edit = (apply: (current: Edit) => Edit | null): void => {
+  /** `apply` also gets the segments from before the step in progress. */
+  const edit = (
+    apply: (current: Edit, beforeStep: ReadonlyArray<Segment>) => Edit | null,
+  ): void => {
     setDraft((previous) => {
-      const next = apply({
-        segments: previous.segments ?? serverSegments,
-        activeIndex: previous.activeIndex,
-        inProgressId: previous.inProgressId,
-      })
+      const beforeStep = previous.undoTo?.segments ?? serverSegments
+      const next = apply(
+        {
+          segments: previous.segments ?? serverSegments,
+          activeIndex: previous.activeIndex,
+          inProgressId: previous.inProgressId,
+        },
+        beforeStep,
+      )
       if (next === null) return previous
       const base =
         previous.segments === null
@@ -288,6 +304,13 @@ export function useSegmentEditSession(
       const continuesStep =
         previous.inProgressId !== null &&
         edited[activeIndex]?.id === previous.inProgressId
+      const isStepEmpty =
+        continuesStep &&
+        inProgressId === null &&
+        isSameSegmentSet(edited, beforeStep)
+      if (isStepEmpty && previous.undoTo) {
+        return stepTo(previous, previous.undoTo)
+      }
       return {
         itemId: previous.itemId,
         segments: edited,
@@ -295,6 +318,7 @@ export function useSegmentEditSession(
         base,
         inProgressId,
         undoTo: continuesStep ? previous.undoTo : previous,
+        redoTo: null,
       }
     })
   }
@@ -317,17 +341,22 @@ export function useSegmentEditSession(
     patch: SegmentPatch | ((segment: Segment) => SegmentPatch),
     { inProgress = false }: { inProgress?: boolean } = {},
   ): void => {
-    edit(({ segments: current, activeIndex, inProgressId }) => {
+    edit(({ segments: current, activeIndex, inProgressId }, beforeStep) => {
       const index = resolveIndex(current, activeIndex, target)
       const segment = elementAt(current, index)
       if (segment === undefined) return null
+      // Typing passes through times that move the other boundary for a moment.
+      const from =
+        (inProgressId === segment.id &&
+          beforeStep.find(({ id }) => id === segment.id)) ||
+        segment
       const patched = {
         ...segment,
         ...(typeof patch === 'function' ? patch(segment) : patch),
       }
       const updated = withRange(
         patched,
-        placeMoved(rangeOf(segment), rangeOf(patched), rules),
+        placeMoved(rangeOf(from), rangeOf(patched), rules),
       )
       const isUnchanged = isSameSegment(segment, updated)
       if (inProgress) {
@@ -427,8 +456,8 @@ export function useSegmentEditSession(
     setDraft((previous) => {
       if (previous.itemId !== itemId) return previous
       return previous.segments === saving
-        ? { ...previous, segments: null, undoTo: null }
-        : { ...previous, base: saved, undoTo: null }
+        ? { ...previous, segments: null, undoTo: null, redoTo: null }
+        : { ...previous, base: saved, undoTo: null, redoTo: null }
     })
   }
 
@@ -438,11 +467,17 @@ export function useSegmentEditSession(
 
   /** Takes back the last edit, removal, import or discard since the last save. */
   const undo = (): void => {
-    setDraft((previous) => {
-      const { undoTo, segments: current, base } = previous
-      if (undoTo === null) return previous
-      return current === null ? undoTo : { ...undoTo, base }
-    })
+    setDraft((previous) =>
+      previous.undoTo === null
+        ? previous
+        : { ...stepTo(previous, previous.undoTo), redoTo: previous },
+    )
+  }
+
+  const redo = (): void => {
+    setDraft((previous) =>
+      previous.redoTo === null ? previous : stepTo(previous, previous.redoTo),
+    )
   }
 
   return {
@@ -451,6 +486,7 @@ export function useSegmentEditSession(
     isLoading: query.isLoading,
     isDirty,
     isSaving,
+    canUndo: draft.undoTo !== null,
     create,
     update,
     remove,
@@ -460,5 +496,6 @@ export function useSegmentEditSession(
     save,
     discard,
     undo,
+    redo,
   }
 }

@@ -175,6 +175,57 @@ describe('segment edit session', () => {
     expect(result.current.isDirty).toBe(false)
   })
 
+  it('leaves no trace of typing that ends where it began', async () => {
+    // The stored end lies between frames, where an edit would not leave it.
+    const stored = { ...INTRO, endSeconds: 90.4 }
+    fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [stored] })
+    const { result } = await renderLoadedSession({
+      ...RULES,
+      frameStepSeconds: 1,
+    })
+    const type = (startSeconds: number, endSeconds: number, done?: true) =>
+      act(() =>
+        result.current.update(
+          { id: INTRO.id },
+          { startSeconds, endSeconds },
+          { inProgress: !done },
+        ),
+      )
+
+    type(100, 130.4)
+    type(60, 90.4)
+    type(60, 90.4, true)
+
+    expect(result.current.segments).toEqual([
+      expect.objectContaining({ startSeconds: 60, endSeconds: 90.4 }),
+    ])
+    expect(result.current.isDirty).toBe(false)
+    expect(result.current.canUndo).toBe(false)
+  })
+
+  it('redoes what was undone until another edit follows', async () => {
+    fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [INTRO] })
+    const { result } = await renderLoadedSession()
+    const setEnd = (endSeconds: number) =>
+      act(() => result.current.update({ id: INTRO.id }, { endSeconds }))
+    const end = () => result.current.segments[0].endSeconds
+
+    setEnd(91)
+    setEnd(92)
+    act(() => result.current.undo())
+    act(() => result.current.undo())
+    expect(end()).toBe(90)
+    act(() => result.current.redo())
+    expect(end()).toBe(91)
+    act(() => result.current.redo())
+    expect(end()).toBe(92)
+
+    act(() => result.current.undo())
+    setEnd(95)
+    act(() => result.current.redo())
+    expect(end()).toBe(95)
+  })
+
   it('undoes a discard, and nothing from before a save', async () => {
     fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [INTRO] })
     const { result } = await renderLoadedSession()

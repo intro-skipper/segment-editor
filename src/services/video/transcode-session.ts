@@ -15,24 +15,20 @@ const ACTIVE_ENCODINGS_ENDPOINT = 'Videos/ActiveEncodings'
 const activeEncodingQuery = (playSessionId: string) =>
   new URLSearchParams({ deviceId: getDeviceId(), playSessionId })
 
-/**
- * Stops the server-side transcode for a play session. Jellyfin hides this
- * endpoint from its OpenAPI spec, so the SDK has no method for it.
- */
+/** Stops the server-side transcode for a play session. */
 export async function stopActiveEncoding({
   playSessionId,
 }: ActiveEncodingOptions): Promise<void> {
   if (!playSessionId) return
 
-  await withApi(async (apis) => {
-    await jellyfinFetchEmpty({
-      baseUrl: apis.api.basePath,
-      accessToken: apis.api.accessToken,
+  await withApi((server) =>
+    jellyfinFetchEmpty({
+      ...server,
       method: 'DELETE',
       endpoint: ACTIVE_ENCODINGS_ENDPOINT,
       query: activeEncodingQuery(playSessionId),
-    })
-  })
+    }),
+  )
 }
 
 export function stopActiveEncodingKeepalive({

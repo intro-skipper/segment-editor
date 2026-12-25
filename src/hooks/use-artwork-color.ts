@@ -5,7 +5,7 @@
  * derives every theme token.
  */
 
-import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import type * as M3Theme from '@/lib/m3-dynamic-theme'
 import type { Theme } from '@/stores/app-store'
@@ -233,24 +233,44 @@ export function useArtworkColor(
 }
 
 /**
- * Themes the whole page with the Material 3 scheme of the given artwork while
- * mounted, by setting the theme tokens on <html>, where menus and dialogs
- * portalled to <body> inherit them too. The base theme shows until the seed
- * color is known, without artwork and in monochrome mode.
+ * Themes the whole page with the Material 3 scheme of the given artwork, by
+ * setting the theme tokens on <html>, where menus and dialogs portalled to
+ * <body> inherit them too. The previous artwork's scheme stays while the next
+ * artwork (undefined) or its seed color is not known yet; the base theme shows
+ * without artwork (null), without a usable seed and in monochrome mode.
  */
-export function useArtworkTheme(imageUrl: string | undefined): void {
+export function useArtworkTheme(imageUrl: string | null | undefined): void {
   const seedColor = useArtworkColor(imageUrl ?? null)
+  const monochrome = useAppStore(selectMonochrome)
+  const shownVarsRef = useRef<Array<string>>([])
   const isDark = resolveTheme(useAppStore(selectTheme)) === 'dark'
   const vars = seedColor ? getDynamicThemeVars(seedColor, isDark) : null
 
   useLayoutEffect(() => {
-    if (!vars) return
     const { style } = document.documentElement
-    for (const [name, value] of Object.entries(vars)) {
-      style.setProperty(name, value)
+    if (vars) {
+      for (const [name, value] of Object.entries(vars)) {
+        style.setProperty(name, value)
+      }
+      shownVarsRef.current = Object.keys(vars)
+      return
+    }
+    if (imageUrl === undefined && !monochrome) return
+    let isCurrent = true
+    const showBaseTheme = () => {
+      if (!isCurrent) return
+      for (const name of shownVarsRef.current) style.removeProperty(name)
+      shownVarsRef.current = []
+    }
+    if (imageUrl && !monochrome) {
+      void getSeedColor(imageUrl).then((seed) => {
+        if (!seed) showBaseTheme()
+      })
+    } else {
+      showBaseTheme()
     }
     return () => {
-      for (const name of Object.keys(vars)) style.removeProperty(name)
+      isCurrent = false
     }
-  }, [vars])
+  }, [vars, imageUrl, monochrome])
 }

@@ -33,6 +33,8 @@ interface PlayerSurfaceFullscreenState {
 interface PlayerSurfaceVideoState {
   posterUrl: string | null
   captionTracks: Array<NativeCaptionTrack>
+  /** Only the cover shows, in a low frame. */
+  isAudio: boolean
   onInteraction: VideoInteractionHandler
 }
 
@@ -76,7 +78,12 @@ function PlayerVideoButton({
         'relative block w-full border-0 bg-transparent p-0 text-start text-inherit',
         isFullscreen
           ? cn('w-full h-full', showControls ? 'cursor-default' : 'cursor-none')
-          : 'aspect-video max-h-(--spacing-player-max-height) cursor-pointer rounded-2xl bg-black',
+          : cn(
+              'cursor-pointer rounded-2xl bg-black',
+              video.isAudio
+                ? 'h-40'
+                : 'aspect-video max-h-(--spacing-player-max-height)',
+            ),
       )}
       onClick={video.onInteraction}
       onTouchEnd={video.onInteraction}
@@ -291,66 +298,67 @@ export function PlayerSurface({
   const isRecovering = status.kind === 'recovering'
 
   return (
-    <div className="flex flex-col gap-4">
-      <section
-        ref={containerRef}
-        aria-label={t('player.videoPlayer')}
-        className={cn(
-          'relative',
-          fullscreen.isFullscreen &&
-            'fixed inset-0 z-50 bg-black outline-hidden',
-        )}
-        onMouseMove={fullscreen.onMouseMove}
-        onMouseLeave={fullscreen.onMouseLeave}
+    <>
+      <div
+        className="flex flex-col gap-4 bg-background tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2"
+        data-pinned-player
       >
-        <PlayerVideoButton
-          videoRef={videoRef}
-          fullscreen={fullscreen}
-          video={video}
-        />
-
-        {status.kind === 'failed' ? (
-          <PlayerErrorOverlay
-            error={status.error}
-            isFullscreen={fullscreen.isFullscreen}
-            onRetry={engine.retry}
+        <section
+          ref={containerRef}
+          aria-label={t('player.videoPlayer')}
+          className={cn(
+            'relative',
+            fullscreen.isFullscreen &&
+              'fixed inset-0 z-50 bg-black outline-hidden',
+          )}
+          onMouseMove={fullscreen.onMouseMove}
+          onMouseLeave={fullscreen.onMouseLeave}
+        >
+          <PlayerVideoButton
+            videoRef={videoRef}
+            fullscreen={fullscreen}
+            video={video}
           />
-        ) : null}
 
-        {status.kind === 'resolving' || isRecovering ? (
-          <PlayerLoadingOverlay
-            isRecovering={isRecovering}
-            isFullscreen={fullscreen.isFullscreen}
-          />
-        ) : null}
-
-        {/* One bottom-anchored column, so the skip pill stays above the fullscreen controls however tall they wrap. */}
-        <div className="absolute inset-x-0 inset-be-0 z-10 flex flex-col items-end pointer-events-none">
-          {skipOffer ? (
-            <SegmentSkipOverlay
-              segment={skipOffer}
+          {status.kind === 'failed' ? (
+            <PlayerErrorOverlay
+              error={status.error}
               isFullscreen={fullscreen.isFullscreen}
-              onSkipSegment={engine.playhead.skipSegment}
+              onRetry={engine.retry}
             />
           ) : null}
 
-          {fullscreen.isFullscreen ? (
-            <FullscreenControlsOverlay
-              showControls={fullscreen.showControls}
-              controls={controls}
-              timelineScrubber={timelineScrubber}
+          {status.kind === 'resolving' || isRecovering ? (
+            <PlayerLoadingOverlay
+              isRecovering={isRecovering}
+              isFullscreen={fullscreen.isFullscreen}
             />
           ) : null}
-        </div>
-      </section>
 
-      {!fullscreen.isFullscreen ? (
-        <>
-          {timelineScrubber}
+          {/* One bottom-anchored column, so the skip pill stays above the fullscreen controls however tall they wrap. */}
+          <div className="absolute inset-x-0 inset-be-0 z-10 flex flex-col items-end pointer-events-none">
+            {skipOffer ? (
+              <SegmentSkipOverlay
+                segment={skipOffer}
+                isFullscreen={fullscreen.isFullscreen}
+                onSkipSegment={engine.playhead.skipSegment}
+              />
+            ) : null}
 
-          {controls}
-        </>
-      ) : null}
-    </div>
+            {fullscreen.isFullscreen ? (
+              <FullscreenControlsOverlay
+                showControls={fullscreen.showControls}
+                controls={controls}
+                timelineScrubber={timelineScrubber}
+              />
+            ) : null}
+          </div>
+        </section>
+
+        {!fullscreen.isFullscreen && timelineScrubber}
+      </div>
+
+      {!fullscreen.isFullscreen && controls}
+    </>
   )
 }

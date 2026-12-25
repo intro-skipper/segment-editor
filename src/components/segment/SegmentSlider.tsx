@@ -2,11 +2,9 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ChevronDown,
-  Copy,
   Crosshair,
-  Play,
-  SkipBack,
-  SkipForward,
+  Eye,
+  MoreHorizontal,
   Trash2,
 } from 'lucide-react'
 
@@ -15,6 +13,7 @@ import type { Segment, SegmentUpdate } from '@/types/segment'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { maxEndSeconds, placeRange, setBoundary } from '@/lib/segment-range'
 import { formatReadableTime, formatTime } from '@/lib/time-utils'
+import type { TimeTextError } from '@/lib/segment-time-text'
 import { readTimeText } from '@/lib/segment-time-text'
 import { getSegmentChipClass, getSegmentCssVar } from '@/lib/segment-utils'
 import { segmentsToIntroSkipperClipboardText } from '@/services/plugins/intro-skipper'
@@ -27,6 +26,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SEGMENT_CONFIG } from '@/lib/constants'
@@ -73,13 +73,18 @@ function SegmentTypeChip({
 interface SegmentActionsProps {
   onCopy: () => void
   onCopyAllAsJson?: () => void
+  isRuntimeKnown: boolean
+  /** Moves a boundary to the beginning or end of the media. */
+  onMoveToLimit: (boundary: Boundary) => void
   onDelete: () => void
 }
 
-/** The copy menu and the delete button. */
+/** The menu of rarer actions and the delete button. */
 function SegmentActions({
   onCopy,
   onCopyAllAsJson,
+  isRuntimeKnown,
+  onMoveToLimit,
   onDelete,
 }: SegmentActionsProps) {
   const { t } = useTranslation()
@@ -92,13 +97,23 @@ function SegmentActions({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={t('accessibility.copySegment')}
+              aria-label={t('editor.moreActions')}
             />
           }
         >
-          <Copy className="size-4" aria-hidden="true" />
+          <MoreHorizontal className="size-4" aria-hidden="true" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={() => onMoveToLimit('start')}>
+            {t('editor.setStartToBeginning', 'Set start to beginning')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => onMoveToLimit('end')}
+            disabled={!isRuntimeKnown}
+          >
+            {t('editor.setEndToDuration', 'Set end to duration')}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onCopy}>
             {t('editor.copy', 'Copy')}
           </DropdownMenuItem>
@@ -123,69 +138,46 @@ function SegmentActions({
 
 interface BoundaryButtonsProps {
   boundary: Boundary
-  hasPlayer: boolean
-  isLimitKnown: boolean
   /** Sets the boundary to the player's position. */
   onSetFromPlayer: (boundary: Boundary) => void
   /** Moves the player to the boundary. */
   onSeek: (boundary: Boundary) => void
-  /** Moves the boundary to the beginning or end of the media. */
-  onMoveToLimit: (boundary: Boundary) => void
 }
 
 /** The buttons of one boundary; takes no times, so a drag leaves it alone. */
 function BoundaryButtons({
   boundary,
-  hasPlayer,
-  isLimitKnown,
   onSetFromPlayer,
   onSeek,
-  onMoveToLimit,
 }: BoundaryButtonsProps) {
   const { t } = useTranslation()
   const isStart = boundary === 'start'
   const fromPlayerLabel = isStart
     ? t('editor.setStartTime', 'Set start from player')
     : t('editor.setEndTime', 'Set end from player')
-  const LimitIcon = isStart ? SkipBack : SkipForward
+  const seekLabel = t(
+    isStart ? 'accessibility.seekToStart' : 'accessibility.seekToEnd',
+  )
 
   return (
     <>
-      {hasPlayer && (
-        <>
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            onClick={() => onSetFromPlayer(boundary)}
-            aria-label={fromPlayerLabel}
-            title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
-          >
-            <Crosshair className="size-4" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            onClick={() => onSeek(boundary)}
-            aria-label={t(
-              isStart ? 'accessibility.seekToStart' : 'accessibility.seekToEnd',
-            )}
-          >
-            <Play className="size-4" aria-hidden="true" />
-          </Button>
-        </>
-      )}
       <Button
         variant="ghost-muted"
         size="icon-sm"
-        onClick={() => onMoveToLimit(boundary)}
-        disabled={!isLimitKnown}
-        aria-label={
-          isStart
-            ? t('editor.setStartToBeginning', 'Set start to beginning')
-            : t('editor.setEndToDuration', 'Set end to duration')
-        }
+        onClick={() => onSetFromPlayer(boundary)}
+        aria-label={fromPlayerLabel}
+        title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
       >
-        <LimitIcon className="size-4" aria-hidden="true" />
+        <Crosshair className="size-4" aria-hidden="true" />
+      </Button>
+      <Button
+        variant="ghost-muted"
+        size="icon-sm"
+        onClick={() => onSeek(boundary)}
+        aria-label={seekLabel}
+        title={`${seekLabel} (${isStart ? 'Shift+E' : 'Shift+F'})`}
+      >
+        <Eye className="size-4" aria-hidden="true" />
       </Button>
     </>
   )
@@ -193,12 +185,16 @@ function BoundaryButtons({
 
 interface BoundaryFieldProps extends BoundaryButtonsProps {
   id: string
+  hasPlayer: boolean
   /** The text to show: what is being typed, else the boundary's time. */
   text: string
-  isInvalid: boolean
+  /** The translation key saying why the typed text is unusable. */
+  error: TimeTextError | null
   onType: (boundary: Boundary, text: string) => void
   /** Ends typing, on blur and Enter. */
   onTyped: () => void
+  /** Takes back what was typed, on Escape. */
+  onCancelTyping: () => void
 }
 
 /** One boundary's time field with its buttons. */
@@ -206,19 +202,19 @@ function BoundaryField({
   id,
   boundary,
   text,
-  isInvalid,
+  error,
   onType,
   onTyped,
+  onCancelTyping,
   hasPlayer,
-  isLimitKnown,
   onSetFromPlayer,
   onSeek,
-  onMoveToLimit,
 }: BoundaryFieldProps) {
   const { t } = useTranslation()
+  const isInvalid = error !== null
 
   return (
-    <div className="order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @5xl:order-2 @5xl:grow-0 @5xl:basis-auto">
+    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @5xl:order-2 @5xl:grow-0 @5xl:basis-auto">
       <label
         htmlFor={id}
         className="me-1 min-w-9 text-sm whitespace-nowrap text-muted-foreground"
@@ -231,21 +227,34 @@ function BoundaryField({
         autoComplete="off"
         value={text}
         aria-invalid={isInvalid}
+        aria-describedby={isInvalid ? `${id}-error` : undefined}
         onChange={(event) => onType(boundary, event.target.value)}
         onBlur={onTyped}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Escape') onCancelTyping()
+          else if (event.key !== 'Enter' || isInvalid) return
+          event.currentTarget.blur()
         }}
-        className="h-8 w-auto min-w-26 flex-1 font-mono @max-xs:px-2.5 @5xl:w-32 @5xl:flex-none"
+        className="h-8 w-auto min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-xs:px-2.5 @5xl:w-32 @5xl:flex-none"
       />
-      <BoundaryButtons
-        boundary={boundary}
-        hasPlayer={hasPlayer}
-        isLimitKnown={isLimitKnown}
-        onSetFromPlayer={onSetFromPlayer}
-        onSeek={onSeek}
-        onMoveToLimit={onMoveToLimit}
-      />
+      {hasPlayer && (
+        <BoundaryButtons
+          boundary={boundary}
+          onSetFromPlayer={onSetFromPlayer}
+          onSeek={onSeek}
+        />
+      )}
+      {/* Over the row, so nothing moves while typing, and within its box, as
+          content-visibility cuts off the rest. */}
+      {isInvalid && (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="absolute inset-y-0 inset-e-0 z-20 my-auto h-fit w-36 rounded-lg bg-popover px-2.5 py-1 text-xs text-destructive shadow-2xl ring-1 ring-destructive/40 @5xl:inset-y-auto @5xl:inset-s-10 @5xl:inset-e-auto @5xl:inset-bs-full @5xl:my-1 @5xl:w-max @5xl:py-1.5"
+        >
+          {t(error)}
+        </p>
+      )}
     </div>
   )
 }
@@ -398,6 +407,8 @@ function useRangeEdits({
   } | null>(null)
   /** An edit is in progress until its field or handle loses focus. */
   const isEditingRef = React.useRef(false)
+  /** The range before typing began; what is typed replaces a boundary of it. */
+  const typingBaseRef = React.useRef<SegmentRange | null>(null)
   const rangeRef = React.useRef(range)
   React.useLayoutEffect(() => {
     rangeRef.current = range
@@ -426,13 +437,32 @@ function useRangeEdits({
 
   const type = (boundary: Boundary, text: string) => {
     setTyped({ boundary, text })
-    const time = readTimeText(text, boundary, rangeRef.current, rules)
-    if ('seconds' in time) move(boundary, time.seconds, true)
+    const base = typingBaseRef.current ?? rangeRef.current
+    typingBaseRef.current = base
+    const time = readTimeText(text, rules)
+    if ('seconds' in time) {
+      isEditingRef.current = true
+      const next = setBoundary(base, boundary, time.seconds)
+      onUpdate({ id: segmentId, ...next, inProgress: true })
+      onPreview?.(time.seconds)
+    } else if (isEditingRef.current) {
+      // Its beginning was usable: the 1 of a 1:50 past the end, for one.
+      onUpdate({ id: segmentId, ...base, inProgress: true })
+    }
   }
 
   const endTyping = () => {
+    typingBaseRef.current = null
     setTyped(null)
     settle()
+  }
+
+  const cancelTyping = () => {
+    if (typingBaseRef.current && isEditingRef.current) {
+      isEditingRef.current = false
+      onUpdate({ id: segmentId, ...typingBaseRef.current })
+    }
+    endTyping()
   }
 
   const nudge = (boundary: Boundary, event: React.KeyboardEvent) => {
@@ -468,6 +498,9 @@ function useRangeEdits({
     const time = timeAt(event, track)
     if (!track || time === null) return
     event.currentTarget.setPointerCapture(event.pointerId)
+    // preventDefault kept the press from focusing the handle for the arrow keys.
+    if (event.currentTarget instanceof HTMLElement)
+      event.currentTarget.focus({ preventScroll: true })
     dragRef.current = {
       boundary,
       offset: rangeRef.current[boundary] - time,
@@ -523,6 +556,7 @@ function useRangeEdits({
   return {
     type,
     endTyping,
+    cancelTyping,
     settle,
     nudge,
     startDrag,
@@ -561,10 +595,8 @@ export function SegmentSlider({
     text: string
   } | null>(null)
 
-  const range = draggedRange ?? {
-    start: segment.startSeconds,
-    end: segment.endSeconds,
-  }
+  const stored = { start: segment.startSeconds, end: segment.endSeconds }
+  const range = draggedRange ?? stored
   const isRuntimeKnown = Number.isFinite(maxEndSeconds({ runtimeSeconds }))
   const edits = useRangeEdits({
     segmentId: segment.id,
@@ -579,12 +611,7 @@ export function SegmentSlider({
     onPlayerTimestamp,
     getPlayerTime,
   })
-  const typedTime = typed
-    ? readTimeText(typed.text, typed.boundary, range, {
-        runtimeSeconds,
-        frameStepSeconds,
-      })
-    : null
+  const typedTime = typed ? readTimeText(typed.text, { runtimeSeconds }) : null
   const error = typedTime && 'error' in typedTime ? typedTime.error : null
 
   const handleCopy = async () => {
@@ -612,7 +639,9 @@ export function SegmentSlider({
     isRuntimeKnown ? (seconds / runtimeSeconds) * 100 : 0
   const startPercent = percent(range.start)
   const endPercent = isRuntimeKnown ? percent(range.end) : 100
-  const toMiddle = (endPercent - startPercent) / 2
+  // From the stored range, which rests during a drag, like the other handle's
+  // limits and the description: a moving boundary then updates only its own parts.
+  const toMiddle = isRuntimeKnown ? percent(stored.end - stored.start) / 2 : 50
 
   const handleProps = {
     typeLabel,
@@ -626,11 +655,13 @@ export function SegmentSlider({
   const fieldProps = {
     onType: edits.type,
     onTyped: edits.endTyping,
+    onCancelTyping: edits.cancelTyping,
     hasPlayer: getPlayerTime !== undefined,
     onSetFromPlayer: edits.setFromPlayer,
     onSeek: edits.seekTo,
-    onMoveToLimit: edits.moveToLimit,
   }
+  const fieldError = (boundary: Boundary) =>
+    typed?.boundary === boundary ? error : null
   const fieldText = (boundary: Boundary) =>
     typed?.boundary === boundary ? typed.text : formatTime(range[boundary])
 
@@ -668,21 +699,21 @@ export function SegmentSlider({
           id={`segment-${segment.id}-start`}
           boundary="start"
           text={fieldText('start')}
-          isInvalid={typed?.boundary === 'start' && error !== null}
-          isLimitKnown
+          error={fieldError('start')}
         />
         <BoundaryField
           {...fieldProps}
           id={`segment-${segment.id}-end`}
           boundary="end"
           text={fieldText('end')}
-          isInvalid={typed?.boundary === 'end' && error !== null}
-          isLimitKnown={isRuntimeKnown}
+          error={fieldError('end')}
         />
 
         <SegmentActions
           onCopy={() => void handleCopy()}
           onCopyAllAsJson={onCopyAllAsJson}
+          isRuntimeKnown={isRuntimeKnown}
+          onMoveToLimit={edits.moveToLimit}
           onDelete={() => onDelete(index)}
         />
 
@@ -698,9 +729,9 @@ export function SegmentSlider({
           <span id={`segment-${segment.id}-description`} className="sr-only">
             {t('segment.sliderDescription', {
               type: typeLabel,
-              start: formatTime(range.start),
-              end: formatTime(range.end),
-              duration: formatTime(range.end - range.start),
+              start: formatTime(stored.start),
+              end: formatTime(stored.end),
+              duration: formatTime(stored.end - stored.start),
             })}
           </span>
           <div ref={trackRef} className="@container relative h-full">
@@ -717,7 +748,7 @@ export function SegmentSlider({
               boundary="start"
               seconds={range.start}
               min={0}
-              max={range.end - MIN_SEGMENT_GAP}
+              max={stored.end - MIN_SEGMENT_GAP}
               position={startPercent}
               toMiddle={toMiddle}
             />
@@ -725,22 +756,13 @@ export function SegmentSlider({
               {...handleProps}
               boundary="end"
               seconds={range.end}
-              min={range.start + MIN_SEGMENT_GAP}
+              min={stored.start + MIN_SEGMENT_GAP}
               max={runtimeSeconds}
               position={endPercent}
               toMiddle={toMiddle}
             />
           </div>
         </fieldset>
-
-        {error !== null && (
-          <p
-            className="order-last basis-full text-sm text-destructive"
-            role="alert"
-          >
-            {t(error)}
-          </p>
-        )}
       </div>
     </div>
   )

@@ -19,12 +19,12 @@ import type { Segment } from '@/types/segment'
 import { SegmentSlider } from '@/components/segment/SegmentSlider'
 
 const translations = {
-  'accessibility.copySegment': 'Copy segment',
   'accessibility.deleteSegment': 'Delete segment',
-  'accessibility.seekToEnd': 'Seek to end',
-  'accessibility.seekToStart': 'Seek to start',
+  'accessibility.seekToEnd': 'Show end in player',
+  'accessibility.seekToStart': 'Show start in player',
   'editor.copy': 'Copy',
   'editor.copyAll': 'Copy all',
+  'editor.moreActions': 'More actions',
   'editor.setEndTime': 'Set end from player',
   'editor.setStartTime': 'Set start from player',
   'segment.edit': 'Edit segment',
@@ -239,21 +239,78 @@ describe('SegmentSlider editing', () => {
     })
   })
 
-  it('reverts invalid typed input to the last valid value on blur without committing', async () => {
+  it('carries the end along when a start is typed past it', () => {
     const { onUpdate } = renderSlider()
 
-    const startInput = asElement(
-      document.getElementById('segment-segment-1-start'),
-      HTMLInputElement,
+    fireEvent.change(getStartInput(), { target: { value: '25' } })
+
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      end: 35,
+      id: 'segment-1',
+      inProgress: true,
+      start: 25,
+    })
+  })
+
+  it.each([
+    [
+      'an unusable time restores',
+      (input: HTMLInputElement) =>
+        fireEvent.change(input, { target: { value: '1:50' } }),
+      { inProgress: true },
+    ],
+    [
+      'Escape restores',
+      (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Escape' }),
+      {},
+    ],
+  ])('%s the range from before typing', (_name, act, inProgress) => {
+    const { onUpdate, rerender } = renderSlider()
+    const input = getStartInput()
+    // Both strokes are usable times, and the second is measured from the
+    // stored range, not from what the first one left.
+    fireEvent.change(input, { target: { value: '1' } })
+    rerender(
+      <SegmentSlider
+        segment={createSegment({ startSeconds: 1 })}
+        index={0}
+        isActive
+        runtimeSeconds={100}
+        onDelete={vi.fn()}
+        onPlayerTimestamp={vi.fn()}
+        onSetActive={vi.fn()}
+        onUpdate={onUpdate}
+      />,
     )
-    fireEvent.change(startInput, { target: { value: '25' } })
 
-    await screen.findByText('validation.startNotBeforeEnd')
-    fireEvent.blur(startInput)
+    act(input)
 
-    // Blur restores the last committed valid value (original start = 10)
-    expect(startInput.value).toBe('00:10.000')
-    expect(onUpdate).not.toHaveBeenCalled()
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      end: 20,
+      id: 'segment-1',
+      start: 10,
+      ...inProgress,
+    })
+  })
+
+  it('keeps an unusable time in its field on Enter', () => {
+    renderSlider()
+    const input = getStartInput()
+    input.focus()
+    fireEvent.change(input, { target: { value: '1:50' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(input.value).toBe('1:50')
+    expect(screen.getByRole('alert').textContent).toBe('validation.afterMedia')
+  })
+
+  it('focuses a pressed handle, so the arrow keys carry on from the drag', () => {
+    renderSlider()
+    trackOf100px()
+
+    fireEvent.pointerDown(getEndHandle(), { clientX: 20, pointerId: 1 })
+
+    expect(document.activeElement).toBe(getEndHandle())
   })
 
   it('commits exactly once on drag end', async () => {

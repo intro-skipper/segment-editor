@@ -3,21 +3,26 @@ import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { ClipboardPaste, Loader, Save, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-/** Pre-computed platform-aware shortcut display for the save button title */
+/** Pre-computed platform-aware shortcut displays for the button titles */
 const MOD_S_DISPLAY = formatForDisplay('Mod+S')
+const MOD_Z_DISPLAY = formatForDisplay('Mod+Z')
 
-/** Sticky bottom toolbar: dirty/saving status plus discard, paste and save. */
+/** Sticky bottom toolbar: dirty/saving status plus undo, discard, paste and save. */
 export function EditorActionBar({
   isDirty,
   isSaving,
+  canUndo,
   segmentCount,
+  onUndo,
   onDiscard,
   onPaste,
   onSave,
 }: {
   isDirty: boolean
   isSaving: boolean
+  canUndo: boolean
   segmentCount: number
+  onUndo: () => void
   onDiscard: () => void
   onPaste: () => void
   onSave: () => void
@@ -25,7 +30,7 @@ export function EditorActionBar({
   const { t } = useTranslation()
 
   return (
-    <div className="sticky inset-be-0 z-20 -mx-px bg-background px-px border-bs border-border/40 pbe-safe">
+    <div className="sticky inset-be-0 z-20 -mx-px short:static bg-background px-px border-bs border-border/40 pbe-safe">
       <div
         className="flex items-center justify-between gap-3 py-3"
         role="toolbar"
@@ -59,16 +64,23 @@ export function EditorActionBar({
         </p>
 
         <div className="flex items-center gap-2 shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onUndo}
+            disabled={!canUndo}
+            aria-label={t('editor.undo')}
+            title={`${t('editor.undo')} (${MOD_Z_DISPLAY})`}
+          >
+            <Undo2 className="size-4" aria-hidden="true" />
+          </Button>
           {isDirty && !isSaving && (
             <Button
               variant="ghost"
+              className="max-sm:hidden"
               onClick={onDiscard}
-              aria-label={t('editor.discard', 'Discard unsaved edits')}
             >
-              <Undo2 className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">
-                {t('editor.discard', 'Discard')}
-              </span>
+              {t('editor.discard', 'Discard')}
             </Button>
           )}
           <Button
@@ -77,7 +89,7 @@ export function EditorActionBar({
             aria-label={t('editor.paste', 'Paste segment from clipboard')}
           >
             <ClipboardPaste className="size-4" aria-hidden="true" />
-            <span className={isDirty ? 'max-sm:hidden' : undefined}>
+            <span className={isDirty ? 'max-sm:hidden' : 'max-[22rem]:hidden'}>
               {t('editor.paste', 'Paste')}
             </span>
           </Button>
@@ -93,7 +105,7 @@ export function EditorActionBar({
             ) : (
               <Save className="size-4" aria-hidden="true" />
             )}
-            {isSaving && <span className="sr-only">Saving segments</span>}
+            {isSaving && <span className="sr-only">{t('editor.saving')}</span>}
             {t('editor.saveSegment')}
           </Button>
         </div>

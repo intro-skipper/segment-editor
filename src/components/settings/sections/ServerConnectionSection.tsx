@@ -55,7 +55,7 @@ export function ServerConnectionSection() {
     <>
       <SettingsSection
         icon={Server}
-        title="Server Connection"
+        title={t('settings.server.title')}
         badge={
           validConnection ? (
             <Badge variant={validAuth ? 'success' : 'destructive'}>
@@ -64,7 +64,7 @@ export function ServerConnectionSection() {
               ) : (
                 <XCircle aria-hidden />
               )}
-              {serverVersion || 'Connected'}
+              {serverVersion || t('settings.server.connected')}
             </Badge>
           ) : null
         }
@@ -103,24 +103,26 @@ function ConnectedState({
   onChangeServer,
   onDisconnect,
 }: ConnectedStateProps) {
+  const { t } = useTranslation()
+
   return (
     <div className="flex flex-col gap-3">
       <div className="p-3 rounded-xl bg-muted/60">
         <p className="text-sm font-medium truncate">{serverAddress}</p>
         {username && (
           <p className="text-xs text-muted-foreground mbs-1 truncate">
-            Logged in as {username}
+            {t('settings.server.loggedInAs', { name: username })}
           </p>
         )}
       </div>
       <div className="flex gap-2">
         <Button variant="outline" onClick={onChangeServer} className="flex-1">
           <Server className="size-4" aria-hidden />
-          Change Server
+          {t('settings.server.change')}
         </Button>
         <Button variant="destructive" onClick={onDisconnect}>
           <LogOut className="size-4" aria-hidden />
-          Disconnect
+          {t('settings.server.disconnect')}
         </Button>
       </div>
     </div>

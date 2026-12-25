@@ -99,11 +99,32 @@ const ITEM_ICONS: Partial<Record<BaseItemKind, typeof Film>> = {
   [BaseItemKind.Audio]: Mic2,
 }
 
+/** What tells results of the same name apart. */
+function getResultContext(item: BaseItemDto): string {
+  const {
+    ParentIndexNumber: season,
+    IndexNumber: episode,
+    ProductionYear: year,
+  } = item
+  const parts = [
+    item.SeriesName,
+    item.Type === BaseItemKind.Episode &&
+      season != null &&
+      episode != null &&
+      `S${season}E${episode}`,
+    item.AlbumArtist,
+    item.Type === BaseItemKind.Audio && item.Album,
+    year,
+  ]
+  return parts.filter(Boolean).join(' · ')
+}
+
 function SearchResultItem({
   item,
   optionId,
   isSelected,
   itemIndex,
+  resultCount,
   onSelect,
   onIntent,
 }: {
@@ -111,10 +132,12 @@ function SearchResultItem({
   optionId: string
   isSelected: boolean
   itemIndex: number
+  resultCount: number
   onSelect: (item: BaseItemDto) => void
   onIntent: (item: BaseItemDto) => void
 }) {
   const Icon = (item.Type && ITEM_ICONS[item.Type]) ?? Film
+  const context = getResultContext(item)
   const selectResult = () => {
     onSelect(item)
   }
@@ -122,7 +145,12 @@ function SearchResultItem({
   return (
     <button
       id={optionId}
-      data-result-index={itemIndex}
+      role="option"
+      aria-selected={isSelected}
+      aria-posinset={itemIndex + 1}
+      aria-setsize={resultCount}
+      // The search field keeps the focus and the arrow keys move the selection.
+      tabIndex={-1}
       data-interactive-transition="true"
       type="button"
       onClick={selectResult}
@@ -133,8 +161,6 @@ function SearchResultItem({
           : 'hover:bg-muted/80 text-foreground',
       )}
       onPointerEnter={() => onIntent(item)}
-      onFocus={() => onIntent(item)}
-      aria-current={isSelected ? 'true' : undefined}
     >
       <div
         className={cn(
@@ -155,9 +181,9 @@ function SearchResultItem({
         >
           {item.Name ?? 'Unknown'}
         </p>
-        {item.ProductionYear != null && item.ProductionYear > 0 && (
-          <p className="text-xs text-muted-foreground mbs-0.5 tabular-nums">
-            {item.ProductionYear}
+        {context && (
+          <p className="text-xs text-muted-foreground mbs-0.5 truncate tabular-nums">
+            {context}
           </p>
         )}
       </div>
@@ -229,6 +255,7 @@ function CommandPaletteSearchField({
   isLoading,
   hasResults,
   activeDescendantId,
+  onKeyDown,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>
   search: string
@@ -239,6 +266,7 @@ function CommandPaletteSearchField({
   isLoading: boolean
   hasResults: boolean
   activeDescendantId: string | undefined
+  onKeyDown: (e: React.KeyboardEvent) => void
 }) {
   const { t } = useTranslation()
   const FieldIcon = isLoading ? Loader : Search
@@ -253,6 +281,9 @@ function CommandPaletteSearchField({
         ref={inputRef}
         value={search}
         onChange={onSearchChange}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-expanded={hasResults}
         placeholder={t('search.placeholder', 'Search media…')}
         name="media-search"
         autoComplete="off"
@@ -341,9 +372,11 @@ function CommandPaletteResults({
           ref={listRef}
           className="overflow-y-auto"
           style={{ height: listHeight }}
+          role="listbox"
           aria-label={t('search.results', 'Search results')}
         >
           <div
+            role="presentation"
             style={
               shouldVirtualize
                 ? { height: totalListHeight, position: 'relative' }
@@ -356,6 +389,7 @@ function CommandPaletteResults({
               return (
                 <div
                   key={key}
+                  role="presentation"
                   style={
                     shouldVirtualize
                       ? {
@@ -371,6 +405,7 @@ function CommandPaletteResults({
                     optionId={`search-result-${key}`}
                     isSelected={index === selectedIndex}
                     itemIndex={index}
+                    resultCount={resultItems.length}
                     onSelect={onSelect}
                     onIntent={onIntent}
                   />
@@ -577,7 +612,6 @@ export default function CommandPalette({
     >
       <DialogContent
         className="sm:max-w-lg gap-0 p-0 overflow-clip"
-        onKeyDown={handleKeyDown}
         aria-label={t('search.title', 'Search')}
       >
         <CommandPaletteSearchField
@@ -590,6 +624,7 @@ export default function CommandPalette({
           isLoading={isFetching && canSearch}
           hasResults={resultItems.length > 0}
           activeDescendantId={activeDescendantId}
+          onKeyDown={handleKeyDown}
         />
 
         <CommandPaletteResults

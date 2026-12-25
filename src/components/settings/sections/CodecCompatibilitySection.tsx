@@ -1,5 +1,6 @@
 import { useReducer } from 'react'
 import type { Dispatch } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckCircle, Loader, Monitor, XCircle } from 'lucide-react'
 
 import { SettingsSection } from '../primitives/SettingsSection'
@@ -172,6 +173,7 @@ function CodecList({ title, codecs }: CodecListProps) {
 }
 
 export function CodecCompatibilitySection() {
+  const { t } = useTranslation()
   const [state, dispatch] = useReducer(
     codecCompatibilityReducer,
     initialCodecCompatibilityState,
@@ -188,7 +190,7 @@ export function CodecCompatibilitySection() {
   }
 
   return (
-    <SettingsSection icon={Monitor} title="Direct play compatibility">
+    <SettingsSection icon={Monitor} title={t('settings.directPlay.title')}>
       <div className="flex flex-col gap-4">
         {!state.isExpanded ? (
           <Button
@@ -197,13 +199,13 @@ export function CodecCompatibilitySection() {
             onClick={handleExpand}
             className="w-full"
           >
-            Check compatibility
+            {t('settings.directPlay.check')}
           </Button>
         ) : (
           <>
             <div className="flex flex-col gap-2">
               <h4 className="text-sm font-medium text-foreground">
-                Supported containers
+                {t('settings.directPlay.containers')}
               </h4>
               <div className="flex gap-2 flex-wrap">
                 {supportedContainers.map((container) => (
@@ -215,8 +217,14 @@ export function CodecCompatibilitySection() {
               </div>
             </div>
 
-            <CodecList title="Video codecs" codecs={state.videoCodecs} />
-            <CodecList title="Audio codecs" codecs={state.audioCodecs} />
+            <CodecList
+              title={t('settings.directPlay.videoCodecs')}
+              codecs={state.videoCodecs}
+            />
+            <CodecList
+              title={t('settings.directPlay.audioCodecs')}
+              codecs={state.audioCodecs}
+            />
 
             <div className="pbs-2 border-bs border-border/50">
               <Button
@@ -229,10 +237,10 @@ export function CodecCompatibilitySection() {
                 {state.isRefreshing ? (
                   <>
                     <Loader className="size-4" aria-hidden />
-                    Checking…
+                    {t('settings.directPlay.checking')}
                   </>
                 ) : (
-                  'Refresh compatibility'
+                  t('settings.directPlay.refresh')
                 )}
               </Button>
             </div>
@@ -240,11 +248,11 @@ export function CodecCompatibilitySection() {
             <div className="flex flex-col gap-1 text-xs text-muted-foreground">
               <p>
                 <CheckCircle className="size-3 inline text-success me-1" />
-                Green: Supported for direct play
+                {t('settings.directPlay.supported')}
               </p>
               <p>
                 <XCircle className="size-3 inline text-destructive me-1" />
-                Red: Requires transcoding (HLS)
+                {t('settings.directPlay.transcoded')}
               </p>
             </div>
           </>

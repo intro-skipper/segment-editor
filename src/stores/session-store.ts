@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 export const PAGE_SIZE_OPTIONS = [12, 24, 48, 96, 120] as const
 type PageSize = (typeof PAGE_SIZE_OPTIONS)[number]
@@ -48,10 +48,10 @@ const clamp = (val: number, min: number, max: number) =>
  * default so a payload written by an older build cannot corrupt the session.
  */
 const PersistedSessionSchema = z.object({
-  pageSize: PageSizeSchema.catch(DEFAULT_PAGE_SIZE),
-  viewMode: ViewModeSchema.catch(DEFAULT_VIEW_MODE),
-  playerVolume: z.number().min(0).max(1).catch(1),
-  playerMuted: z.boolean().catch(false),
+  pageSize: z.catch(PageSizeSchema, DEFAULT_PAGE_SIZE),
+  viewMode: z.catch(ViewModeSchema, DEFAULT_VIEW_MODE),
+  playerVolume: z.catch(z.number().check(z.minimum(0), z.maximum(1)), 1),
+  playerMuted: z.catch(z.boolean(), false),
 })
 
 export const useSessionStore = create<SessionStore>()(

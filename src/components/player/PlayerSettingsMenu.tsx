@@ -45,7 +45,7 @@ export function PlayerSettingsMenu({
   portalContainer,
   isFullscreen,
 }: PlayerSettingsMenuProps & {
-  portalContainer: React.RefObject<HTMLElement | null>
+  portalContainer: React.RefObject<HTMLElement | null> | undefined
   isFullscreen: boolean
 }) {
   const { t } = useTranslation()
@@ -233,7 +233,7 @@ export function PlayerSettingsMenu({
       <PlayerShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
-        container={isFullscreen ? portalContainer : undefined}
+        container={portalContainer}
       />
     </>
   )

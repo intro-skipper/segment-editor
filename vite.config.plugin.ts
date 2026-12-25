@@ -1,14 +1,14 @@
 import { defineConfig, mergeConfig } from 'vite'
 import type { UserConfig } from 'vite'
-import baseConfig, { manifestLink } from './vite.config'
+import baseConfig, { standaloneHead } from './vite.config'
 
-const withoutManifest: UserConfig = {
+const pluginBase: UserConfig = {
   ...baseConfig,
-  plugins: (baseConfig.plugins ?? []).filter((p) => p !== manifestLink),
+  plugins: (baseConfig.plugins ?? []).filter((p) => p !== standaloneHead),
 }
 
 export default defineConfig(
-  mergeConfig(withoutManifest, {
+  mergeConfig(pluginBase, {
     // A relative base makes JS and CSS resolve assets against their own URL,
     // so the bundle works under any Jellyfin base URL (e.g. `/jellyfin`).
     base: './',

@@ -1,5 +1,5 @@
-import type { RangeErrorKey, RangeRules, SegmentRange } from './segment-range'
-import { rangeError } from './segment-range'
+import type { RangeRules } from './segment-range'
+import { maxEndSeconds } from './segment-range'
 
 const TIME_TEXT_REGEX = /^-?[\d:.,eE+\- ]+$/
 const TIME_MULTIPLIERS = [1, 60, 3600] as const
@@ -20,33 +20,19 @@ function parseTimeText(text: string): number | null {
   return Number.isFinite(seconds) ? seconds : null
 }
 
-/** The time typed for one boundary of `range`, or the translation key saying why it is unusable. */
+export type TimeTextError =
+  | 'validation.notATime'
+  | 'validation.negative'
+  | 'validation.afterMedia'
+
+/** The time typed for a boundary, or the translation key saying why it is unusable. */
 export function readTimeText(
   text: string,
-  boundary: keyof SegmentRange,
-  range: SegmentRange,
   rules: RangeRules,
-):
-  | { seconds: number }
-  | {
-      error:
-        | RangeErrorKey
-        | 'validation.startNotNumber'
-        | 'validation.endNotNumber'
-    } {
+): { seconds: number } | { error: TimeTextError } {
   const seconds = parseTimeText(text)
-  if (seconds === null) {
-    return {
-      error:
-        boundary === 'start'
-          ? 'validation.startNotNumber'
-          : 'validation.endNotNumber',
-    }
-  }
-  // An end the server stores past the media must not block typing a start.
-  const error = rangeError(
-    { ...range, [boundary]: seconds },
-    boundary === 'start' ? { runtimeSeconds: 0 } : rules,
-  )
-  return error === null ? { seconds } : { error }
+  if (seconds === null) return { error: 'validation.notATime' }
+  if (seconds < 0) return { error: 'validation.negative' }
+  if (seconds > maxEndSeconds(rules)) return { error: 'validation.afterMedia' }
+  return { seconds }
 }

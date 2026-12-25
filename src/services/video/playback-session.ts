@@ -1,4 +1,19 @@
 import { buildApiUrl, getCredentials, withApi } from '@/services/jellyfin'
+import { jellyfinFetchEmpty } from '@/services/jellyfin/http'
+import type {
+  PlaybackProgressInfo,
+  PlaybackStartInfo,
+  PlaybackStopInfo,
+} from '@/types/jellyfin'
+
+/** Reports how one play session stands; Jellyfin shows it to other clients. */
+const report = (
+  endpoint: string,
+  body: PlaybackStartInfo | PlaybackProgressInfo | PlaybackStopInfo,
+): Promise<void> =>
+  withApi((server) =>
+    jellyfinFetchEmpty({ ...server, endpoint, method: 'POST', body }),
+  )
 
 export type PlaybackStatusPlayMethod = 'DirectPlay' | 'Transcode'
 
@@ -27,18 +42,14 @@ export async function startPlaybackStatus({
   positionTicks,
   isPaused,
 }: PlaybackStatusOptions): Promise<void> {
-  await withApi(async (apis) => {
-    await apis.sessionApi.reportPlaybackStart({
-      playbackStartInfo: {
-        ItemId: itemId,
-        MediaSourceId: mediaSourceId,
-        PlaySessionId: playSessionId,
-        PlayMethod: playMethod,
-        PositionTicks: positionTicks,
-        IsPaused: isPaused,
-        CanSeek: true,
-      },
-    })
+  await report('Sessions/Playing', {
+    ItemId: itemId,
+    MediaSourceId: mediaSourceId,
+    PlaySessionId: playSessionId,
+    PlayMethod: playMethod,
+    PositionTicks: positionTicks,
+    IsPaused: isPaused,
+    CanSeek: true,
   })
 }
 
@@ -50,18 +61,14 @@ export async function reportPlaybackProgress({
   positionTicks,
   isPaused,
 }: PlaybackStatusOptions): Promise<void> {
-  await withApi(async (apis) => {
-    await apis.sessionApi.reportPlaybackProgress({
-      playbackProgressInfo: {
-        ItemId: itemId,
-        MediaSourceId: mediaSourceId,
-        PlaySessionId: playSessionId,
-        PlayMethod: playMethod,
-        PositionTicks: positionTicks,
-        IsPaused: isPaused,
-        CanSeek: true,
-      },
-    })
+  await report('Sessions/Playing/Progress', {
+    ItemId: itemId,
+    MediaSourceId: mediaSourceId,
+    PlaySessionId: playSessionId,
+    PlayMethod: playMethod,
+    PositionTicks: positionTicks,
+    IsPaused: isPaused,
+    CanSeek: true,
   })
 }
 
@@ -72,16 +79,12 @@ export async function stopPlaybackStatus({
   positionTicks,
   failed,
 }: StopPlaybackStatusOptions): Promise<void> {
-  await withApi(async (apis) => {
-    await apis.sessionApi.reportPlaybackStopped({
-      playbackStopInfo: {
-        ItemId: itemId,
-        MediaSourceId: mediaSourceId,
-        PlaySessionId: playSessionId,
-        PositionTicks: positionTicks,
-        Failed: failed,
-      },
-    })
+  await report('Sessions/Playing/Stopped', {
+    ItemId: itemId,
+    MediaSourceId: mediaSourceId,
+    PlaySessionId: playSessionId,
+    PositionTicks: positionTicks,
+    Failed: failed,
   })
 }
 

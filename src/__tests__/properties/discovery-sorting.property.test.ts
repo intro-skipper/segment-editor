@@ -9,7 +9,10 @@
 
 import { describe, expect, it } from 'vitest'
 import * as fc from 'fast-check'
-import { findBestServer, sortServersByScore } from '@/services/jellyfin'
+import {
+  findBestServer,
+  sortServersByScore,
+} from '@/services/jellyfin/discovery'
 import { RecommendedServerInfoScore } from '@/types/jellyfin'
 import type { RecommendedServerInfo } from '@/types/jellyfin'
 

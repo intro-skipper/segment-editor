@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 
 import { albumQueryOptions, itemsQueryOptions } from '@/services/items/queries'
 import { useQueryIdentity } from '@/hooks/queries/query-identity'
@@ -10,6 +11,7 @@ import { FeatureErrorBoundary } from '@/components/ui/feature-error-boundary'
 const routeApi = getRouteApi('/album/$itemId')
 
 export function AlbumPage() {
+  const { t } = useTranslation()
   const { itemId } = routeApi.useParams()
   const identity = useQueryIdentity()
 
@@ -21,7 +23,7 @@ export function AlbumPage() {
   )
 
   if (!album) {
-    return <RouteErrorFallback message="Album not found" />
+    return <RouteErrorFallback message={t('items.notFound')} />
   }
 
   return (

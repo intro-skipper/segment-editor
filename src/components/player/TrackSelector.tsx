@@ -210,7 +210,7 @@ function SubtitleTrackGroup({
 export function TrackSelector({
   portalContainer,
 }: {
-  portalContainer: React.RefObject<HTMLElement | null>
+  portalContainer: React.RefObject<HTMLElement | null> | undefined
 }) {
   const { t } = useTranslation()
   const { tracks } = usePlaybackEngine()
