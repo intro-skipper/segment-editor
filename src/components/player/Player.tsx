@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 
 import { PlayerScrubber } from './PlayerScrubber'
 import { PlayerSurface } from './PlayerSurface'
@@ -66,7 +66,6 @@ export function Player({
   const engine = usePlaybackEngine()
   const skipTimeIndex = useSessionStore((state) => state.skipTimeIndex)
   const setSkipTimeIndex = useSessionStore((state) => state.setSkipTimeIndex)
-  const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => engine.connect(), [engine])
 
@@ -84,9 +83,6 @@ export function Player({
 
   const toggleFullscreen = () => {
     if (isAudio) return
-    const container = containerRef.current
-    if (!container) return
-
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {
         // Can fail if the document is not in fullscreen or element was removed.
@@ -95,8 +91,11 @@ export function Player({
       return
     }
 
-    if (typeof container.requestFullscreen === 'function') {
-      container.requestFullscreen().catch(() => {
+    // The app, not the player, so toasts, menus and dialogs show there too, and
+    // not the page, which is Jellyfin's for the plugin.
+    const app = document.getElementById('segment-editor-root')
+    if (typeof app?.requestFullscreen === 'function') {
+      app.requestFullscreen().catch(() => {
         // Can fail due to permissions policy, missing user gesture, or
         // element removal. UI state stays in sync via the fullscreenchange listener.
       })
@@ -104,7 +103,7 @@ export function Player({
     }
 
     // iPhone Safari: no element fullscreen API, so calling
-    // container.requestFullscreen() would throw synchronously. Fall back to
+    // requestFullscreen() would throw synchronously. Fall back to
     // the native video fullscreen player instead.
     const video = videoRef.current
     if (video?.webkitEnterFullscreen) {
@@ -136,7 +135,6 @@ export function Player({
 
   return (
     <PlayerSurface
-      containerRef={containerRef}
       videoRef={videoRef}
       fullscreen={{
         isFullscreen,
@@ -156,8 +154,6 @@ export function Player({
         <PlayerControls
           display={{
             onToggleFullscreen: isAudio ? undefined : toggleFullscreen,
-            // Inline, the pinned player would trap its menus below the action bar.
-            portalContainer: isFullscreen ? containerRef : undefined,
             ...(isFullscreen
               ? {
                   mode: 'fullscreen',

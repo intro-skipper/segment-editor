@@ -102,9 +102,12 @@
   --spacing-dialog-max-width: calc(100% - 2rem);
   --spacing-dialog-wide-max-width: min(48rem, calc(100% - 2rem));
   --spacing-empty-state-min-height: 50svh;
-  /* Leaves room below the video for the timeline, the controls, one segment
-     and the action bar. */
-  --spacing-player-max-height: max(14rem, 100svh - 30rem);
+  /* Leaves room for the header, the timeline, the controls, the action bar and
+     two segments, from 63rem on three. */
+  --spacing-player-max-height: max(
+    14rem,
+    min(100svh - 30rem, max(26rem, 100svh - 37rem))
+  );
   --spacing-toast-offset: 5rem;
   --spacing-header: 4.8125rem;
   /* Scroll areas inside menus and dialogs */
@@ -130,6 +133,17 @@
   @media (height < 30rem) {
     scroll-padding-block: 1rem;
   }
+
+  /* Beside the segments, the player fits below the header without scrolling. */
+  @media (height < 30rem) and (width >= 40rem) {
+    --spacing-player-max-height: max(8rem, 100svh - 12rem);
+  }
+}
+
+/* The player covers the app then, with its controls at the bottom. */
+#segment-editor-root:fullscreen {
+  overflow: hidden;
+  --spacing-toast-offset: 9rem;
 }
 
 /* The build polyfills light-dark() from these rules, so the inline
@@ -152,8 +166,8 @@
   --border: light-dark(oklch(0.9276 0 none), oklch(0.252 0 none));
   --primary: light-dark(oklch(0.48 0 none), oklch(0.76 0 none));
   --primary-foreground: light-dark(oklch(0.985 0 none), oklch(0.18 0 none));
-  --secondary: light-dark(oklch(0.62 0 none), oklch(0.58 0 none));
-  --secondary-foreground: var(--primary-foreground);
+  --secondary: light-dark(oklch(0.87 0 none), oklch(0.4 0 none));
+  --secondary-foreground: light-dark(oklch(0.21 0 none), oklch(0.95 0 none));
   --segment-intro: oklch(0.42 0 none);
   --segment-outro: oklch(0.5 0 none);
   --segment-preview: oklch(0.555 0 none);
@@ -365,6 +379,11 @@
     100% 0.75rem;
   background-attachment: local, local, scroll, scroll;
   background-repeat: no-repeat;
+}
+
+/* Tab follows the order on screen, where `order` differs from the source. */
+@utility visual-reading-order {
+  reading-flow: flex-visual;
 }
 
 /* Skips the layout and paint of rows out of view, about as tall as one segment.

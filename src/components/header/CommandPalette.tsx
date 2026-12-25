@@ -19,6 +19,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useItems } from '@/services/items/queries'
+import { useSessionStore } from '@/stores/session-store'
 import { useVirtualWindow } from '@/hooks/use-virtual-window'
 import { cn } from '@/lib/utils'
 import { navigateToMediaItem, preloadMediaRoute } from '@/lib/navigation-utils'
@@ -48,7 +49,6 @@ interface CommandPaletteState {
   search: string
   debouncedSearch: string
   selectedIndex: number
-  includeEpisodes: boolean
 }
 
 type CommandPaletteAction =
@@ -56,13 +56,11 @@ type CommandPaletteAction =
   | { type: 'searchCleared' }
   | { type: 'debouncedSearchChanged'; value: string }
   | { type: 'selectedIndexChanged'; value: number }
-  | { type: 'episodeInclusionToggled' }
 
 const COMMAND_PALETTE_INITIAL_STATE: CommandPaletteState = {
   search: '',
   debouncedSearch: '',
   selectedIndex: 0,
-  includeEpisodes: false,
 }
 
 function commandPaletteReducer(
@@ -78,12 +76,6 @@ function commandPaletteReducer(
       return { ...state, debouncedSearch: action.value }
     case 'selectedIndexChanged':
       return { ...state, selectedIndex: action.value }
-    case 'episodeInclusionToggled':
-      return {
-        ...state,
-        includeEpisodes: !state.includeEpisodes,
-        selectedIndex: 0,
-      }
   }
 }
 
@@ -337,6 +329,7 @@ function CommandPaletteResults({
   listHeight,
   selectedIndex,
   showNoResults,
+  onIncludeEpisodes,
   listRef,
   onSelect,
   onIntent,
@@ -348,6 +341,8 @@ function CommandPaletteResults({
   selectedIndex: number
   /** A completed search matched nothing (vs. the "start typing" prompt). */
   showNoResults: boolean
+  /** Offered when nothing was found; missing when episodes were searched. */
+  onIncludeEpisodes: (() => void) | undefined
   listRef: (element: HTMLDivElement | null) => void
   onSelect: (item: BaseItemDto) => void
   onIntent: (item: BaseItemDto) => void
@@ -422,6 +417,14 @@ function CommandPaletteResults({
               ? t('search.no_results', 'No results found')
               : t('search.start_typing', 'Start typing to search…')
           }
+          action={
+            showNoResults &&
+            onIncludeEpisodes && (
+              <Button variant="outline" onClick={onIncludeEpisodes}>
+                {t('search.tryEpisodes')}
+              </Button>
+            )
+          }
         />
       )}
     </div>
@@ -447,7 +450,9 @@ export default function CommandPalette({
     commandPaletteReducer,
     COMMAND_PALETTE_INITIAL_STATE,
   )
-  const { search, debouncedSearch, selectedIndex, includeEpisodes } = state
+  const { search, debouncedSearch, selectedIndex } = state
+  const includeEpisodes = useSessionStore((s) => s.searchEpisodes)
+  const setSearchEpisodes = useSessionStore((s) => s.setSearchEpisodes)
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null,
   )
@@ -499,7 +504,8 @@ export default function CommandPalette({
   }
 
   const handleEpisodeInclusionToggle = () => {
-    dispatch({ type: 'episodeInclusionToggled' })
+    setSearchEpisodes(!includeEpisodes)
+    dispatch({ type: 'selectedIndexChanged', value: 0 })
   }
 
   const listHeight =
@@ -634,6 +640,14 @@ export default function CommandPalette({
           listHeight={listHeight}
           selectedIndex={safeIndex}
           showNoResults={!isFetching && canSearch && search !== ''}
+          onIncludeEpisodes={
+            includeEpisodes
+              ? undefined
+              : () => {
+                  handleEpisodeInclusionToggle()
+                  inputRef.current?.focus()
+                }
+          }
           listRef={setSearchResultsElement}
           onSelect={handleSelect}
           onIntent={handleIntent}

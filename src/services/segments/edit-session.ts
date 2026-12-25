@@ -23,7 +23,7 @@ import {
 import { elementAt, lookup } from '@/lib/utils'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { placeRange } from '@/lib/segment-range'
-import { showError, showSuccess } from '@/lib/notifications'
+import { showError, showNotification } from '@/lib/notifications'
 import { AppError, ErrorCodes, REQUEST_FAILED } from '@/lib/unified-error'
 import { handleQueryError } from '@/hooks/queries/query-error-handling'
 
@@ -53,7 +53,10 @@ export type SegmentPatch = Partial<
 interface Draft {
   itemId: string
   segments: Array<Segment> | null
-  activeIndex: number
+  /** Null until a segment is chosen: then the first of `preferredType` is active. */
+  activeIndex: number | null
+  /** The type worked on last, which the next item starts with. */
+  preferredType: Segment['type']
   /**
    * The snapshot the draft started from; saving writes from it, so a change
    * made elsewhere meanwhile is a conflict, not silently overwritten.
@@ -82,15 +85,29 @@ interface SaveInput {
   segments: Array<Segment>
 }
 
-const emptyDraft = (itemId: string): Draft => ({
+const emptyDraft = (
+  itemId: string,
+  preferredType: Segment['type'] = undefined,
+): Draft => ({
   itemId,
   segments: null,
-  activeIndex: 0,
+  activeIndex: null,
+  preferredType,
   base: UNREAD_SNAPSHOT,
   inProgressId: null,
   undoTo: null,
   redoTo: null,
 })
+
+const activeIndexOf = (
+  { activeIndex, preferredType }: Draft,
+  segments: ReadonlyArray<Segment>,
+): number =>
+  activeIndex ??
+  Math.max(
+    0,
+    segments.findIndex(({ type }) => type === preferredType),
+  )
 
 /** `to`, still saving from what `from` started from, since a failed save may have moved that. */
 const stepTo = (from: Draft, to: Draft): Draft =>
@@ -220,7 +237,7 @@ export function useSegmentEditSession(
   )
 
   const [draft, setDraft] = React.useState(() => emptyDraft(itemId))
-  if (draft.itemId !== itemId) setDraft(emptyDraft(itemId))
+  if (draft.itemId !== itemId) setDraft(emptyDraft(itemId, draft.preferredType))
 
   const { t } = useTranslation()
   // Set at once, while `isSaving` follows with the next render.
@@ -250,7 +267,12 @@ export function useSegmentEditSession(
         segmentsKeys.list(savedAs, id),
         saved,
       )
-      showSuccess(t('editor.saved'))
+      showNotification({
+        type: 'positive',
+        message: t('editor.saved'),
+        // Gone before the next episode's rows are worked on, which it covers on phones.
+        duration: 2000,
+      })
     },
     onError: (cause) => {
       const error = AppError.from(cause)
@@ -274,6 +296,7 @@ export function useSegmentEditSession(
   const isSaving = saveMutation.isPending
 
   const segments = draft.segments ?? serverSegments
+  const currentActiveIndex = activeIndexOf(draft, segments)
   // A draft stays unsaved until its save settles, even if it meanwhile
   // matches the server set: the save in flight may still write older edits.
   const isDirty =
@@ -286,10 +309,11 @@ export function useSegmentEditSession(
   ): void => {
     setDraft((previous) => {
       const beforeStep = previous.undoTo?.segments ?? serverSegments
+      const current = previous.segments ?? serverSegments
       const next = apply(
         {
-          segments: previous.segments ?? serverSegments,
-          activeIndex: previous.activeIndex,
+          segments: current,
+          activeIndex: activeIndexOf(previous, current),
           inProgressId: previous.inProgressId,
         },
         beforeStep,
@@ -315,6 +339,7 @@ export function useSegmentEditSession(
         itemId: previous.itemId,
         segments: edited,
         activeIndex,
+        preferredType: edited[activeIndex]?.type ?? previous.preferredType,
         base,
         inProgressId,
         undoTo: continuesStep ? previous.undoTo : previous,
@@ -408,23 +433,30 @@ export function useSegmentEditSession(
     )
   }
 
+  const activate = (previous: Draft, activeIndex: number): Draft => ({
+    ...previous,
+    activeIndex,
+    preferredType: (previous.segments ?? serverSegments)[activeIndex]?.type,
+  })
+
   // Rows call this on every pointerdown and focus inside them; returning the
   // same state for an unchanged index lets React skip the re-render.
   const select = (index: number): void => {
     setDraft((previous) =>
-      previous.activeIndex === index
-        ? previous
-        : { ...previous, activeIndex: index },
+      previous.activeIndex === index ? previous : activate(previous, index),
     )
   }
 
   /** Moves the active segment by `delta`, wrapping at either end. */
   const step = (delta: 1 | -1): void => {
     setDraft((previous) => {
-      const count = (previous.segments ?? serverSegments).length
-      const activeIndex =
-        count === 0 ? 0 : (previous.activeIndex + delta + count) % count
-      return { ...previous, activeIndex }
+      const current = previous.segments ?? serverSegments
+      const count = current.length
+      if (count === 0) return previous
+      return activate(
+        previous,
+        (activeIndexOf(previous, current) + delta + count) % count,
+      )
     })
   }
 
@@ -462,7 +494,10 @@ export function useSegmentEditSession(
   }
 
   const discard = (): void => {
-    setDraft((previous) => ({ ...emptyDraft(itemId), undoTo: previous }))
+    setDraft((previous) => ({
+      ...emptyDraft(itemId, previous.preferredType),
+      undoTo: previous,
+    }))
   }
 
   /** Takes back the last edit, removal, import or discard since the last save. */
@@ -482,7 +517,7 @@ export function useSegmentEditSession(
 
   return {
     segments,
-    activeIndex: draft.activeIndex,
+    activeIndex: currentActiveIndex,
     isLoading: query.isLoading,
     isDirty,
     isSaving,

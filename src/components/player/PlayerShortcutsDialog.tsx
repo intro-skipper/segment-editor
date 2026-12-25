@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
-import type React from 'react'
 
 import { PLAYER_SHORTCUT_GROUPS } from '@/lib/player-shortcuts'
 import {
@@ -18,24 +17,19 @@ const SHORTCUT_GROUPS_DISPLAY = PLAYER_SHORTCUT_GROUPS.map((group) => ({
   })),
 }))
 
-/** Every player-page shortcut, grouped by task. Pass the fullscreen element as `container` in fullscreen; otherwise it portals to body, above any open dialog. */
+/** Every player-page shortcut, grouped by task. */
 export function PlayerShortcutsDialog({
   open,
   onOpenChange,
-  container,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  container: React.RefObject<HTMLElement | null> | undefined
 }) {
   const { t } = useTranslation()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        container={container}
-        className="sm:max-w-(--spacing-dialog-wide-max-width)"
-      >
+      <DialogContent className="sm:max-w-(--spacing-dialog-wide-max-width)">
         <DialogCloseButton />
         <DialogTitle>{t('player.keyboardShortcuts')}</DialogTitle>
         <div className="flex max-h-(--spacing-popup-max-height) flex-wrap gap-x-8 gap-y-6 overflow-y-auto">

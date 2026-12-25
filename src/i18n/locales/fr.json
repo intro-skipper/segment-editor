@@ -175,6 +175,8 @@
       "label": "Segments : {{list}}",
       "empty": "Aucun segment"
     },
+    "setHere": "Définir",
+    "show": "Voir",
     "dragHint": "Éloignez-vous de la piste pour plus de précision",
     "overlaps": "Chevauche {{type}}"
   },
@@ -320,7 +322,8 @@
     "no_results": "Aucun résultat",
     "start_typing": "Saisissez du texte pour rechercher...",
     "includeEpisodes": "Inclure les épisodes dans les résultats",
-    "includeEpisodesLabel": "Épisodes"
+    "includeEpisodesLabel": "Épisodes",
+    "tryEpisodes": "Chercher aussi les épisodes"
   },
   "settings": {
     "open": "Ouvrir les paramètres",

@@ -42,10 +42,8 @@ export interface PlayerSettingsMenuProps {
 export function PlayerSettingsMenu({
   skipTimeIndex,
   onSkipTimeChange,
-  portalContainer,
   isFullscreen,
 }: PlayerSettingsMenuProps & {
-  portalContainer: React.RefObject<HTMLElement | null> | undefined
   isFullscreen: boolean
 }) {
   const { t } = useTranslation()
@@ -97,11 +95,7 @@ export function PlayerSettingsMenu({
             <span className="text-xs tabular-nums">{currentSpeed}x</span>
           )}
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="min-w-70"
-          container={portalContainer}
-        >
+        <DropdownMenuContent align="end" className="min-w-70">
           <DropdownMenuGroup>
             <DropdownMenuLabel id={`${idPrefix}-skip-duration`}>
               {t('player.skipDuration', 'Skip Duration')}
@@ -233,7 +227,6 @@ export function PlayerSettingsMenu({
       <PlayerShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
-        container={portalContainer}
       />
     </>
   )

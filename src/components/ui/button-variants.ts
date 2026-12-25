@@ -42,9 +42,14 @@ export const buttonVariants = cva(
         icon: 'size-9',
         'icon-xs': "size-6 [&_svg:not([class*='size-'])]:size-3",
         'icon-sm': 'size-8',
+        /** As `icon-sm`, as wide as a label beside the icon needs. */
+        'icon-sm-label': 'h-8 min-w-8 gap-1.5 px-1.5 text-xs',
         'icon-lg': 'size-10',
         'icon-xl':
           "h-10 w-10 min-w-0 shrink touch-shrink pointer-coarse:h-12 pointer-coarse:w-12 [&_svg:not([class*='size-'])]:size-5",
+        /** As `icon-xl`, with room for a label that shows from `sm`. */
+        'icon-xl-label':
+          "h-10 w-10 min-w-0 shrink touch-shrink gap-1.5 pointer-coarse:h-12 pointer-coarse:w-12 [&_svg:not([class*='size-'])]:size-5 sm:w-auto sm:px-3.5 side:w-10 side:px-0",
       },
     },
     defaultVariants: {

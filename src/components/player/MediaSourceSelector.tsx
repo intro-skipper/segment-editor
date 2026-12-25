@@ -17,7 +17,6 @@ export interface MediaSourceSelectorProps {
   sources: SelectableMediaSource[]
   value: string
   onValueChange: (value: string) => void
-  portalContainer?: React.RefObject<HTMLElement | null>
 }
 
 /** Selects which of Jellyfin's alternate files is used by the editor player. */
@@ -25,7 +24,6 @@ export function MediaSourceSelector({
   sources,
   value,
   onValueChange,
-  portalContainer,
 }: MediaSourceSelectorProps) {
   const { t } = useTranslation()
 
@@ -45,11 +43,7 @@ export function MediaSourceSelector({
         <Layers3 strokeWidth={2.5} aria-hidden="true" />
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent
-        align="start"
-        className="min-w-60 max-w-80"
-        container={portalContainer}
-      >
+      <DropdownMenuContent align="start" className="min-w-60 max-w-80">
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <Layers3 className="size-4" aria-hidden="true" />

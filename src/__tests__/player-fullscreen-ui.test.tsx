@@ -116,6 +116,19 @@ describe('useFullscreenPlayerUi', () => {
     expect(result.current.showFullscreenControls).toBe(false)
   })
 
+  it('shows the fullscreen controls again on a key press', () => {
+    const { result } = renderFullscreenUi()
+    dispatchFullscreenChange(document.createElement('section'))
+    act(() => {
+      vi.advanceTimersByTime(CONTROLS_HIDE_DELAY_MS)
+    })
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }))
+    })
+    expect(result.current.showFullscreenControls).toBe(true)
+  })
+
   it('clears the hide timer and resets fit mode on fullscreen exit', () => {
     const { result } = renderFullscreenUi()
 

@@ -287,6 +287,13 @@ export default function Header() {
 
   const detailInfo = getHeaderDetailInfo(currentItem)
   const { pageTitle } = detailInfo
+  // Until its code is there, what is typed after / would reach the editor's
+  // shortcuts. Later than the first page, which needs the network first.
+  useEffect(() => {
+    const timer = setTimeout(preloadCommandPalette, 3000)
+    return () => clearTimeout(timer)
+  }, [])
+
   useEffect(() => {
     // As a plugin, the page and its title are Jellyfin's.
     if (isPluginMode()) return

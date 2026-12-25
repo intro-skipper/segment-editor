@@ -135,6 +135,29 @@ describe('segment edit session', () => {
     expect(result.current.activeIndex).toBe(1)
   })
 
+  it('starts the next item on the type worked on last, if it has one', async () => {
+    fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [RECAP, INTRO] })
+    const { result, rerender } = await renderLoadedSession()
+    expect(result.current.activeIndex).toBe(0)
+
+    act(() => result.current.select(1))
+    fakeSegmentServer({
+      itemId: OTHER_ITEM_ID,
+      bulk: true,
+      segments: [RECAP, INTRO, OUTRO].map((s) => ({
+        ...s,
+        itemId: OTHER_ITEM_ID,
+      })),
+    })
+    rerender({ id: OTHER_ITEM_ID })
+    await waitFor(() => expect(result.current.segments).toHaveLength(3))
+    expect(result.current.activeIndex).toBe(1)
+
+    act(() => result.current.update('active', { endSeconds: 95 }))
+    act(() => result.current.discard())
+    expect(result.current.activeIndex).toBe(1)
+  })
+
   it('keeps a segment in its place until its edit is no longer in progress', async () => {
     fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [RECAP, INTRO] })
     const { result } = await renderLoadedSession()

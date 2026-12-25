@@ -33,7 +33,7 @@ export function usePlayerKeyboard({
 
   // Single keys ignore inputs and prevent the default by default.
   useHotkey(PLAYER_HOTKEYS.togglePlay, engine.togglePlay)
-  useSpaceAfterClick(engine.togglePlay)
+  useSpaceUnlessTabbed(engine.togglePlay)
   useHotkey(PLAYER_HOTKEYS.cycleSkipTimeUp, () => onCycleSkipTime(1))
   useHotkey(PLAYER_HOTKEYS.cycleSkipTimeDown, () => onCycleSkipTime(-1))
   useHotkey(PLAYER_HOTKEYS.skipBackward, () => playhead.skip(-1, skipTimeIndex))
@@ -50,23 +50,26 @@ export function usePlayerKeyboard({
 }
 
 /**
- * Lets Space play after a button was clicked. The click leaves focus on the
- * button, where Space would press it again; reached by keyboard, it still does.
+ * Lets Space play while a button has the focus, unless Tab or an arrow key
+ * moved it there. A click or a closed dialog leaves the focus on a button,
+ * where Space would press it again.
  */
-function useSpaceAfterClick(togglePlay: () => void): void {
+function useSpaceUnlessTabbed(togglePlay: () => void): void {
   // :focus-visible cannot tell: the Space key itself already turns it on.
-  const wasClickedRef = useRef(false)
+  const isTabbedRef = useRef(false)
   const isPageShown = useIsPageShown()
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const { key, target } = event
-    if (key === 'Tab' || key.startsWith('Arrow')) wasClickedRef.current = false
+    if (key === 'Tab' || key.startsWith('Arrow')) isTabbedRef.current = true
+    // Any shortcut or typed text.
+    else if (key.length === 1 && key !== ' ') isTabbedRef.current = false
     if (
       key === ' ' &&
       isPageShown &&
-      wasClickedRef.current &&
+      !isTabbedRef.current &&
       target instanceof HTMLButtonElement &&
-      !target.closest('[role=dialog], [role=alertdialog]')
+      !target.closest('[role=dialog], [role=alertdialog], [role=menu]')
     ) {
       event.preventDefault()
       // Firefox presses the focused button on keyup all the same.
@@ -77,7 +80,7 @@ function useSpaceAfterClick(togglePlay: () => void): void {
 
   useEffect(() => {
     const onPointerDown = () => {
-      wasClickedRef.current = true
+      isTabbedRef.current = false
     }
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('keydown', onKeyDown)

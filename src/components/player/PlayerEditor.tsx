@@ -21,7 +21,7 @@ import type {
 import { useSegmentEditSession } from '@/services/segments/edit-session'
 import { useAppStore } from '@/stores/app-store'
 import { setBoundary } from '@/lib/segment-range'
-import { ticksToSeconds } from '@/lib/time-utils'
+import { formatTime, ticksToSeconds } from '@/lib/time-utils'
 import { resolveFrameStepSeconds } from '@/lib/frame-rate-utils'
 import {
   introSkipperClipboardTextToSegments,
@@ -74,6 +74,7 @@ function SegmentListRow({
   onPreview,
   onSetActive,
   getPlayerTime,
+  playhead,
   onCopyAllAsJson,
 }: React.ComponentProps<typeof SegmentSlider>) {
   return (
@@ -92,6 +93,7 @@ function SegmentListRow({
         onPreview={onPreview}
         onSetActive={onSetActive}
         getPlayerTime={getPlayerTime}
+        playhead={playhead}
         onCopyAllAsJson={onCopyAllAsJson}
       />
     </div>
@@ -246,13 +248,22 @@ function useRenderPlayerEditor({
     })
   }
 
+  // Fullscreen takes the page's scroll position.
+  const handleFullscreenChange = React.useEffectEvent(revealActiveRow)
+  React.useEffect(() => {
+    document.addEventListener('fullscreenchange', handleFullscreenChange)
+    return () =>
+      document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  }, [])
+
   const editingSegmentsRef = React.useRef(editingSegments)
   React.useEffect(() => {
     editingSegmentsRef.current = editingSegments
   }, [editingSegments])
 
   const handleUpdateSegmentTimestamp = (data: TimestampUpdate) => {
-    if (editingSegmentsRef.current.length === 0) {
+    const segment = elementAt(editingSegmentsRef.current, activeIndex)
+    if (segment === undefined) {
       showNotification({ type: 'info', message: t('editor.noSegmentToSet') })
       return
     }
@@ -265,6 +276,15 @@ function useRenderPlayerEditor({
       return { startSeconds: start, endSeconds: end }
     })
     revealActiveRow()
+    if (document.fullscreenElement) {
+      const type = segment.type ?? 'Unknown'
+      const boundary = t(data.start ? 'segment.start' : 'segment.end')
+      showNotification({
+        type: 'info',
+        message: `${t(`segmentType.${type}`, type)}: ${boundary} ${formatTime(data.currentTime)}`,
+        id: 'boundary-set',
+      })
+    }
   }
 
   const getPlayerTime = () => engine.playhead.getSnappedTime()
@@ -550,6 +570,7 @@ function useRenderPlayerEditor({
                 onPreview={handlePreview}
                 onSetActive={select}
                 getPlayerTime={showVideoPlayer ? getPlayerTime : undefined}
+                playhead={showVideoPlayer ? engine.playhead : undefined}
                 onCopyAllAsJson={handleCopyAllAsJson}
               />
             ))}

@@ -68,7 +68,7 @@ export class Playhead {
   /** The segment entered in button mode, as it was then. */
   private offer: Segment | null = null
   private playbackReady = false
-  /** The position to show once the running seek ends. */
+  /** The position to seek to once the running seek ends; already the published one. */
   private nextPreview: number | null = null
 
   constructor(
@@ -95,8 +95,9 @@ export class Playhead {
     return this.segments.rangeById.get(offer.id)?.segment ?? null
   }
 
-  /** The live position; where a seek left the element, the position it asked for. */
+  /** The live position; where a seek leads or left the element, the position it asked for. */
   getCurrentTime = (): number => {
+    if (this.nextPreview !== null) return this.nextPreview
     const time = this.media.current?.currentTime ?? 0
     const { currentTime } = this.timeline
     const isAtSeek = Math.abs(time - SEEK_LEAD_SECONDS - currentTime) < 1e-5
@@ -125,8 +126,12 @@ export class Playhead {
   preview = (seconds: number): void => {
     const media = this.media.current
     if (!media?.paused) return
-    if (media.seeking) this.nextPreview = seconds
-    else this.seek(seconds)
+    if (!media.seeking) {
+      this.seek(seconds)
+      return
+    }
+    this.nextPreview = seconds
+    this.publish({ currentTime: seconds })
   }
 
   stepFrame = (direction: -1 | 1): void => {
@@ -200,6 +205,7 @@ export class Playhead {
 
   /** Starts a new item at zero. */
   reset(): void {
+    this.nextPreview = null
     this.publish({ currentTime: 0, duration: 0, buffered: 0 })
   }
 
@@ -232,7 +238,8 @@ export class Playhead {
   }
 
   private readonly handleSeeked = () => {
-    if (this.nextPreview !== null) this.preview(this.nextPreview)
+    // Also once playback has started, which must go on from there.
+    if (this.nextPreview !== null) this.seek(this.nextPreview)
   }
 
   private readonly handleDurationChange = () => {

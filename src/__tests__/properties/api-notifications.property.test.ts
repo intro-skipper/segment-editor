@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fc from 'fast-check'
 import { toast } from 'sonner'
 import type { NotificationType } from '@/lib/notifications'
-import { showError, showNotification, showSuccess } from '@/lib/notifications'
+import { showError, showNotification } from '@/lib/notifications'
 
 // Mock sonner toast
 vi.mock('sonner', () => ({
@@ -93,36 +93,6 @@ describe('API Operation Notifications', () => {
           expect(toast.error).toHaveBeenCalledWith(message, {
             description,
             duration: 10_000,
-          })
-
-          return true
-        },
-      ),
-      { numRuns: 100 },
-    )
-  })
-
-  /**
-   * Property: showSuccess convenience function works correctly
-   * For any message and optional description, showSuccess SHALL
-   * trigger a positive notification via toast.success.
-   */
-  it('showSuccess triggers toast.success', async () => {
-    await fc.assert(
-      fc.property(
-        fc.string({ minLength: 1, maxLength: 200 }),
-        fc.option(fc.string({ minLength: 1, maxLength: 500 }), {
-          nil: undefined,
-        }),
-        (message, description) => {
-          vi.clearAllMocks()
-
-          showSuccess(message, description)
-
-          expect(toast.success).toHaveBeenCalledTimes(1)
-          expect(toast.success).toHaveBeenCalledWith(message, {
-            description,
-            duration: 4000,
           })
 
           return true

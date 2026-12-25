@@ -270,6 +270,21 @@ describe('Playhead preview', () => {
     expect(video.currentTime).toBeCloseTo(7, 2)
   })
 
+  it('is at the newest position at once, and plays on from there', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    setSeeking(video, true)
+    playhead.preview(7)
+    expect(playhead.getSnappedTime()).toBe(7)
+    expect(playhead.getTimeline().currentTime).toBe(7)
+
+    setPaused(video, false)
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('seeked'))
+    expect(video.currentTime).toBeCloseTo(7, 2)
+  })
+
   it('leaves a playing video alone', () => {
     const { video, playhead } = createPlayhead()
     playTo(video, 3)

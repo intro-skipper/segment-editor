@@ -175,6 +175,8 @@
       "label": "Segmente: {{list}}",
       "empty": "Keine Segmente"
     },
+    "setHere": "Setzen",
+    "show": "Zeigen",
     "dragHint": "Für feinere Schritte von der Leiste wegziehen",
     "overlaps": "Überschneidet {{type}}"
   },
@@ -320,7 +322,8 @@
     "no_results": "Keine Ergebnisse gefunden",
     "start_typing": "Zum Suchen tippen...",
     "includeEpisodes": "Episoden in Suchergebnisse aufnehmen",
-    "includeEpisodesLabel": "Episoden"
+    "includeEpisodesLabel": "Episoden",
+    "tryEpisodes": "Auch Episoden durchsuchen"
   },
   "settings": {
     "open": "Einstellungen öffnen",

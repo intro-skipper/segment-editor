@@ -36,8 +36,6 @@ export interface PlayerControlsProps {
   display: {
     /** Missing when there is nothing to show in fullscreen. */
     onToggleFullscreen?: () => void
-    /** Container element for dropdown portals in fullscreen */
-    portalContainer: React.RefObject<HTMLElement | null> | undefined
   } & (
     | { mode: 'inline' }
     | {
@@ -58,9 +56,7 @@ export interface PlayerControlsProps {
 }
 
 /** Mute toggle button that opens a vertical volume slider popover. */
-function VolumeControl({
-  portalContainer,
-}: Pick<PlayerControlsProps['display'], 'portalContainer'>) {
+function VolumeControl() {
   const { t } = useTranslation()
   const engine = usePlaybackEngine()
   const volume = usePlayback((s) => s.volume)
@@ -95,7 +91,7 @@ function VolumeControl({
           <Volume2 strokeWidth={2.5} aria-hidden="true" />
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" container={portalContainer}>
+      <DropdownMenuContent align="start">
         <div className="p-3 flex flex-col gap-2 items-center">
           <input
             type="range"
@@ -163,7 +159,6 @@ export function PlayerControls({
   const engine = usePlaybackEngine()
   const isPlaying = usePlayback((s) => !s.paused)
   const isFullscreen = display.mode === 'fullscreen'
-  const { portalContainer } = display
 
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const openedByShortcutRef = useRef(false)
@@ -204,7 +199,7 @@ export function PlayerControls({
         <SkipButton direction={-1} skipTimeIndex={settings.skipTimeIndex} />
         <SkipButton direction={1} skipTimeIndex={settings.skipTimeIndex} />
 
-        <VolumeControl portalContainer={portalContainer} />
+        <VolumeControl />
 
         {/* Alternate video versions */}
         {mediaSourceControls && (
@@ -212,12 +207,11 @@ export function PlayerControls({
             sources={mediaSourceControls.sources}
             value={mediaSourceControls.value}
             onValueChange={mediaSourceControls.onSelect}
-            portalContainer={portalContainer}
           />
         )}
 
         {/* Track selector for audio and subtitles */}
-        <TrackSelector portalContainer={portalContainer} />
+        <TrackSelector />
 
         {/* Create segment */}
         <SegmentTypeMenu
@@ -225,12 +219,11 @@ export function PlayerControls({
             onCreateSegment({ type, start: engine.playhead.getSnappedTime() })
           }
           align="start"
-          container={portalContainer}
           finalFocus={focusCreateButton}
           render={
             <Button
               variant="player"
-              size="icon-xl"
+              size="icon-xl-label"
               ref={createButtonRef}
               aria-label={t('editor.newSegment')}
               title={`${t('editor.newSegment')} (${PLAYER_HOTKEYS.createSegment})`}
@@ -238,6 +231,9 @@ export function PlayerControls({
           }
         >
           <Plus strokeWidth={2.5} aria-hidden="true" />
+          <span className="max-sm:hidden side:hidden">
+            {t('editor.newSegment')}
+          </span>
         </SegmentTypeMenu>
       </div>
 
@@ -282,11 +278,7 @@ export function PlayerControls({
         )}
 
         {/* Settings menu */}
-        <PlayerSettingsMenu
-          {...settings}
-          portalContainer={portalContainer}
-          isFullscreen={isFullscreen}
-        />
+        <PlayerSettingsMenu {...settings} isFullscreen={isFullscreen} />
       </div>
     </div>
   )

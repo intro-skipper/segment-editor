@@ -39,9 +39,5 @@ export const dismissNotification = (id: string): void => {
   toast.dismiss(id)
 }
 
-/** Convenience wrappers */
-export const showSuccess = (message: string, description?: string): void =>
-  showNotification({ type: 'positive', message, description })
-
 export const showError = (message: string, description?: string): void =>
   showNotification({ type: 'negative', message, description })

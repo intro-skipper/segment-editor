@@ -850,6 +850,10 @@ describe('PlayerEditor segment edits', () => {
     fireEvent.keyDown(stamp, { key: 'Tab' })
     expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(true)
     expect(video.paused).toBe(false)
+
+    // The ? of the shortcuts dialog, which gives the focus back on closing.
+    fireEvent.keyDown(stamp, { key: '?' })
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(false)
   })
 })
 
@@ -1091,11 +1095,12 @@ describe('Player keyboard shortcuts', () => {
     expect(useAppStore.getState().trackPreferences.subtitlesEnabled).toBe(false)
   })
 
-  it('requests fullscreen for the player on F11 and from its button', async () => {
+  // The player alone would hide the toasts, menus and dialogs.
+  it('requests fullscreen for the whole app on F11 and from its button', async () => {
     const { container } = await renderPlayer()
-    const section = asElement(container.querySelector('section'), HTMLElement)
+    container.id = 'segment-editor-root'
     const requestFullscreen = vi.fn(async () => {})
-    section.requestFullscreen = requestFullscreen
+    container.requestFullscreen = requestFullscreen
 
     press('F11')
     fireEvent.click(button('Fullscreen'))

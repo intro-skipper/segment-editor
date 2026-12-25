@@ -228,7 +228,7 @@ describe('SegmentSlider editing', () => {
     fireEvent.pointerMove(track, { clientX: 30, clientY: 200 })
     expect(getEndInput().value).toBe('00:30.000')
     fireEvent.pointerMove(track, { clientX: 40, clientY: 200 })
-    expect(getEndInput().value).toBe('00:30.909')
+    expect(getEndInput().value).toBe('00:30.055')
   })
 
   it('moves the boundary of its field by a frame on ArrowUp', () => {

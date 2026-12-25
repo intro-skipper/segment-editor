@@ -24,6 +24,7 @@ interface SessionState {
   playerMuted: boolean
   /** The skip size the skip shortcuts move by, an index into SKIP_TIMES. */
   skipTimeIndex: number
+  searchEpisodes: boolean
 }
 
 interface SessionActions {
@@ -34,6 +35,7 @@ interface SessionActions {
   setPlayerVolume: (volume: number) => void
   setPlayerMuted: (muted: boolean) => void
   setSkipTimeIndex: (index: number) => void
+  setSearchEpisodes: (searchEpisodes: boolean) => void
 }
 
 type SessionStore = SessionState & SessionActions
@@ -45,6 +47,7 @@ const initialState: SessionState = {
   playerVolume: 1,
   playerMuted: false,
   skipTimeIndex: DEFAULT_SKIP_TIME_INDEX,
+  searchEpisodes: false,
 }
 
 const clamp = (val: number, min: number, max: number) =>
@@ -65,6 +68,7 @@ const PersistedSessionSchema = z.object({
       .check(z.multipleOf(1), z.minimum(0), z.maximum(SKIP_TIMES.length - 1)),
     DEFAULT_SKIP_TIME_INDEX,
   ),
+  searchEpisodes: z.catch(z.boolean(), false),
 })
 
 export const useSessionStore = create<SessionStore>()(
@@ -80,6 +84,7 @@ export const useSessionStore = create<SessionStore>()(
       setPlayerMuted: (playerMuted) => set({ playerMuted }),
       setSkipTimeIndex: (index) =>
         set({ skipTimeIndex: clamp(index, 0, SKIP_TIMES.length - 1) }),
+      setSearchEpisodes: (searchEpisodes) => set({ searchEpisodes }),
     }),
     {
       name: 'segment-editor-session',
@@ -89,12 +94,14 @@ export const useSessionStore = create<SessionStore>()(
         playerVolume,
         playerMuted,
         skipTimeIndex,
+        searchEpisodes,
       }) => ({
         pageSize,
         viewMode,
         playerVolume,
         playerMuted,
         skipTimeIndex,
+        searchEpisodes,
       }),
       merge: (persistedState, currentState) => {
         const persisted = PersistedSessionSchema.safeParse(persistedState)

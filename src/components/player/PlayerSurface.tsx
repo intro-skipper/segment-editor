@@ -40,7 +40,6 @@ interface PlayerSurfaceVideoState {
 }
 
 interface PlayerSurfaceProps {
-  containerRef: RefObject<HTMLDivElement | null>
   videoRef: RefObject<HTMLVideoElement | null>
   fullscreen: PlayerSurfaceFullscreenState
   video: PlayerSurfaceVideoState
@@ -185,7 +184,7 @@ function PlayerErrorOverlay({
   )
 }
 
-const LATE_FRAME_MS = 250
+const LATE_FRAME_MS = 500
 
 /** Whether the picture is older than the position: a seek or a stall that takes long. */
 function useIsFrameLate(videoRef: RefObject<HTMLVideoElement | null>): boolean {
@@ -317,9 +316,17 @@ function FullscreenControlsOverlay({
   )
 }
 
+/** Says that the picture is not the current one yet, without covering it. */
+function LateFrameMark() {
+  return (
+    <span className="pointer-events-none absolute inset-e-3 inset-bs-3 rounded-full bg-black/60 p-1.5 text-white">
+      <Loader className="size-4" aria-hidden="true" />
+    </span>
+  )
+}
+
 /** The video with its overlays (error, loading, segment skip), the timeline and the controls, windowed or fullscreen. */
 export function PlayerSurface({
-  containerRef,
   videoRef,
   fullscreen,
   video,
@@ -335,11 +342,15 @@ export function PlayerSurface({
 
   return (
     <div
-      className="flex flex-col gap-4 bg-background tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 side:sticky side:inset-bs-4 side:gap-3"
+      className={cn(
+        'flex flex-col gap-4 bg-background side:gap-3',
+        // Pinned, it would hold the fullscreen player below the header.
+        !fullscreen.isFullscreen &&
+          'tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 side:sticky side:inset-bs-4',
+      )}
       data-pinned-player
     >
       <section
-        ref={containerRef}
         aria-label={t('player.videoPlayer')}
         className={cn(
           'relative',
@@ -363,9 +374,9 @@ export function PlayerSurface({
           />
         ) : null}
 
-        {status.kind === 'resolving' ||
-        isRecovering ||
-        (isFrameLate && status.kind === 'ready') ? (
+        {isFrameLate && status.kind === 'ready' ? <LateFrameMark /> : null}
+
+        {status.kind === 'resolving' || isRecovering ? (
           <PlayerLoadingOverlay
             isRecovering={isRecovering}
             isFullscreen={fullscreen.isFullscreen}

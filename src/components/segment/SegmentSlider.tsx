@@ -19,6 +19,7 @@ import { readTimeText } from '@/lib/segment-time-text'
 import { getSegmentChipClass, getSegmentCssVar } from '@/lib/segment-utils'
 import { segmentsToIntroSkipperClipboardText } from '@/services/plugins/intro-skipper'
 import { showNotification } from '@/lib/notifications'
+import type { Playhead } from '@/services/video/playhead'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -91,7 +92,7 @@ function SegmentActions({
   const { t } = useTranslation()
 
   return (
-    <div className="order-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-80 sm:group-hover:opacity-100 @5xl:order-4">
+    <div className="order-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-80 sm:group-hover:opacity-100 @4xl:order-4">
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -164,21 +165,25 @@ function BoundaryButtons({
     <>
       <Button
         variant="ghost-muted"
-        size="icon-sm"
+        size="icon-sm-label"
         onClick={() => onSetFromPlayer(boundary)}
         aria-label={fromPlayerLabel}
         title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
       >
         <Crosshair className="size-4" aria-hidden="true" />
+        <span className="@max-xs:hidden @4xl:hidden">
+          {t('segment.setHere')}
+        </span>
       </Button>
       <Button
         variant="ghost-muted"
-        size="icon-sm"
+        size="icon-sm-label"
         onClick={() => onSeek(boundary)}
         aria-label={seekLabel}
         title={`${seekLabel} (${isStart ? 'Shift+E' : 'Shift+F'})`}
       >
         <Eye className="size-4" aria-hidden="true" />
+        <span className="@max-xs:hidden @4xl:hidden">{t('segment.show')}</span>
       </Button>
     </>
   )
@@ -218,7 +223,7 @@ function BoundaryField({
   const isInvalid = error !== null
 
   return (
-    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @5xl:order-2 @5xl:grow-0 @5xl:basis-auto">
+    <div className="relative order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @4xl:order-2 @4xl:grow-0 @4xl:basis-auto">
       <label
         htmlFor={id}
         className="me-1 min-w-9 text-sm whitespace-nowrap text-muted-foreground"
@@ -244,7 +249,7 @@ function BoundaryField({
           else if (event.key !== 'Enter' || isInvalid) return
           event.currentTarget.blur()
         }}
-        className="h-8 w-auto min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-xs:px-2.5 @5xl:w-32 @5xl:flex-none"
+        className="h-8 w-auto min-w-26 flex-1 pointer-coarse:h-11 font-mono @max-xs:px-2.5 @4xl:w-32 @4xl:flex-none"
       />
       {hasPlayer && (
         <BoundaryButtons
@@ -336,6 +341,27 @@ function BoundaryHandle({
   )
 }
 
+/** Where the player stands on the track, its own component as it moves all the time. */
+function TrackPlayhead({
+  playhead,
+  runtimeSeconds,
+}: {
+  playhead: Pick<Playhead, 'subscribe' | 'getTimeline'>
+  runtimeSeconds: number
+}) {
+  const seconds = React.useSyncExternalStore(
+    playhead.subscribe,
+    () => playhead.getTimeline().currentTime,
+  )
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+      style={{ left: `${(seconds / runtimeSeconds) * 100}%` }}
+    />
+  )
+}
+
 interface SegmentSliderProps {
   /** The segment to display and edit */
   segment: Segment
@@ -361,6 +387,8 @@ interface SegmentSliderProps {
   onSetActive: (index: number) => void
   /** Returns the current player position in seconds when available */
   getPlayerTime?: () => number | undefined
+  /** Shows where the player stands on the track of the active row */
+  playhead?: Pick<Playhead, 'subscribe' | 'getTimeline'>
   /** Callback to copy all segments to system clipboard as JSON */
   onCopyAllAsJson?: () => void
   /** Callback to change the segment type while preserving its times */
@@ -376,10 +404,10 @@ const frameStep = (frameStepSeconds: number | undefined) =>
 /**
  * How much slower than the pointer a boundary moves. On the track they move
  * together, where one pixel of a long episode is seconds; away from it, up or
- * down, the boundary slows down.
+ * down, the boundary slows down to half every 20 pixels.
  */
 const dragFineness = (distanceFromTrack: number) =>
-  1 + Math.max(0, distanceFromTrack - 40) / 15
+  2 ** (Math.max(0, distanceFromTrack - 40) / 20)
 
 type RangeEditsOptions = Pick<
   SegmentSliderProps,
@@ -607,6 +635,7 @@ export function SegmentSlider({
   onPreview,
   onSetActive,
   getPlayerTime,
+  playhead,
   onCopyAllAsJson,
   onChangeType,
 }: SegmentSliderProps) {
@@ -699,7 +728,7 @@ export function SegmentSlider({
     <div className="@container">
       <div
         className={cn(
-          'group flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card p-3 @5xl:gap-y-2 sm:px-4',
+          'visual-reading-order group relative flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card p-3 @4xl:gap-y-1.5 @4xl:py-2.5 sm:px-4',
           isActive
             ? 'border-primary/60 bg-primary/5 shadow-lg shadow-primary/10'
             : 'border-border/50 hover:border-primary/30',
@@ -709,6 +738,9 @@ export function SegmentSlider({
           setActive()
         }}
         onFocusCapture={setActive}
+        role="group"
+        aria-label={typeLabel}
+        aria-describedby={`segment-${segment.id}-description`}
       >
         <div className="order-1 flex min-w-0 flex-1 items-center gap-3">
           <SegmentTypeChip
@@ -724,12 +756,13 @@ export function SegmentSlider({
             {formatReadableTime(range.end - range.start)}
           </span>
           {draggedRange ? (
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="absolute inset-e-3 inset-bs-3 z-15 max-w-44 rounded-lg bg-popover px-2.5 py-1.5 text-xs text-muted-foreground shadow-2xl @4xl:static @4xl:max-w-none @4xl:truncate @4xl:p-0 @4xl:bg-transparent @4xl:shadow-none">
               {t('segment.dragHint')}
             </span>
           ) : (
             overlapsType && (
-              <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              // Gives way before the type does.
+              <span className="flex min-w-0 flex-1 basis-0 items-center gap-1.5 text-xs text-muted-foreground">
                 <AlertTriangle
                   className="size-3.5 shrink-0 text-warning"
                   aria-hidden="true"
@@ -768,9 +801,11 @@ export function SegmentSlider({
         />
 
         <fieldset
-          className="order-3 h-10 min-w-0 basis-full touch-pan-y rounded-lg border-0 bg-muted/50 px-3.5 @5xl:h-9 @5xl:order-5"
+          className={cn(
+            'order-3 h-10 min-w-0 basis-full touch-pan-y rounded-lg border-0 bg-muted/50 px-3.5 @4xl:order-5 @4xl:h-8',
+            isActive && 'cursor-pointer',
+          )}
           aria-label={t('segment.sliderGroup', { type: typeLabel })}
-          aria-describedby={`segment-${segment.id}-description`}
           onClick={(event) => {
             const isHandle = event.target instanceof HTMLInputElement
             if (wasActiveRef.current && !isHandle) edits.seekOnTrack(event)
@@ -814,6 +849,12 @@ export function SegmentSlider({
               position={endPercent}
               toMiddle={toMiddle}
             />
+            {isActive && playhead && isRuntimeKnown && (
+              <TrackPlayhead
+                playhead={playhead}
+                runtimeSeconds={runtimeSeconds}
+              />
+            )}
           </div>
         </fieldset>
       </div>

@@ -221,6 +221,14 @@ export function useFullscreenPlayerUi({
     }
   }
 
+  // Shortcuts work there too, and the controls show what they did.
+  const handleKeyDown = useEffectEvent(resetHideControlsTimer)
+  useEffect(() => {
+    if (!isFullscreen) return
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isFullscreen])
+
   useEffect(() => {
     return () => {
       clearHideControlsTimer()

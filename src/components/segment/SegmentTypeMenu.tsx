@@ -22,8 +22,6 @@ interface SegmentTypeMenuProps {
   /** Trigger content (icon and/or label) */
   children?: React.ReactNode
   align?: 'start' | 'end' | 'center'
-  /** Container element for the dropdown portal (needed for fullscreen) */
-  container?: React.RefObject<HTMLElement | null>
   /** Whether closing the menu gives the focus back to its trigger */
   finalFocus?: () => boolean
 }
@@ -33,7 +31,6 @@ export function SegmentTypeMenu({
   render,
   children,
   align = 'start',
-  container,
   finalFocus,
 }: SegmentTypeMenuProps) {
   const { t } = useTranslation()
@@ -41,11 +38,7 @@ export function SegmentTypeMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={render}>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent
-        align={align}
-        container={container}
-        finalFocus={finalFocus}
-      >
+      <DropdownMenuContent align={align} finalFocus={finalFocus}>
         {SEGMENT_TYPES.map((type) => (
           <DropdownMenuItem key={type} onClick={() => onSelect(type)}>
             <span

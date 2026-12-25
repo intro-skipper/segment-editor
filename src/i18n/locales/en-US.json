@@ -175,6 +175,8 @@
       "label": "Segments: {{list}}",
       "empty": "No segments"
     },
+    "setHere": "Set",
+    "show": "Show",
     "dragHint": "Move away from the track for finer steps",
     "overlaps": "Overlaps {{type}}"
   },
@@ -320,7 +322,8 @@
     "no_results": "No results found",
     "start_typing": "Start typing to search...",
     "includeEpisodes": "Include episodes in search results",
-    "includeEpisodesLabel": "Episodes"
+    "includeEpisodesLabel": "Episodes",
+    "tryEpisodes": "Search episodes too"
   },
   "settings": {
     "open": "Open settings",

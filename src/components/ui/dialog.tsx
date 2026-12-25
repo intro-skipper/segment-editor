@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { XIcon } from 'lucide-react'
 
+import { usePortalContainer } from '@/hooks/use-portal-container'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -10,7 +11,14 @@ function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 }
 
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  const container = usePortalContainer()
+  return (
+    <DialogPrimitive.Portal
+      data-slot="dialog-portal"
+      container={container}
+      {...props}
+    />
+  )
 }
 
 function DialogOverlay({
@@ -30,14 +38,12 @@ function DialogOverlay({
 }
 
 function DialogContent({
-  container,
   className,
   children,
   ...props
-}: DialogPrimitive.Popup.Props &
-  Pick<DialogPrimitive.Portal.Props, 'container'>) {
+}: DialogPrimitive.Popup.Props) {
   return (
-    <DialogPortal container={container}>
+    <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"

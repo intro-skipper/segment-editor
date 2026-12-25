@@ -52,7 +52,6 @@ interface SurfacePropOverrides {
 
 function createProps(overrides: SurfacePropOverrides = {}): SurfaceProps {
   return {
-    containerRef: createRef<HTMLDivElement>(),
     videoRef: createRef<HTMLVideoElement>(),
     fullscreen: {
       isFullscreen: false,
