@@ -9,6 +9,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
+const SPACE_SYMBOL = formatForDisplay('Space')
+
 const SHORTCUT_GROUPS_DISPLAY = PLAYER_SHORTCUT_GROUPS.map((group) => ({
   labelKey: group.labelKey,
   shortcuts: group.shortcuts.map((shortcut) => ({
@@ -47,7 +49,9 @@ export function PlayerShortcutsDialog({
                     <dt className="min-w-0">{t(shortcut.labelKey)}</dt>
                     <dd className="flex shrink-0 gap-1">
                       {shortcut.displayKeys.map((key) => (
-                        <kbd key={key}>{key}</kbd>
+                        <kbd key={key}>
+                          {key === SPACE_SYMBOL ? t('shortcuts.space') : key}
+                        </kbd>
                       ))}
                     </dd>
                   </div>

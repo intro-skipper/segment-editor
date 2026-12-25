@@ -304,6 +304,27 @@ describe('segment edit session', () => {
     expect(types(result.current.segments)).toEqual(['Recap'])
   })
 
+  it('follows the server again when typing ends in the same moment as the save starts', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const { result, queryClient } = await renderLoadedSession()
+
+    const target = { id: INTRO.id }
+    const change = { endSeconds: 95 }
+    act(() => result.current.update(target, change, { inProgress: true }))
+    await act(() => {
+      result.current.update(target, change)
+      return result.current.save()
+    })
+
+    server.changeElsewhere([RECAP])
+    await refetch(queryClient)
+    expect(types(result.current.segments)).toEqual(['Recap'])
+  })
+
   it("writes the saved set to the signed-in identity's key and refetches it", async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

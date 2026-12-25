@@ -13,6 +13,9 @@ import {
   getSeriesCountLabel,
 } from '@/components/filter/media-item-label'
 
+/** About the posters of the grid's first row. */
+const FIRST_ROW_LENGTH = 6
+
 interface MediaCardProps {
   item: BaseItemDto
   className?: string
@@ -87,6 +90,7 @@ export const MediaCard = function MediaCardComponent({
           item={item}
           maxWidth={200}
           aspectRatio="aspect-2/3"
+          isFirstShown={index < FIRST_ROW_LENGTH}
           className="w-full rounded-none"
         />
 

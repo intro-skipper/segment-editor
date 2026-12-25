@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState } from 'react'
-import { Link, Outlet, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, Outlet, useCanGoBack, useRouter } from '@tanstack/react-router'
 
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Home, RefreshCw, SearchX } from 'lucide-react'
@@ -75,11 +75,8 @@ function HeaderFallback() {
 
 export function NotFoundComponent() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-
-  const handleGoBack = () => {
-    void navigate({ to: '/' })
-  }
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
 
   return (
     <ErrorCard
@@ -92,10 +89,12 @@ export function NotFoundComponent() {
       )}
       actions={
         <>
-          <Button variant="outline" onClick={handleGoBack}>
-            <ArrowLeft className="size-4" />
-            {t('common.go_back', 'Go Back')}
-          </Button>
+          {canGoBack && (
+            <Button variant="outline" onClick={() => router.history.back()}>
+              <ArrowLeft className="size-4" />
+              {t('common.go_back', 'Go Back')}
+            </Button>
+          )}
           <Link
             to="/"
             className={buttonVariants()}

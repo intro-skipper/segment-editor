@@ -19,6 +19,8 @@ interface ItemImageProps {
   className?: string
   /** Aspect ratio class (e.g., 'aspect-video', 'aspect-square') */
   aspectRatio?: string
+  /** On screen when the page opens, so it loads before the other images */
+  isFirstShown?: boolean
 }
 
 /** Sharper than twice the size, a poster looks the same and loads longer. */
@@ -136,6 +138,7 @@ export function ItemImage({
   maxHeight,
   className,
   aspectRatio = 'aspect-2/3',
+  isFirstShown = false,
 }: ItemImageProps) {
   const { rawImageUrl, imageUrl, hasFinalImageError, handleError } =
     useItemImageSource(item, maxWidth, maxHeight)
@@ -179,7 +182,8 @@ export function ItemImage({
           alt={displayAlt}
           width={1}
           height={1}
-          loading="lazy"
+          loading={isFirstShown ? 'eager' : 'lazy'}
+          fetchPriority={isFirstShown ? 'high' : undefined}
           decoding="async"
           onError={handleError}
           className="absolute inset-0 w-full h-full object-cover"

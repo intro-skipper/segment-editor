@@ -191,3 +191,16 @@ export function snapToFrame(
 
   return Number(snapped.toFixed(9))
 }
+
+/** Containers store frame times rounded, MKV to the millisecond. */
+const FRAME_START_TOLERANCE_SECONDS = 0.001
+
+/** The start of the frame a video shows at `seconds`. */
+export function shownFrameStart(seconds: number, frameStep: number): number {
+  if (frameStep <= 0) return seconds
+  return snapToFrame(
+    Math.floor((seconds + FRAME_START_TOLERANCE_SECONDS) / frameStep) *
+      frameStep,
+    frameStep,
+  )
+}

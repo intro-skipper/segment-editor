@@ -304,6 +304,7 @@ function useRenderPlayerEditor({
     update({ index }, { type })
   }
 
+  const undoToastRef = React.useRef<'new' | 'shown' | null>(null)
   const showUndoable = (message: string) => {
     showNotification({
       type: 'info',
@@ -311,7 +312,17 @@ function useRenderPlayerEditor({
       action: { label: t('editor.undo'), onClick: undo },
       id: UNDO_TOAST,
     })
+    undoToastRef.current = 'new'
   }
+  // Undo takes back the latest edit, so the toast goes once another one is made.
+  React.useEffect(() => {
+    if (undoToastRef.current === 'new') {
+      undoToastRef.current = 'shown'
+    } else if (undoToastRef.current === 'shown') {
+      undoToastRef.current = null
+      dismissNotification(UNDO_TOAST)
+    }
+  }, [editingSegments])
   // Its Undo would act on the next item.
   React.useEffect(() => () => dismissNotification(UNDO_TOAST), [item.Id])
 
@@ -451,6 +462,14 @@ function useRenderPlayerEditor({
       unusable.select()
       showNotification({ type: 'negative', message: t('editor.correctTime') })
       return
+    }
+    // Ends the typing, so Escape cannot bring back the time from before it.
+    const focused = document.activeElement
+    if (
+      focused instanceof HTMLInputElement &&
+      listRef.current?.contains(focused)
+    ) {
+      focused.blur()
     }
     // A save ends what can be undone.
     dismissNotification(UNDO_TOAST)

@@ -60,7 +60,7 @@ import {
   stopPlaybackStatus,
 } from '@/services/video/playback-session'
 import { stopActiveEncoding } from '@/services/video/transcode-session'
-import { showNotification } from '@/lib/notifications'
+import { dismissNotification, showNotification } from '@/lib/notifications'
 import { Player } from '@/components/player/Player'
 import { PlayerEditor } from '@/components/player/PlayerEditor'
 import { PlaybackProvider } from '@/components/player/playback-context'
@@ -127,6 +127,7 @@ vi.mock('@/services/video/subtitle', async (importOriginal) => ({
 vi.mock('@/lib/notifications', async (importOriginal) => ({
   ...(await importOriginal<typeof NotificationsModule>()),
   showNotification: vi.fn(),
+  dismissNotification: vi.fn(),
 }))
 
 vi.mock('@/services/video/transcode-session', () => ({
@@ -803,6 +804,45 @@ describe('PlayerEditor segment edits', () => {
     await waitFor(() => {
       expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
     })
+  })
+
+  it('keeps a saved time when Escape follows the save', async () => {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
+    await renderEditorWithIntro()
+
+    const end = screen.getByLabelText('segment.end')
+    end.focus()
+    fireEvent.change(end, { target: { value: '30' } })
+    press('s', { ctrlKey: true })
+    await waitFor(() => {
+      expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
+    })
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    })
+
+    expect(shownRange()).toEqual(['00:12.250', '00:30.000'])
+  })
+
+  it('takes the Undo of a deletion away once something else is edited', async () => {
+    await renderEditorWithIntro()
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    fireEvent.click(
+      asElement(
+        screen.getAllByRole('button', {
+          name: 'accessibility.deleteSegment',
+        })[0],
+        HTMLElement,
+      ),
+    )
+    expect(dismissNotification).not.toHaveBeenCalled()
+
+    press('z', { ctrlKey: true })
+    expect(dismissNotification).toHaveBeenCalledWith('undo')
   })
 
   it('does not save while a time field holds text that is not a time', async () => {

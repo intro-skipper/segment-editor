@@ -31,7 +31,7 @@ export const EPISODE_HOTKEYS = {
 export const SHORTCUTS_DIALOG_HOTKEY = '?'
 
 /** The shortcuts dialog's content, grouped by task: a superset of PLAYER_HOTKEYS.
- *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+Z, Mod+Shift+Z, [, ],
+ *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+Z, Mod+Shift+Z, Mod+Y, [, ],
  *  Shift+E, Shift+F),
  *  EPISODE_HOTKEYS, SHORTCUTS_DIALOG_HOTKEY and the header's search. */
 export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
@@ -91,7 +91,7 @@ export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
       { labelKey: 'shortcuts.prevSegment', hotkeys: ['['] },
       { labelKey: 'shortcuts.nextSegment', hotkeys: [']'] },
       { labelKey: 'shortcuts.undo', hotkeys: ['Mod+Z'] },
-      { labelKey: 'shortcuts.redo', hotkeys: ['Mod+Shift+Z'] },
+      { labelKey: 'shortcuts.redo', hotkeys: ['Mod+Shift+Z', 'Mod+Y'] },
       { labelKey: 'shortcuts.saveAll', hotkeys: ['Mod+S'] },
     ],
   },

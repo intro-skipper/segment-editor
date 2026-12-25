@@ -488,7 +488,7 @@ export function useSegmentEditSession(
     // flight stay unsaved, now on top of what it wrote.
     setDraft((previous) => {
       if (previous.itemId !== itemId) return previous
-      return previous.segments === saving
+      return previous.segments && isSameSegmentSet(previous.segments, saving)
         ? { ...previous, segments: null, undoTo: null, redoTo: null }
         : { ...previous, base: saved, undoTo: null, redoTo: null }
     })

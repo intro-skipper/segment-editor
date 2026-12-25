@@ -1,5 +1,5 @@
 import { PLAYER_CONFIG } from './constants'
-import { snapToFrame } from './time-utils'
+import { shownFrameStart, snapToFrame } from './time-utils'
 
 /** Sentinel value in PLAYER_CONFIG.SKIP_TIMES representing "1 frame". */
 const FRAME_SKIP_SENTINEL = 0
@@ -45,7 +45,8 @@ export function getFrameStepTargetTime(
   duration: number,
 ): number {
   const nextTime = snapToFrame(
-    currentTime + direction * frameStepSeconds,
+    shownFrameStart(currentTime, frameStepSeconds) +
+      direction * frameStepSeconds,
     frameStepSeconds,
   )
   const maxTime = Number.isFinite(duration) ? Math.max(duration, 0) : Infinity

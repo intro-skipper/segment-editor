@@ -66,6 +66,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         {
           // Above dialogs, below menus.
           zIndex: 55,
+          fontFamily: 'inherit',
           '--normal-bg': 'var(--popover)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border':

@@ -46,22 +46,20 @@ export function EditorActionBar({
         aria-label={t('editor.actions', 'Segment actions')}
       >
         <p
-          className="flex items-center gap-2 text-sm text-muted-foreground min-w-0"
+          className={cn(
+            'flex items-center gap-2 text-sm text-muted-foreground min-w-0',
+            canSave && isDirty && '@max-md:sr-only',
+          )}
           role="status"
           aria-live="polite"
         >
           {!canSave || isDirty ? (
             <>
               <span
-                className={cn(
-                  'size-2 shrink-0 rounded-full bg-warning',
-                  canSave && '@max-md:hidden',
-                )}
+                className="size-2 shrink-0 rounded-full bg-warning"
                 aria-hidden="true"
               />
-              <span
-                className={canSave ? 'truncate @max-md:sr-only' : undefined}
-              >
+              <span className={canSave ? 'truncate' : undefined}>
                 {!canSave
                   ? t('editor.cannotSave')
                   : isSaving

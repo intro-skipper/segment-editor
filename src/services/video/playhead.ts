@@ -9,7 +9,7 @@ import {
   getFrameStepTargetTime,
   getSkipStepSeconds,
 } from '@/lib/player-timing-utils'
-import { snapToFrame } from '@/lib/time-utils'
+import { shownFrameStart, snapToFrame } from '@/lib/time-utils'
 
 const PUBLISH_INTERVAL_MS = 120
 
@@ -104,9 +104,9 @@ export class Playhead {
     return isAtSeek ? currentTime : time
   }
 
-  /** The live position snapped to the source's frames, for timestamps. */
+  /** The start of the frame on screen, for timestamps. */
   getSnappedTime = (): number =>
-    snapToFrame(this.getCurrentTime(), this.frameStepSeconds)
+    shownFrameStart(this.getCurrentTime(), this.frameStepSeconds)
 
   seek = (seconds: number): void => {
     const media = this.media.current
@@ -149,7 +149,7 @@ export class Playhead {
   skip = (direction: -1 | 1, skipTimeIndex: number): void => {
     const step = getSkipStepSeconds(skipTimeIndex, this.frameStepSeconds)
     const target = snapToFrame(
-      this.getCurrentTime() + direction * step,
+      this.getSnappedTime() + direction * step,
       this.frameStepSeconds,
     )
     this.seek(

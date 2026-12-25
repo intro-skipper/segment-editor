@@ -171,9 +171,17 @@ describe('Playhead position', () => {
   it('reads the live element position, not the last published one', () => {
     const { video, playhead } = createPlayhead()
     playTo(video, 5)
-    video.currentTime = 5.3
+    video.currentTime = 5.4
 
-    expect(playhead.getCurrentTime()).toBe(5.3)
+    expect(playhead.getCurrentTime()).toBe(5.4)
+  })
+
+  it('stamps the frame on screen, not the next one', () => {
+    const { video, playhead } = createPlayhead()
+    video.currentTime = 5.4
+    expect(playhead.getSnappedTime()).toBe(5)
+    // MKV rounds frame times to the millisecond, so this frame starts early.
+    video.currentTime = 5.4995
     expect(playhead.getSnappedTime()).toBe(5.5)
   })
 

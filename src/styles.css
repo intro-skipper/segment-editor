@@ -68,10 +68,10 @@
   --border: light-dark(oklch(0.8299 0.0334 44.32), oklch(0.3992 0.0291 47.97));
   --input: var(--border);
   --ring: var(--primary);
-  /* Status colors, fixed across brand, artwork, and monochrome themes (Tailwind green/yellow/blue 600 light, 400 dark) */
-  --success: light-dark(oklch(62.7% 0.194 149.214), oklch(79.2% 0.209 151.711));
-  --warning: light-dark(oklch(68.1% 0.162 75.834), oklch(85.2% 0.199 91.936));
-  --info: light-dark(oklch(54.6% 0.245 262.881), oklch(70.7% 0.165 254.624));
+  /* Status colors, fixed across brand, artwork, and monochrome themes (Tailwind 400 in dark; in light green and yellow 800 and blue 700, readable as text on their own tint) */
+  --success: light-dark(oklch(44.8% 0.119 151.328), oklch(79.2% 0.209 151.711));
+  --warning: light-dark(oklch(47.6% 0.114 61.907), oklch(85.2% 0.199 91.936));
+  --info: light-dark(oklch(48.8% 0.243 264.376), oklch(70.7% 0.165 254.624));
   /* Segment type colors, slightly brighter in dark mode */
   --segment-intro: light-dark(oklch(0.723 0.191 142.5), oklch(0.75 0.18 142.5));
   --segment-outro: light-dark(oklch(0.58 0.25 303.9), oklch(0.68 0.24 303.9));
@@ -300,6 +300,13 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
   --radius-2xl: calc(var(--radius) + 0.25rem);
   --radius-3xl: calc(var(--radius) + 0.5rem);
   --radius-4xl: calc(var(--radius) + 0.75rem);
+}
+
+/* On a phone held sideways, a higher toast covers the timeline. */
+@media (height < 30rem) {
+  :root {
+    --spacing-toast-offset: 0.5rem;
+  }
 }
 
 /* Wide enough, toasts fit between the count and the buttons of the action bar, in every language. */

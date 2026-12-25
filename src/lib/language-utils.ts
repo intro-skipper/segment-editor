@@ -79,12 +79,8 @@ const LANGUAGE_NAMES = {
   und: 'Undetermined',
 } satisfies Record<string, string>
 
-// Both guards are load-bearing at module scope: ICU-less builds omit `Intl`
-// entirely, and older runtimes ship it without `DisplayNames`.
-const languageDisplayNames =
-  typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function'
-    ? new Intl.DisplayNames(['en'], { type: 'language' })
-    : null
+// Made on first use: it loads language data, which takes long enough to delay the page.
+let languageDisplayNames: Intl.DisplayNames | undefined
 
 /**
  * Gets the human-readable language name from an ISO 639 language code.
@@ -105,15 +101,14 @@ export function getLanguageName(languageCode: string | null): string {
   if (knownName) return knownName
 
   // Try Intl.DisplayNames for less common languages
-  if (languageDisplayNames) {
-    try {
-      const name = languageDisplayNames.of(code)
-      if (name && name !== code) {
-        return name
-      }
-    } catch {
-      // Invalid language code
+  try {
+    languageDisplayNames ??= new Intl.DisplayNames(['en'], { type: 'language' })
+    const name = languageDisplayNames.of(code)
+    if (name && name !== code) {
+      return name
     }
+  } catch {
+    // An invalid language code, or a runtime without `Intl.DisplayNames`
   }
 
   return 'Unknown'
