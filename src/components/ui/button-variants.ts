@@ -44,7 +44,7 @@ export const buttonVariants = cva(
         'icon-sm': 'size-8',
         'icon-lg': 'size-10',
         'icon-xl':
-          "size-12 [&_svg:not([class*='size-'])]:size-5 sm:[&_svg:not([class*='size-'])]:size-6",
+          "h-10 w-10 min-w-0 shrink touch-shrink pointer-coarse:h-12 pointer-coarse:w-12 [&_svg:not([class*='size-'])]:size-5",
       },
     },
     defaultVariants: {

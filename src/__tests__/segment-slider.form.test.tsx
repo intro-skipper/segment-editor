@@ -89,7 +89,6 @@ function renderSlider(
       runtimeSeconds={100}
       onCopyAllAsJson={vi.fn()}
       onDelete={vi.fn()}
-      onEdit={vi.fn()}
       onPlayerTimestamp={vi.fn()}
       onSetActive={vi.fn()}
       onUpdate={onUpdate}
@@ -103,15 +102,19 @@ function renderSlider(
 const getEndHandle = () =>
   screen.getAllByRole('slider', { name: /end handle/i })[0]
 
+const getStartInput = () =>
+  asElement(
+    document.getElementById('segment-segment-1-start'),
+    HTMLInputElement,
+  )
+
 const getEndInput = () =>
   asElement(document.getElementById('segment-segment-1-end'), HTMLInputElement)
 
 /** The slider track laid out 100px wide, so clientX reads as seconds at a runtime of 100. */
 function trackOf100px() {
-  const track = asElement(
-    screen.getByRole('group', { name: /segment slider group/i }),
-    HTMLFieldSetElement,
-  )
+  const group = screen.getByRole('group', { name: /segment slider group/i })
+  const track = asElement(group.lastElementChild, HTMLElement)
   Object.defineProperty(track, 'getBoundingClientRect', {
     configurable: true,
     value: () => ({
@@ -158,51 +161,81 @@ describe('SegmentSlider type menu', () => {
   })
 })
 
-describe('SegmentSlider TanStack Form migration', () => {
+describe('SegmentSlider editing', () => {
   afterEach(() => {
     cleanup()
   })
 
-  it('defers commits from typed input until blur', async () => {
-    const { onUpdate } = renderSlider()
+  it('edits the draft with every usable keystroke and settles on blur', () => {
+    const onPreview = vi.fn()
+    const { onUpdate } = renderSlider(createSegment(), { onPreview })
 
-    const startInput = asElement(
-      document.getElementById('segment-segment-1-start'),
-      HTMLInputElement,
-    )
-    fireEvent.change(startInput, { target: { value: '12' } })
-
-    expect(onUpdate).not.toHaveBeenCalled()
-
-    fireEvent.blur(startInput)
-
-    await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledTimes(1)
-    })
-    expect(onUpdate).toHaveBeenCalledWith({
+    fireEvent.change(getStartInput(), { target: { value: '12' } })
+    expect(onUpdate).toHaveBeenLastCalledWith({
       end: 20,
       id: 'segment-1',
+      inProgress: true,
       start: 12,
+    })
+    expect(onPreview).toHaveBeenLastCalledWith(12)
+
+    fireEvent.blur(getStartInput())
+    expect(onUpdate).toHaveBeenCalledTimes(2)
+    expect(onUpdate.mock.lastCall?.[0]).not.toHaveProperty('inProgress')
+  })
+
+  it('edits the draft with every arrow key on a handle', () => {
+    const { onUpdate } = renderSlider(createSegment(), {
+      frameStepSeconds: 0.5,
+    })
+
+    fireEvent.keyDown(getEndHandle(), { key: 'ArrowRight' })
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      end: 20.5,
+      id: 'segment-1',
+      inProgress: true,
+      start: 10,
+    })
+  })
+
+  it('seeks the player to a press on the track', () => {
+    const onPlayerTimestamp = vi.fn()
+    renderSlider(createSegment(), { onPlayerTimestamp })
+
+    fireEvent.pointerDown(trackOf100px(), { clientX: 70, pointerId: 1 })
+    expect(onPlayerTimestamp).toHaveBeenCalledExactlyOnceWith(70)
+  })
+
+  it('carries the end along when the player sets the start past it', () => {
+    const { onUpdate } = renderSlider(createSegment(), {
+      getPlayerTime: () => 50,
+    })
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Set start from player' }),
+    )
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      end: 60,
+      id: 'segment-1',
+      start: 50,
     })
   })
 
   it.each([
     ['minutes and seconds', '22:11', 1331],
     ['a decimal comma', '22:11,5', 1331.5],
-  ])('accepts a time typed with %s', async (_format, typed, end) => {
+  ])('accepts a time typed with %s', (_format, typed, end) => {
     const { onUpdate } = renderSlider(createSegment({ endSeconds: 1500 }), {
       runtimeSeconds: 2000,
     })
 
     fireEvent.change(getEndInput(), { target: { value: typed } })
-    fireEvent.blur(getEndInput())
 
-    await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith({
-        end,
-        id: 'segment-1',
-        start: 10,
-      })
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      end,
+      id: 'segment-1',
+      inProgress: true,
+      start: 10,
     })
   })
 
@@ -219,36 +252,15 @@ describe('SegmentSlider TanStack Form migration', () => {
     fireEvent.blur(startInput)
 
     // Blur restores the last committed valid value (original start = 10)
-    expect(startInput.value).toBe('10')
+    expect(startInput.value).toBe('00:10.000')
     expect(onUpdate).not.toHaveBeenCalled()
   })
 
   it('commits exactly once on drag end', async () => {
     const { onUpdate } = renderSlider()
 
-    const endHandle = screen.getAllByRole('slider', { name: /end handle/i })[0]
-    const sliderTrack = asElement(
-      screen.getByRole('group', { name: /segment slider group/i }),
-      HTMLFieldSetElement,
-    )
-    expect(sliderTrack.getAttribute('aria-describedby')).toBe(
-      'segment-segment-1-description',
-    )
-
-    Object.defineProperty(sliderTrack, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => ({
-        bottom: 20,
-        height: 20,
-        left: 0,
-        right: 100,
-        toJSON: () => ({}),
-        top: 0,
-        width: 100,
-        x: 0,
-        y: 0,
-      }),
-    })
+    const endHandle = getEndHandle()
+    const sliderTrack = trackOf100px()
 
     fireEvent.pointerDown(endHandle, { clientX: 20, pointerId: 1 })
     fireEvent.pointerMove(sliderTrack, { clientX: 35, pointerId: 1 })
@@ -258,7 +270,7 @@ describe('SegmentSlider TanStack Form migration', () => {
       HTMLInputElement,
     )
     await waitFor(() => {
-      expect(endInput.value).toBe('35')
+      expect(endInput.value).toBe('00:35.000')
     })
 
     expect(onUpdate).not.toHaveBeenCalled()
@@ -284,7 +296,7 @@ describe('SegmentSlider TanStack Form migration', () => {
     fireEvent.pointerDown(getEndHandle(), { clientX: 20, pointerId: 1 })
     fireEvent.pointerMove(sliderTrack, { clientX: 35.3, pointerId: 1 })
     await waitFor(() => {
-      expect(getEndInput().value).toBe('35.3')
+      expect(getEndInput().value).toBe('00:35.300')
     })
 
     fireEvent.pointerUp(sliderTrack, { clientX: 35.3, pointerId: 1 })
@@ -328,7 +340,7 @@ describe('SegmentSlider TanStack Form migration', () => {
     fireEvent.pointerUp(sliderTrack, { clientX: 35, pointerId: 1 })
 
     await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(getEndInput().value).toBe('20')
+    expect(getEndInput().value).toBe('00:20.000')
     expect(onUpdate).not.toHaveBeenCalled()
   })
 
@@ -342,20 +354,16 @@ describe('SegmentSlider TanStack Form migration', () => {
     expect(endHandle.getAttribute('step')).toBe(String(1001 / 24000))
   })
 
-  it('snaps keyboard handle changes to fractional frame steps', async () => {
-    const frameStepSeconds = 1001 / 24000
-    renderSlider(createSegment(), { frameStepSeconds })
-
-    const startHandle = screen.getByRole('slider', { name: /start handle/i })
-    fireEvent.keyDown(startHandle, { key: 'ArrowRight' })
-
-    const startInput = asElement(
-      document.getElementById('segment-segment-1-start'),
-      HTMLInputElement,
-    )
-    await waitFor(() => {
-      expect(startInput.value).toBe('10.093')
+  it('moves a handle one frame per arrow key, onto the source frames', () => {
+    const { onUpdate } = renderSlider(createSegment(), {
+      frameStepSeconds: 1001 / 24000,
     })
+
+    fireEvent.keyDown(screen.getByRole('slider', { name: /start handle/i }), {
+      key: 'ArrowRight',
+    })
+    // 10 s lies between frames 239 and 240.
+    expect(onUpdate.mock.lastCall?.[0].start).toBeCloseTo((241 * 1001) / 24000)
   })
 
   it('does not overwrite an active draft when the segment prop refreshes', () => {
@@ -369,7 +377,6 @@ describe('SegmentSlider TanStack Form migration', () => {
         runtimeSeconds={100}
         onCopyAllAsJson={vi.fn()}
         onDelete={vi.fn()}
-        onEdit={vi.fn()}
         onPlayerTimestamp={vi.fn()}
         onSetActive={vi.fn()}
         onUpdate={onUpdate}
@@ -391,7 +398,6 @@ describe('SegmentSlider TanStack Form migration', () => {
         runtimeSeconds={100}
         onCopyAllAsJson={vi.fn()}
         onDelete={vi.fn()}
-        onEdit={vi.fn()}
         onPlayerTimestamp={vi.fn()}
         onSetActive={vi.fn()}
         onUpdate={onUpdate}
@@ -399,6 +405,5 @@ describe('SegmentSlider TanStack Form migration', () => {
     )
 
     expect(startInput.value).toBe('12')
-    expect(onUpdate).not.toHaveBeenCalled()
   })
 })

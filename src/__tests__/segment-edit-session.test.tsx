@@ -135,6 +135,63 @@ describe('segment edit session', () => {
     expect(result.current.activeIndex).toBe(1)
   })
 
+  it('keeps a segment in its place until its edit is no longer in progress', async () => {
+    fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [RECAP, INTRO] })
+    const { result } = await renderLoadedSession()
+    const move = (options?: { inProgress: boolean }) =>
+      act(() =>
+        result.current.update(
+          { id: RECAP.id },
+          { startSeconds: 100, endSeconds: 120 },
+          options,
+        ),
+      )
+
+    move({ inProgress: true })
+    expect(types(result.current.segments)).toEqual(['Recap', 'Intro'])
+
+    move()
+    expect(types(result.current.segments)).toEqual(['Intro', 'Recap'])
+  })
+
+  it('undoes an edit typed in several strokes as one step', async () => {
+    fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [INTRO] })
+    const { result } = await renderLoadedSession()
+    const typeEnd = (endSeconds: number, inProgress: boolean) =>
+      act(() =>
+        result.current.update({ id: INTRO.id }, { endSeconds }, { inProgress }),
+      )
+
+    act(() => result.current.update({ id: INTRO.id }, { type: 'Recap' }))
+    typeEnd(91, true)
+    typeEnd(915, true)
+    typeEnd(915, false)
+    act(() => result.current.undo())
+
+    expect(result.current.segments).toMatchObject([
+      { type: 'Recap', endSeconds: INTRO.endSeconds },
+    ])
+    act(() => result.current.undo())
+    expect(result.current.isDirty).toBe(false)
+  })
+
+  it('undoes a discard, and nothing from before a save', async () => {
+    fakeSegmentServer({ itemId: ITEM_ID, bulk: true, segments: [INTRO] })
+    const { result } = await renderLoadedSession()
+
+    act(() => result.current.remove({ id: INTRO.id }))
+    act(() => result.current.discard())
+    expect(types(result.current.segments)).toEqual(['Intro'])
+
+    act(() => result.current.undo())
+    expect(result.current.segments).toEqual([])
+
+    await act(() => result.current.save())
+    act(() => result.current.undo())
+    expect(result.current.segments).toEqual([])
+    expect(result.current.isDirty).toBe(false)
+  })
+
   it('removes the targeted segment after edits re-sorted the list', async () => {
     fakeSegmentServer({
       itemId: ITEM_ID,
@@ -526,7 +583,7 @@ describe('segment edit session', () => {
     ])
   })
 
-  it('keeps the server boundaries when the edit dialog saves them rounded', async () => {
+  it('keeps the server boundaries when an edit hands them back rounded', async () => {
     const precise = segment(
       'a8f9667b-0b42-4900-87d8-94b181223490',
       'Intro',

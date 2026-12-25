@@ -12,9 +12,15 @@ import {
   UnsavedChangesDialog,
 } from './PlayerEditorDialogs'
 import type { BaseItemDto, MediaSegmentType } from '@/types/jellyfin'
-import type { Segment, SegmentUpdate, TimestampUpdate } from '@/types/segment'
+import type {
+  CreateSegmentData,
+  Segment,
+  SegmentUpdate,
+  TimestampUpdate,
+} from '@/types/segment'
 import { useSegmentEditSession } from '@/services/segments/edit-session'
 import { useAppStore } from '@/stores/app-store'
+import { setBoundary } from '@/lib/segment-range'
 import { ticksToSeconds } from '@/lib/time-utils'
 import { resolveFrameStepSeconds } from '@/lib/frame-rate-utils'
 import {
@@ -24,7 +30,6 @@ import {
 import { showNotification } from '@/lib/notifications'
 import { usePlaybackSession } from '@/hooks/use-playback-session'
 import { cn, elementAt } from '@/lib/utils'
-import { useValueWhileOpen } from '@/hooks/use-value-while-open'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -34,10 +39,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { SegmentSlider } from '@/components/segment/SegmentSlider'
-import {
-  SegmentDeleteConfirmDialog,
-  SegmentEditDialog,
-} from '@/components/segment/SegmentEditDialog'
 import { SegmentTypeMenu } from '@/components/segment/SegmentTypeMenu'
 import { SegmentLoadingState } from '@/components/ui/segment-loading-state'
 import {
@@ -48,7 +49,7 @@ import {
 
 const SEGMENT_VIRTUALIZATION_STYLE: React.CSSProperties = {
   contentVisibility: 'auto',
-  containIntrinsicSize: '0 280px',
+  containIntrinsicSize: 'auto 120px',
 }
 
 /**
@@ -68,15 +69,19 @@ function SegmentListRow({
   frameStepSeconds,
   onUpdate,
   onDelete,
-  onEdit,
   onChangeType,
   onPlayerTimestamp,
+  onPreview,
   onSetActive,
   getPlayerTime,
   onCopyAllAsJson,
 }: React.ComponentProps<typeof SegmentSlider>) {
   return (
-    <div style={SEGMENT_VIRTUALIZATION_STYLE}>
+    <div
+      style={SEGMENT_VIRTUALIZATION_STYLE}
+      className="scroll-mbe-20 scroll-mbs-24"
+      data-active={isActive || undefined}
+    >
       <SegmentSlider
         segment={segment}
         index={index}
@@ -85,9 +90,9 @@ function SegmentListRow({
         frameStepSeconds={frameStepSeconds}
         onUpdate={onUpdate}
         onDelete={onDelete}
-        onEdit={onEdit}
         onChangeType={onChangeType}
         onPlayerTimestamp={onPlayerTimestamp}
+        onPreview={onPreview}
         onSetActive={onSetActive}
         getPlayerTime={getPlayerTime}
         onCopyAllAsJson={onCopyAllAsJson}
@@ -106,11 +111,6 @@ interface ParsedImportResult {
   segments: Array<Segment>
   skipped: number
   unknownTypes: Array<string>
-}
-
-interface PendingDelete {
-  id: string
-  type?: MediaSegmentType
 }
 
 export function PlayerEditor({
@@ -159,27 +159,17 @@ function useRenderPlayerEditor({
   const [selectedMediaSourceId, setSelectedMediaSourceId] =
     React.useState(defaultMediaSourceId)
 
-  const [editDialogOpen, setEditDialogOpen] = React.useState(false)
-  const [editingSegmentIndex, setEditingSegmentIndex] = React.useState<
-    number | null
-  >(null)
-
   const [pendingImport, setPendingImport] =
     React.useState<ParsedImportResult | null>(null)
-  const [pendingDelete, setPendingDelete] =
-    React.useState<PendingDelete | null>(null)
 
   // Reset editor-local state when the edited item changes while this
   // component stays mounted (e.g. switching episodes from the header),
-  // so open dialogs never leak across items. The session resets the draft.
+  // so an open dialog never leaks across items. The session resets the draft.
   const [renderedItemId, setRenderedItemId] = React.useState(item.Id)
   if (renderedItemId !== item.Id) {
     setRenderedItemId(item.Id)
     setSelectedMediaSourceId(defaultMediaSourceId)
-    setEditDialogOpen(false)
-    setEditingSegmentIndex(null)
     setPendingImport(null)
-    setPendingDelete(null)
   }
 
   const selectedMediaSource = findMediaSource(item, selectedMediaSourceId)
@@ -210,6 +200,7 @@ function useRenderPlayerEditor({
     step,
     save,
     discard,
+    undo,
   } = useSegmentEditSession(item.Id ?? '', {
     enabled: fetchSegments && !!item.Id,
     rules: { runtimeSeconds, frameStepSeconds },
@@ -235,13 +226,15 @@ function useRenderPlayerEditor({
     }
   }, [blocker.status, isDirty])
 
-  // Held while closing, so the dialog animates out even after its segment is deleted.
-  const editingSegment = useValueWhileOpen(
-    editDialogOpen,
-    editingSegmentIndex === null
-      ? undefined
-      : elementAt(editingSegments, editingSegmentIndex),
-  )
+  const listRef = React.useRef<HTMLDivElement>(null)
+  /** Scrolls the row that is active after the running update into view. */
+  const revealActiveRow = () => {
+    requestAnimationFrame(() => {
+      listRef.current
+        ?.querySelector('[data-active]')
+        ?.scrollIntoView({ block: 'nearest' })
+    })
+  }
 
   const editingSegmentsRef = React.useRef(editingSegments)
   React.useEffect(() => {
@@ -249,39 +242,53 @@ function useRenderPlayerEditor({
   }, [editingSegments])
 
   const handleUpdateSegmentTimestamp = (data: TimestampUpdate) => {
-    update(
-      'active',
-      data.start
-        ? { startSeconds: data.currentTime }
-        : { endSeconds: data.currentTime },
-    )
+    update('active', ({ startSeconds, endSeconds }) => {
+      const { start, end } = setBoundary(
+        { start: startSeconds, end: endSeconds },
+        data.start ? 'start' : 'end',
+        data.currentTime,
+      )
+      return { startSeconds: start, endSeconds: end }
+    })
   }
 
   const getPlayerTime = () => engine.playhead.getSnappedTime()
 
   const handleUpdateSegment = (data: SegmentUpdate) => {
-    update({ id: data.id }, { startSeconds: data.start, endSeconds: data.end })
+    update(
+      { id: data.id },
+      { startSeconds: data.start, endSeconds: data.end },
+      { inProgress: data.inProgress },
+    )
   }
 
   const handleChangeSegmentType = (index: number, type: MediaSegmentType) => {
     update({ index }, { type })
   }
 
-  const handleRequestDeleteSegment = (index: number) => {
+  const showUndoable = (message: string) => {
+    showNotification({
+      type: 'info',
+      message,
+      action: { label: t('editor.undo'), onClick: undo },
+    })
+  }
+
+  const handleDeleteSegment = (index: number) => {
     // Read via the ref: reading `editingSegments` here would give the handler a
     // new identity on every edit, cache-missing every SegmentListRow below.
     const segment = elementAt(editingSegmentsRef.current, index)
     if (segment === undefined) return
-    setPendingDelete({ id: segment.id, type: segment.type })
+    remove({ id: segment.id })
+    const type = segment.type ?? 'Unknown'
+    showUndoable(
+      t('editor.segmentDeleted', { type: t(`segmentType.${type}`, type) }),
+    )
   }
 
-  const handleConfirmDeleteSegment = () => {
-    if (pendingDelete !== null) remove({ id: pendingDelete.id })
-    setPendingDelete(null)
-  }
-
-  const handleCancelDeleteSegment = () => {
-    setPendingDelete(null)
+  const handleDiscard = () => {
+    discard()
+    showUndoable(t('editor.discarded'))
   }
 
   // A no-op while the player is hidden.
@@ -289,28 +296,8 @@ function useRenderPlayerEditor({
     engine.playhead.seek(timestamp)
   }
 
-  const handleOpenEditDialog = (index: number) => {
-    setEditingSegmentIndex(index)
-    setEditDialogOpen(true)
-  }
-
-  const handleCloseEditDialog = () => {
-    setEditDialogOpen(false)
-  }
-
-  const handleSaveSegmentFromDialog = (segment: Segment) => {
-    update(
-      { id: segment.id },
-      {
-        type: segment.type,
-        startSeconds: segment.startSeconds,
-        endSeconds: segment.endSeconds,
-      },
-    )
-  }
-
-  const handleDeleteSegmentFromDialog = (segment: Segment) => {
-    remove({ id: segment.id })
+  const handlePreview = (timestamp: number) => {
+    engine.playhead.preview(timestamp)
   }
 
   const handlePasteFromClipboard = () => {
@@ -406,27 +393,33 @@ function useRenderPlayerEditor({
     dismissImportDialog()
   }
 
-  const handleCreateSegmentOfType = (type: MediaSegmentType) => {
-    create({
-      type,
-      start: getPlayerTime(),
-    })
+  const handleCreateSegment = (data: CreateSegmentData) => {
+    create(data)
+    revealActiveRow()
   }
+
+  const handleCreateSegmentOfType = (type: MediaSegmentType) =>
+    handleCreateSegment({ type, start: getPlayerTime() })
 
   useHotkey('Mod+S', () => {
     void save()
   })
 
+  // In a text field, the browser's own undo runs.
+  useHotkey('Mod+Z', undo, { ignoreInputs: true })
+
   useHotkey('[', () => {
     step(-1)
+    revealActiveRow()
   })
 
   useHotkey(']', () => {
     step(1)
+    revealActiveRow()
   })
 
   return (
-    <div className={cn('flex flex-col gap-6 max-w-6xl mx-auto', className)}>
+    <div className={cn('flex flex-col gap-4 max-w-6xl mx-auto', className)}>
       {showVideoPlayer ? (
         <PlaybackProvider engine={engine}>
           <Player
@@ -438,7 +431,7 @@ function useRenderPlayerEditor({
               onSelect: setSelectedMediaSourceId,
             }}
             segments={editingSegments}
-            onCreateSegment={create}
+            onCreateSegment={handleCreateSegment}
             onUpdateSegmentTimestamp={handleUpdateSegmentTimestamp}
           />
         </PlaybackProvider>
@@ -495,7 +488,7 @@ function useRenderPlayerEditor({
             </EmptyContent>
           </Empty>
         ) : (
-          <div className="flex flex-col gap-3 pbe-2">
+          <div ref={listRef} className="flex flex-col gap-3 pbe-2">
             {editingSegments.map((segment, index) => (
               <SegmentListRow
                 key={segment.id}
@@ -505,10 +498,10 @@ function useRenderPlayerEditor({
                 runtimeSeconds={runtimeSeconds}
                 frameStepSeconds={frameStepSeconds}
                 onUpdate={handleUpdateSegment}
-                onDelete={handleRequestDeleteSegment}
-                onEdit={handleOpenEditDialog}
+                onDelete={handleDeleteSegment}
                 onChangeType={handleChangeSegmentType}
                 onPlayerTimestamp={handlePlayerTimestamp}
+                onPreview={handlePreview}
                 onSetActive={select}
                 getPlayerTime={showVideoPlayer ? getPlayerTime : undefined}
                 onCopyAllAsJson={handleCopyAllAsJson}
@@ -518,31 +511,12 @@ function useRenderPlayerEditor({
         )}
       </div>
 
-      {editingSegment && (
-        <SegmentEditDialog
-          key={editingSegment.id}
-          open={editDialogOpen}
-          segment={editingSegment}
-          runtimeSeconds={runtimeSeconds}
-          onClose={handleCloseEditDialog}
-          onSave={handleSaveSegmentFromDialog}
-          onDelete={handleDeleteSegmentFromDialog}
-        />
-      )}
-
       <ImportSegmentsDialog
         open={pendingImport !== null}
         existingCount={editingSegments.length}
         onDismiss={dismissImportDialog}
         onMerge={handleImportMerge}
         onReplace={handleImportReplace}
-      />
-
-      <SegmentDeleteConfirmDialog
-        open={pendingDelete !== null}
-        segmentType={pendingDelete?.type}
-        onDismiss={handleCancelDeleteSegment}
-        onConfirm={handleConfirmDeleteSegment}
       />
 
       <UnsavedChangesDialog
@@ -560,14 +534,16 @@ function useRenderPlayerEditor({
         onSaveAndLeave={() => void save()}
       />
 
-      <EditorActionBar
-        isDirty={isDirty}
-        isSaving={isSaving}
-        segmentCount={editingSegments.length}
-        onDiscard={discard}
-        onPaste={handlePasteFromClipboard}
-        onSave={() => void save()}
-      />
+      {(editingSegments.length > 0 || isDirty) && (
+        <EditorActionBar
+          isDirty={isDirty}
+          isSaving={isSaving}
+          segmentCount={editingSegments.length}
+          onDiscard={handleDiscard}
+          onPaste={handlePasteFromClipboard}
+          onSave={() => void save()}
+        />
+      )}
     </div>
   )
 }

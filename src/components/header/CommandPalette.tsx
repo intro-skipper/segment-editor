@@ -451,7 +451,7 @@ export default function CommandPalette({
     excludeItemTypes: excludedItemTypes,
     limit: SEARCH_RESULT_LIMIT,
     includeMediaStreams: false,
-    enabled: open && !!selectedCollection && canSearch,
+    enabled: open && canSearch,
   })
   const resultItems = getResultItems(itemsData, excludedItemTypes)
 

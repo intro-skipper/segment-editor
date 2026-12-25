@@ -65,7 +65,7 @@
   --info: light-dark(oklch(54.6% 0.245 262.881), oklch(70.7% 0.165 254.624));
   /* Segment type colors, slightly brighter in dark mode */
   --segment-intro: light-dark(oklch(0.723 0.191 142.5), oklch(0.75 0.18 142.5));
-  --segment-outro: light-dark(oklch(0.627 0.265 303.9), oklch(0.68 0.24 303.9));
+  --segment-outro: light-dark(oklch(0.58 0.25 303.9), oklch(0.68 0.24 303.9));
   --segment-preview: light-dark(oklch(0.841 0.238 116), oklch(0.86 0.22 116));
   --segment-recap: light-dark(oklch(0.795 0.184 86), oklch(0.82 0.17 86));
   --segment-commercial: light-dark(
@@ -93,6 +93,10 @@
   --spacing-dialog-max-width: calc(100% - 2rem);
   --spacing-dialog-wide-max-width: min(48rem, calc(100% - 2rem));
   --spacing-empty-state-min-height: 50svh;
+  /* Leaves room below the video for the timeline, the controls, one segment
+     and the action bar. */
+  --spacing-player-max-height: max(14rem, 100svh - 30rem);
+  --spacing-toast-offset: 5rem;
   /* Scroll areas inside menus and dialogs */
   --spacing-popup-max-height: min(30rem, 60dvh);
   /* Touch target minimum size (WCAG 2.5.5) */
@@ -179,7 +183,7 @@
   --spacing-episode-thumb: clamp(4rem, 2rem + 10vw, 6rem);
   --text-fluid-body: clamp(0.875rem, 0.7857rem + 0.4464vw, 1rem);
   --text-fluid-body--line-height: 1.5;
-  --text-fluid-title: clamp(1.5rem, 1.125rem + 1.875vw, 1.875rem);
+  --text-fluid-title: clamp(1.125rem, 0.75rem + 1.875vw, 1.875rem);
   --text-fluid-title--line-height: 1.25;
   --text-fluid-display: clamp(1.875rem, 1.5rem + 1.875vw, 2.25rem);
   --text-fluid-display--line-height: 1.15;
@@ -231,6 +235,13 @@
   --radius-2xl: calc(var(--radius) + 0.25rem);
   --radius-3xl: calc(var(--radius) + 0.5rem);
   --radius-4xl: calc(var(--radius) + 0.75rem);
+}
+
+/* Wide enough, toasts fit between the count and the buttons of the action bar. */
+@media (width >= 64rem) {
+  :root {
+    --spacing-toast-offset: 0.75rem;
+  }
 }
 
 @layer base {
@@ -303,6 +314,21 @@
     auto-fill,
     minmax(min(10.25rem, (100% - var(--spacing-fluid-md)) / 2), 1fr)
   );
+}
+
+/* A control that may get narrower than a touch target, so its row never wraps */
+@utility touch-shrink {
+  --touch-min-inline-size: 0;
+}
+
+/* Shades the edges a scroll area can still scroll past */
+@utility scroll-shade {
+  background:
+    linear-gradient(var(--popover) 40%, transparent) top / 100% 3rem local,
+    linear-gradient(transparent, var(--popover) 60%) bottom / 100% 3rem local,
+    linear-gradient(oklch(0 0 none / 0.35), transparent) top / 100% 0.75rem,
+    linear-gradient(transparent, oklch(0 0 none / 0.35)) bottom / 100% 0.75rem;
+  background-repeat: no-repeat;
 }
 
 /* Vertical range input whose track fills from the bottom up */
@@ -445,15 +471,14 @@
     a[href]
   ) {
     min-block-size: var(--spacing-touch-target-min);
-    min-inline-size: var(--spacing-touch-target-min);
+    min-inline-size: var(
+      --touch-min-inline-size,
+      var(--spacing-touch-target-min)
+    );
   }
 }
 
 /* Segment slider handles */
-.segment-handle {
-  touch-action: none;
-}
-
 /* The custom pill (.segment-handle-visual) is the only intended handle
    visual; element-level appearance-none does not remove the native thumb,
    so reset the pseudo-elements or the browser paints its default circular
@@ -474,15 +499,27 @@
   background: transparent;
 }
 
-.segment-handle-hit-area {
-  inline-size: 0.875rem;
+/* Each handle lies outside its boundary and reaches at most to the middle of
+   the segment (--to-middle), so the two never cover each other. */
+.segment-handle {
+  outline-color: transparent; /* The pill shows the focus. */
+  --reach: 0px;
+  inset-block: 0;
   block-size: 100%;
-  translate: -50% -50%;
+  inline-size: calc(0.875rem + min(var(--reach), var(--to-middle)));
 
   @media (pointer: coarse) {
-    inline-size: var(--spacing-touch-target-min);
-    block-size: var(--spacing-touch-target-min);
+    --reach: 0.75rem;
+    inline-size: calc(2rem + min(var(--reach), var(--to-middle)));
   }
+}
+
+.segment-handle-start {
+  inset-inline-end: calc(-1 * min(var(--reach), var(--to-middle)));
+}
+
+.segment-handle-end {
+  inset-inline-start: calc(-1 * min(var(--reach), var(--to-middle)));
 }
 
 /* Deliberately no will-change here: these transitions only run for
@@ -496,6 +533,11 @@
   @media (prefers-reduced-motion: no-preference) {
     transition-property: filter, box-shadow, scale;
   }
+}
+
+.segment-handle:focus-visible + .segment-handle-visual {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
 }
 
 /* Touch screens keep the pill still: a finger covers it anyway. */

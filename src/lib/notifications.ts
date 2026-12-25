@@ -8,6 +8,7 @@ interface NotificationOptions {
   message: string
   description?: string
   duration?: number
+  action?: { label: string; onClick: () => void }
 }
 
 /** Map notification types to sonner toast methods */
@@ -26,8 +27,9 @@ export const showNotification = ({
   message,
   description,
   duration = 4000,
+  action,
 }: NotificationOptions): void => {
-  toastMethods[type](message, { description, duration })
+  toastMethods[type](message, { description, duration, action })
 }
 
 /** Convenience wrappers */

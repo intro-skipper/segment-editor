@@ -49,6 +49,10 @@ function getInitialLocale(): SupportedLocale {
   return supportedLocales.find((locale) => locale === stored) ?? 'en-US'
 }
 
+i18n.on('languageChanged', (language) => {
+  document.documentElement.lang = language
+})
+
 void i18n.use(initReactI18next).init({
   resources,
   lng: getInitialLocale(),

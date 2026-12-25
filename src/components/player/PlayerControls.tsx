@@ -1,7 +1,8 @@
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useHotkey } from '@tanstack/react-hotkeys'
 import {
   Expand,
-  EyeOff,
   Maximize,
   Minimize,
   Pause,
@@ -20,7 +21,9 @@ import type { VideoFitMode } from './use-fullscreen-player-ui'
 import { usePlayback, usePlaybackEngine } from './playback-context'
 import type { CreateSegmentData } from '@/types/segment'
 import type { SelectableMediaSource } from '@/lib/media-source-utils'
-import { useAppStore } from '@/stores/app-store'
+import { PLAYER_CONFIG } from '@/lib/constants'
+import { PLAYER_HOTKEYS } from '@/lib/player-shortcuts'
+import { formatSkipDurationLabel } from '@/lib/player-timing-utils'
 import { SegmentTypeMenu } from '@/components/segment/SegmentTypeMenu'
 import { Button } from '@/components/ui/button'
 import {
@@ -75,6 +78,8 @@ function VolumeControl({
           <Button
             variant="player"
             size="icon-xl"
+            // A phone sets the volume with its own keys.
+            className="pointer-coarse:max-sm:hidden"
             aria-label={
               isSilent
                 ? t('accessibility.player.muted', 'Volume muted')
@@ -114,6 +119,38 @@ function VolumeControl({
   )
 }
 
+/** Moves by the chosen skip size and shows it, as A, D, W and S do unseen. */
+function SkipButton({
+  direction,
+  skipTimeIndex,
+}: {
+  direction: -1 | 1
+  skipTimeIndex: number
+}) {
+  const { t } = useTranslation()
+  const { playhead } = usePlaybackEngine()
+  const size = formatSkipDurationLabel(PLAYER_CONFIG.SKIP_TIMES[skipTimeIndex])
+  const isBack = direction === -1
+  const label = isBack
+    ? t('player.skipBack', { size })
+    : t('player.skipForward', { size })
+
+  return (
+    <Button
+      variant="player"
+      size="icon-xl"
+      onClick={() => playhead.skip(direction, skipTimeIndex)}
+      aria-label={label}
+      title={`${label} (${isBack ? PLAYER_HOTKEYS.skipBackward : PLAYER_HOTKEYS.skipForward})`}
+    >
+      <span className="text-xs tabular-nums">
+        {isBack ? '−' : '+'}
+        {size}
+      </span>
+    </Button>
+  )
+}
+
 /** The transport, track, segment and display controls below the video. */
 export function PlayerControls({
   display,
@@ -124,17 +161,21 @@ export function PlayerControls({
   const { t } = useTranslation()
   const engine = usePlaybackEngine()
   const isPlaying = usePlayback((s) => !s.paused)
-  const setShowVideoPlayer = useAppStore((s) => s.setShowVideoPlayer)
   const isFullscreen = display.mode === 'fullscreen'
   const { portalContainer } = display
 
+  const createButtonRef = useRef<HTMLButtonElement>(null)
+  useHotkey(PLAYER_HOTKEYS.createSegment, () =>
+    createButtonRef.current?.click(),
+  )
+
   return (
     <div
-      className="flex items-center gap-2 sm:gap-3 flex-wrap"
+      className="flex items-center justify-between gap-1 sm:gap-3"
       role="toolbar"
       aria-label={t('player.controls', 'Video player controls')}
     >
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
         {/* Play/Pause */}
         <Button
           variant="player"
@@ -150,7 +191,9 @@ export function PlayerControls({
           )}
         </Button>
 
-        {/* Volume */}
+        <SkipButton direction={-1} skipTimeIndex={settings.skipTimeIndex} />
+        <SkipButton direction={1} skipTimeIndex={settings.skipTimeIndex} />
+
         <VolumeControl portalContainer={portalContainer} />
 
         {/* Alternate video versions */}
@@ -177,71 +220,61 @@ export function PlayerControls({
             <Button
               variant="player"
               size="icon-xl"
+              ref={createButtonRef}
               aria-label={t('editor.newSegment')}
+              title={`${t('editor.newSegment')} (${PLAYER_HOTKEYS.createSegment})`}
             />
           }
         >
-          <Plus strokeWidth={3} aria-hidden="true" />
+          <Plus strokeWidth={2.5} aria-hidden="true" />
         </SegmentTypeMenu>
       </div>
 
-      <div className="flex-1" />
+      <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+        {isFullscreen && (
+          <Button
+            variant="player"
+            size="icon-xl"
+            onClick={display.onToggleVideoFitMode}
+            aria-label={
+              display.videoFitMode === 'contain'
+                ? t('player.fillScreen', 'Fill screen')
+                : t('player.fitScreen', 'Fit to screen')
+            }
+          >
+            {display.videoFitMode === 'contain' ? (
+              <Expand strokeWidth={2.5} aria-hidden="true" />
+            ) : (
+              <Shrink strokeWidth={2.5} aria-hidden="true" />
+            )}
+          </Button>
+        )}
 
-      {/* Minimize button */}
-      {!isFullscreen && (
+        {/* Fullscreen button */}
         <Button
           variant="player"
           size="icon-xl"
-          onClick={() => setShowVideoPlayer(false)}
-          aria-label={t('player.minimize', 'Minimize player')}
-        >
-          <EyeOff strokeWidth={2.5} aria-hidden="true" />
-        </Button>
-      )}
-
-      {isFullscreen && (
-        <Button
-          variant="player"
-          size="icon-xl"
-          onClick={display.onToggleVideoFitMode}
+          onClick={display.onToggleFullscreen}
           aria-label={
-            display.videoFitMode === 'contain'
-              ? t('player.fillScreen', 'Fill screen')
-              : t('player.fitScreen', 'Fit to screen')
+            isFullscreen
+              ? t('player.exitFullscreen', 'Exit fullscreen')
+              : t('player.fullscreen', 'Fullscreen')
           }
         >
-          {display.videoFitMode === 'contain' ? (
-            <Expand strokeWidth={2.5} aria-hidden="true" />
+          {isFullscreen ? (
+            <Minimize strokeWidth={2.5} aria-hidden="true" />
           ) : (
-            <Shrink strokeWidth={2.5} aria-hidden="true" />
+            <Maximize strokeWidth={2.5} aria-hidden="true" />
           )}
         </Button>
-      )}
 
-      {/* Fullscreen button */}
-      <Button
-        variant="player"
-        size="icon-xl"
-        onClick={display.onToggleFullscreen}
-        aria-label={
-          isFullscreen
-            ? t('player.exitFullscreen', 'Exit fullscreen')
-            : t('player.fullscreen', 'Fullscreen')
-        }
-      >
-        {isFullscreen ? (
-          <Minimize strokeWidth={2.5} aria-hidden="true" />
-        ) : (
-          <Maximize strokeWidth={2.5} aria-hidden="true" />
-        )}
-      </Button>
-
-      {/* Settings menu */}
-      <PlayerSettingsMenu
-        {...settings}
-        portalContainer={portalContainer}
-        isFullscreen={isFullscreen}
-      />
+        {/* Settings menu */}
+        <PlayerSettingsMenu
+          {...settings}
+          portalContainer={portalContainer}
+          isFullscreen={isFullscreen}
+        />
+      </div>
     </div>
   )
 }

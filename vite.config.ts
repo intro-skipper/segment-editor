@@ -58,47 +58,7 @@ export default defineConfig({
     format: 'es',
   },
   build: {
-    // Keep warning useful, but avoid noise for intentionally large media/vendor chunks
-    chunkSizeWarningLimit: 800,
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            {
-              name: 'react-vendor',
-              test: /[\\/]node_modules[\\/](react|react-dom|zod)[\\/]/,
-            },
-            {
-              name: 'tanstack-vendor',
-              test: /[\\/]node_modules[\\/]@tanstack[\\/](react-form|react-hotkeys|react-query|react-router)[\\/]/,
-            },
-            {
-              name: 'ui-vendor',
-              test: /[\\/]node_modules[\\/](@base-ui[\\/]react|lucide-react|sonner|class-variance-authority|clsx|tailwind-merge)[\\/]/,
-            },
-            {
-              name: 'media-vendor',
-              test: /[\\/]node_modules[\\/]fast-blurhash[\\/]/,
-            },
-            {
-              name: 'hls-vendor',
-              test: /[\\/]node_modules[\\/]hls\.js[\\/]/,
-            },
-            {
-              name: 'subtitle-vendor',
-              test: /[\\/]node_modules[\\/]jassub[\\/]/,
-            },
-            {
-              name: 'jellyfin-vendor',
-              test: /[\\/]node_modules[\\/](@jellyfin[\\/]sdk|axios)[\\/]/,
-            },
-            {
-              name: 'i18n-vendor',
-              test: /[\\/]node_modules[\\/](i18next|react-i18next)[\\/]/,
-            },
-          ],
-        },
-      },
-    },
+    // The entry holds React, the router and the Jellyfin client.
+    chunkSizeWarningLimit: 1200,
   },
 })

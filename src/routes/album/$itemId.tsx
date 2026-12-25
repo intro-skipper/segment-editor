@@ -4,7 +4,8 @@ import { z } from 'zod'
 
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { albumQueryOptions, itemsQueryOptions } from '@/services/items/queries'
-import { AlbumPage, AlbumSkeleton } from '@/components/routes/AlbumItemRoute'
+import { AlbumPage } from '@/components/routes/AlbumItemRoute'
+import { AlbumSkeleton } from '@/components/routes/AlbumSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
 import {
   assertItemFound,
@@ -37,7 +38,6 @@ export const Route = createFileRoute('/album/$itemId')({
     const [album] = await Promise.all([
       queryClient.ensureQueryData(itemsQueryOptions.detail(identity, itemId)),
       queryClient.ensureQueryData(albumQueryOptions.tracks(identity, itemId)),
-      import('@/components/views/AlbumView'),
     ])
     assertItemFound(album, abortController.signal)
   },

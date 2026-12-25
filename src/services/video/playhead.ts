@@ -24,6 +24,8 @@ const SEEK_LEAD_SECONDS = 0.001
 export interface PlayheadMedia {
   currentTime: number
   readonly duration: number
+  readonly paused: boolean
+  readonly seeking: boolean
   readonly buffered: {
     readonly length: number
     end: (index: number) => number
@@ -66,6 +68,8 @@ export class Playhead {
   /** The segment entered in button mode, as it was then. */
   private offer: Segment | null = null
   private playbackReady = false
+  /** The position to show once the running seek ends. */
+  private nextPreview: number | null = null
 
   constructor(
     private readonly media: { readonly current: PlayheadMedia | null },
@@ -107,10 +111,22 @@ export class Playhead {
     const media = this.media.current
     if (!media) return
 
+    this.nextPreview = null
     this.clearPublishTimer()
     media.currentTime = seconds + SEEK_LEAD_SECONDS
     this.lastPublishAt = performance.now()
     this.publish({ currentTime: seconds })
+  }
+
+  /**
+   * Follows a boundary being moved with the paused video. Seeks run one at a
+   * time, so a fast drag shows the newest position instead of queueing.
+   */
+  preview = (seconds: number): void => {
+    const media = this.media.current
+    if (!media?.paused) return
+    if (media.seeking) this.nextPreview = seconds
+    else this.seek(seconds)
   }
 
   stepFrame = (direction: -1 | 1): void => {
@@ -164,6 +180,7 @@ export class Playhead {
       signal,
     })
     media?.addEventListener('progress', this.handleProgress, { signal })
+    media?.addEventListener('seeked', this.handleSeeked, { signal })
 
     const unsubscribe = useAppStore.subscribe((state, previous) => {
       if (
@@ -214,6 +231,10 @@ export class Playhead {
     }, PUBLISH_INTERVAL_MS - elapsed)
   }
 
+  private readonly handleSeeked = () => {
+    if (this.nextPreview !== null) this.preview(this.nextPreview)
+  }
+
   private readonly handleDurationChange = () => {
     const media = this.media.current
     if (media) this.publish({ duration: media.duration })
@@ -226,11 +247,15 @@ export class Playhead {
     }
   }
 
-  /** Offers (button mode) or skips (skip mode) each segment once as playback enters it. */
+  /**
+   * Offers (button mode) or skips (skip mode) each segment once as playback
+   * enters it. While paused it does neither, so a frame can be looked at.
+   */
   private trackSegments(time: number) {
     const mode = useAppStore.getState().segmentSkipMode
     const { ranges } = this.segments
-    if (mode === 'disabled' || ranges.length === 0) {
+    const isPaused = this.media.current?.paused
+    if (mode === 'disabled' || ranges.length === 0 || isPaused) {
       if (this.activeSegmentId !== null) this.rearm()
       return
     }

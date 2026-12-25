@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { itemsQueryOptions } from '@/services/items/queries'
 import { segmentsQueryOptions } from '@/services/segments/queries'
-import { PlayerPage, PlayerSkeleton } from '@/components/routes/PlayerItemRoute'
+import { PlayerPage } from '@/components/routes/PlayerItemRoute'
+import { PlayerSkeleton } from '@/components/routes/PlayerSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
 import {
   assertItemFound,
@@ -48,15 +49,13 @@ export const Route = createFileRoute('/player/$itemId')({
       ? queryClient.ensureQueryData(segmentsQueryOptions.list(identity, itemId))
       : undefined
     void segmentsPromise?.catch(() => undefined)
-    const playerEditorModulePromise = import('@/components/player/PlayerEditor')
-    void playerEditorModulePromise.catch(() => undefined)
 
     const item = await queryClient.ensureQueryData(
       itemsQueryOptions.detail(identity, itemId),
     )
     assertItemFound(item, abortController.signal)
 
-    await Promise.all([segmentsPromise, playerEditorModulePromise])
+    await segmentsPromise
   },
   errorComponent: DetailRouteErrorComponent,
   pendingComponent: PlayerSkeleton,

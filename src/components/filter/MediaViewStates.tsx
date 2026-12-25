@@ -119,13 +119,30 @@ export function MediaLoadErrorState({
   )
 }
 
-export function MediaEmptyState() {
+export function MediaEmptyState({
+  search,
+  onClearSearch,
+}: {
+  search: string | undefined
+  onClearSearch: () => void
+}) {
   const { t } = useTranslation()
 
   return (
     <EmptyState
       icon={<Search />}
-      message={t('items.noItems', { defaultValue: 'No items found' })}
+      message={
+        search
+          ? t('items.noMatches', { search })
+          : t('items.noItems', { defaultValue: 'No items found' })
+      }
+      action={
+        search && (
+          <Button variant="outline" onClick={onClearSearch}>
+            {t('search.clear')}
+          </Button>
+        )
+      }
     />
   )
 }
@@ -144,20 +161,18 @@ export function ResultsSummary({
   const end = Math.min(currentPage * pageSize, totalItems)
 
   return (
-    <div className="flex justify-between items-center mbe-6">
-      <p
-        className="text-sm text-muted-foreground"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {t('items.showing', {
-          start,
-          end,
-          total: totalItems,
-          defaultValue: `Showing ${start}-${end} of ${totalItems}`,
-        })}
-      </p>
-    </div>
+    <p
+      className="py-4 text-sm text-muted-foreground"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {t('items.showing', {
+        start,
+        end,
+        total: totalItems,
+        defaultValue: `Showing ${start}-${end} of ${totalItems}`,
+      })}
+    </p>
   )
 }

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreVertical } from 'lucide-react'
+import { EyeOff, MoreVertical } from 'lucide-react'
 
 import {
   usePlayback,
@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { PLAYER_CONFIG } from '@/lib/constants'
+import { useAppStore } from '@/stores/app-store'
 
 const { SKIP_TIMES, PLAYBACK_SPEEDS } = PLAYER_CONFIG
 
@@ -51,10 +52,12 @@ export function PlayerSettingsMenu({
   const idPrefix = useId()
   const engine = usePlaybackEngine()
   const playbackSpeedIndex = usePlayback((s) => s.speedIndex)
+  const currentSpeed = PLAYBACK_SPEEDS[playbackSpeedIndex]
   const hasActiveSubtitle = usePlaybackTracks(
     (s) => s.activeSubtitleIndex !== null,
   )
   const subtitleOffset = useSubtitleOffset()
+  const setShowVideoPlayer = useAppStore((s) => s.setShowVideoPlayer)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
   // The menu's list navigation would move focus from these controls to the shortcuts item.
@@ -88,7 +91,11 @@ export function PlayerSettingsMenu({
             />
           }
         >
-          <MoreVertical strokeWidth={3} aria-hidden="true" />
+          {currentSpeed === 1 ? (
+            <MoreVertical strokeWidth={3} aria-hidden="true" />
+          ) : (
+            <span className="text-xs tabular-nums">{currentSpeed}x</span>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
@@ -211,6 +218,12 @@ export function PlayerSettingsMenu({
             </>
           )}
 
+          {!isFullscreen && (
+            <DropdownMenuItem onClick={() => setShowVideoPlayer(false)}>
+              {t('player.hide')}
+              <EyeOff className="ms-auto size-4" aria-hidden="true" />
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
             {t('player.keyboardShortcuts')}
             <kbd className="ms-auto">{SHORTCUTS_DIALOG_HOTKEY}</kbd>

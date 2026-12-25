@@ -11,8 +11,6 @@ interface RangeKeyboardConfig {
   min: number
   max: number
   value: number
-  /** Gap to maintain from the opposite bound */
-  gap?: number
   /** Fine step size (default: KEYBOARD_STEP_FINE) */
   stepFine?: number
   /** Coarse step size when shift is held (default: KEYBOARD_STEP_COARSE) */
@@ -42,12 +40,10 @@ export function handleRangeKeyboard(
     min,
     max,
     value,
-    gap = 0,
     stepFine = KEYBOARD_STEP_FINE,
     stepCoarse = KEYBOARD_STEP_COARSE,
   } = config
   const step = shiftKey ? stepCoarse : stepFine
-  const effectiveMax = max - gap
 
   let newValue = value
   let handled = true
@@ -59,63 +55,17 @@ export function handleRangeKeyboard(
       break
     case 'ArrowRight':
     case 'ArrowUp':
-      newValue = Math.min(effectiveMax, value + step)
+      newValue = Math.min(max, value + step)
       break
     case 'Home':
       newValue = min
       break
     case 'End':
-      newValue = effectiveMax
+      newValue = max
       break
     default:
       handled = false
   }
 
   return { handled, newValue }
-}
-
-/**
- * Handles keyboard navigation for start handle of a range slider.
- */
-export function handleStartHandleKeyboard(
-  key: string,
-  shiftKey: boolean,
-  start: number,
-  end: number,
-  minGap: number,
-): RangeKeyboardResult {
-  return handleRangeKeyboard(key, shiftKey, {
-    min: 0,
-    max: end,
-    value: start,
-    gap: minGap,
-  })
-}
-
-/**
- * Handles keyboard navigation for end handle of a range slider.
- */
-export function handleEndHandleKeyboard(
-  key: string,
-  shiftKey: boolean,
-  start: number,
-  end: number,
-  maxValue: number,
-  minGap: number,
-): RangeKeyboardResult {
-  const result = handleRangeKeyboard(key, shiftKey, {
-    min: start,
-    max: maxValue,
-    value: end,
-    gap: minGap,
-  })
-
-  // For end handle, Home goes to start + gap, End goes to max
-  if (key === 'Home') {
-    result.newValue = start + minGap
-  } else if (key === 'End') {
-    result.newValue = maxValue
-  }
-
-  return result
 }

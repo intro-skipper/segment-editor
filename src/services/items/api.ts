@@ -10,12 +10,8 @@
  * against Zod schemas to ensure data integrity.
  */
 
-import { ItemFields, SortOrder } from '@/types/jellyfin'
-import type {
-  BaseItemDto,
-  BaseItemKind,
-  VirtualFolderInfo,
-} from '@/types/jellyfin'
+import { BaseItemKind, ItemFields, SortOrder } from '@/types/jellyfin'
+import type { BaseItemDto, VirtualFolderInfo } from '@/types/jellyfin'
 import type { ApiOptions } from '@/services/jellyfin'
 import { getRequestConfig, withApi } from '@/services/jellyfin'
 import { AppError, logValidationWarning } from '@/lib/unified-error'
@@ -80,6 +76,18 @@ const DETAIL_FIELDS = [
   ItemFields.Trickplay,
 ] as const
 
+/** What a search of every library finds: the kinds the app has a page for. */
+const OPENABLE_ITEM_TYPES = [
+  BaseItemKind.Movie,
+  BaseItemKind.Series,
+  BaseItemKind.Episode,
+  BaseItemKind.Video,
+  BaseItemKind.MusicVideo,
+  BaseItemKind.MusicArtist,
+  BaseItemKind.MusicAlbum,
+  BaseItemKind.Audio,
+] as const
+
 const SORT_ASCENDING = [SortOrder.Ascending] as const
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -112,13 +120,15 @@ export async function getItems(
   }: GetItemsOptions,
   options?: ApiOptions,
 ): Promise<PagedItemsResult> {
-  requireParam(parentId, 'Parent ID')
-  requireValidId(parentId, 'Parent ID')
+  // Every library at once can only be searched, not listed.
+  if (parentId) requireValidId(parentId, 'Parent ID')
+  else requireParam(searchTerm, 'Search term')
 
   return withApi(async (apis) => {
     const { data } = await apis.libraryApi.getItems(
       {
-        parentId,
+        parentId: parentId || undefined,
+        includeItemTypes: parentId ? undefined : [...OPENABLE_ITEM_TYPES],
         searchTerm,
         sortBy: ['AiredEpisodeOrder', 'SortName'],
         sortOrder: [...SORT_ASCENDING],

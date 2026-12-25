@@ -43,6 +43,7 @@ interface UseEntityOptions {
 }
 
 export interface UseItemsOptions {
+  /** The library or folder; empty searches every library for `nameFilter`. */
   parentId: string
   nameFilter?: string
   includeMediaStreams?: boolean
@@ -53,6 +54,18 @@ export interface UseItemsOptions {
 }
 
 type ItemsQueryOptionsInput = Omit<UseItemsOptions, 'enabled'>
+
+/** One page of a library, as the library view shows it. */
+export const libraryPage = (
+  { collection = '', search }: { collection?: string; search?: string },
+  page: number,
+  pageSize: number,
+): ItemsQueryOptionsInput => ({
+  parentId: collection,
+  nameFilter: search,
+  limit: pageSize,
+  startIndex: (Math.max(1, page) - 1) * pageSize,
+})
 
 export const itemsQueryOptions = {
   list: (
@@ -172,7 +185,7 @@ export const artistQueryOptions = {
     }),
 } as const
 
-const collectionsQueryOptions = {
+export const collectionsQueryOptions = {
   list: (identity: QueryIdentity) =>
     createStandardQueryOptions<Array<VirtualFolderInfo>>({
       queryKey: collectionsKeys.list(identity),
@@ -201,7 +214,7 @@ export function useItems({
         limit,
         startIndex,
       }),
-    enabled && !!parentId,
+    enabled && !!(parentId || nameFilter?.trim()),
   )
 }
 

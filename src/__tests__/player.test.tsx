@@ -4,7 +4,7 @@
  * hls.js are faked: clicking its controls and pressing its shortcuts drives
  * the <video>, the engine's state and the persisted settings. In the real
  * PlayerEditor, playback outlives a version switch and the player being
- * hidden, and its shortcuts, segment rows and edit dialog edit the segments.
+ * hidden, and its shortcuts and segment rows edit the segments.
  */
 
 import {
@@ -291,7 +291,7 @@ async function renderEditor({ strict = false } = {}) {
     </QueryClientProvider>,
     { reactStrictMode: strict },
   )
-  await screen.findByRole('button', { name: 'Minimize player' })
+  await screen.findByRole('button', { name: 'Player settings' })
   const video = await mountedVideo(utils.container)
   return { ...utils, router, video }
 }
@@ -331,9 +331,10 @@ async function mountedVideo(container: HTMLElement) {
   return video
 }
 
-/** Hides the player, as its minimize button does. */
+/** Hides the player, as its settings menu does. */
 function hidePlayer() {
-  fireEvent.click(button('Minimize player'))
+  openMenu('Player settings')
+  fireEvent.click(menuItem('player.hide'))
 }
 
 /** Shows the player again, as the editor's button does; resolves to its new <video>. */
@@ -531,9 +532,9 @@ describe('Player transport', () => {
     )
   })
 
-  it('minimizes the player', async () => {
+  it('hides the player from its settings menu', async () => {
     await renderPlayer()
-    fireEvent.click(button('Minimize player'))
+    hidePlayer()
     expect(useAppStore.getState().showVideoPlayer).toBe(false)
   })
 })
@@ -589,20 +590,16 @@ describe('PlayerEditor playback', () => {
     )
   })
 
-  it('gives segments the player position and seeks them only while the player is shown', async () => {
+  it('offers a segment the player position and a seek only while the player is shown', async () => {
     const { container } = await renderEditorWithIntro()
-    expect(button('Set start from player')).toBeTruthy()
 
     hidePlayer()
-    expect(
-      screen.queryByRole('button', { name: 'Set start from player' }),
-    ).toBe(null)
-    fireEvent.click(button('accessibility.seekToEnd'))
+    for (const name of ['Set start from player', 'accessibility.seekToEnd']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
 
     const shown = await showPlayer(container)
     canPlay(shown)
-    expect(shown.currentTime).toBeCloseTo(12.3, 2)
-    expect(shown.paused).toBe(true)
     fireEvent.click(button('accessibility.seekToEnd'))
     expect(shown.currentTime).toBeCloseTo(13.25, 2)
   })
@@ -713,7 +710,7 @@ describe('leaving PlayerEditor with an unsaved Intro', () => {
     server.fail('POST', 400)
     const release = server.hold('POST')
     const start = asElement(
-      screen.getByLabelText('segment.start:'),
+      screen.getByLabelText('segment.start'),
       HTMLInputElement,
     )
     const typedStart = start.value
@@ -739,9 +736,8 @@ describe('PlayerEditor segment edits', () => {
   /** The segment row's start and end inputs, as shown. */
   function shownRange() {
     return [
-      asElement(screen.getByLabelText('segment.start:'), HTMLInputElement)
-        .value,
-      asElement(screen.getByLabelText('segment.end:'), HTMLInputElement).value,
+      asElement(screen.getByLabelText('segment.start'), HTMLInputElement).value,
+      asElement(screen.getByLabelText('segment.end'), HTMLInputElement).value,
     ]
   }
 
@@ -753,47 +749,56 @@ describe('PlayerEditor segment edits', () => {
     playAt(video, 2)
     press('e')
 
-    expect(shownRange()).toEqual(['2', '40'])
+    expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
   })
 
-  it('moves the end typed into the segment row', async () => {
+  it('carries the end along when E stamps a start past it', async () => {
     const { video } = await renderEditorWithIntro()
-    const end = screen.getByLabelText('segment.end:')
 
-    fireEvent.focus(end)
-    fireEvent.change(end, { target: { value: '30' } })
-    fireEvent.blur(end)
-    // The row keeps its typed draft until the segment changes, so stamp the
-    // start to show the end the segment itself holds.
-    playAt(video, 5)
+    playAt(video, 50)
     press('e')
 
+    expect(shownRange()).toEqual(['00:50.000', '00:51.000'])
+  })
+
+  it('saves a time that is still being typed', async () => {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
+    await renderEditorWithIntro()
+
+    fireEvent.change(screen.getByLabelText('segment.end'), {
+      target: { value: '30' },
+    })
+    press('s', { ctrlKey: true })
+
     await waitFor(() => {
-      expect(shownRange()).toEqual(['5', '30'])
+      expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
     })
   })
 
-  it('applies the type, start and end saved from the edit dialog', async () => {
+  it('brings a deleted segment back with Ctrl+Z', async () => {
     await renderEditorWithIntro()
 
-    fireEvent.click(button('segment.edit'))
-    fireEvent.click(screen.getByRole('combobox'))
-    // An item commits only to a click that started on it.
-    const outro = await screen.findByRole('option', { name: 'Outro' })
-    fireEvent.pointerDown(outro)
-    fireEvent.click(outro)
-    fireEvent.change(screen.getByLabelText('segment.start'), {
-      target: { value: '50' },
-    })
-    fireEvent.change(screen.getByLabelText('segment.end'), {
-      target: { value: '60' },
-    })
-    fireEvent.click(button('editor.saveSegment'))
+    fireEvent.click(button('accessibility.deleteSegment'))
+    expect(screen.queryByLabelText('segment.start')).toBeNull()
 
-    await waitFor(() => {
-      expect(shownRange()).toEqual(['50', '60'])
-    })
-    expect(button('Segment type').textContent).toBe('Outro')
+    press('z', { ctrlKey: true })
+    expect(shownRange()).toEqual(['00:12.250', '00:13.250'])
+  })
+
+  it('plays on Space after a click, and presses a button reached by keyboard', async () => {
+    const { video } = await renderEditorWithIntro()
+    const stamp = button('Set start from player')
+
+    fireEvent.pointerDown(stamp)
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(false)
+    expect(video.paused).toBe(false)
+
+    fireEvent.keyDown(stamp, { key: 'Tab' })
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(true)
+    expect(video.paused).toBe(false)
   })
 })
 
@@ -893,6 +898,7 @@ describe('Player tracks and segments', () => {
 
   it('offers to skip the segment playing and seeks past it', async () => {
     const { video } = await renderPlayer({ segments: [INTRO] })
+    setPaused(video, false)
     playAt(video, 12)
 
     fireEvent.click(button('Skip Intro'))

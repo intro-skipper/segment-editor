@@ -1,7 +1,7 @@
 /**
  * The rules a segment's range follows, in seconds: it lies inside the media,
  * runs at least MIN_SEGMENT_GAP, and its boundaries sit on frames. Every way
- * of editing a segment (slider, edit dialog, player, create, import) goes
+ * of editing a segment (slider, time fields, player, create, import) goes
  * through placeRange; typed and imported ranges are checked with rangeError.
  */
 
@@ -71,6 +71,25 @@ export function placeRange(
     start,
     end: Math.min(max, Math.max(snap(next.end), earliestEnd(start))),
   }
+}
+
+/**
+ * `range` with one boundary set to `seconds`. A boundary set past the other
+ * one carries it along, so the range keeps its length instead of the boundary
+ * stopping short.
+ */
+export function setBoundary(
+  { start, end }: SegmentRange,
+  boundary: 'start' | 'end',
+  seconds: number,
+): SegmentRange {
+  const length = end - start
+  return boundary === 'start'
+    ? { start: seconds, end: seconds < end ? end : seconds + length }
+    : {
+        start: seconds > start ? start : Math.max(0, seconds - length),
+        end: seconds,
+      }
 }
 
 /** The translation key saying why a range is unusable. */

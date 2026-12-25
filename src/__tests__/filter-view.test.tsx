@@ -3,6 +3,7 @@
  */
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type * as ItemsQueries from '@/services/items/queries'
 import type { UseItemsOptions } from '@/services/items/queries'
 import { isTranslationOptions, resolveTranslation } from './helpers/i18n-mock'
 import type { TranslationArg } from './helpers/i18n-mock'
@@ -89,7 +90,8 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
-vi.mock('@/services/items/queries', () => ({
+vi.mock('@/services/items/queries', async (importOriginal) => ({
+  ...(await importOriginal<typeof ItemsQueries>()),
   useCollections: () => collectionsQueryState.current,
   useItems: (options: UseItemsOptions) => {
     useItemsOptionsMock(options)

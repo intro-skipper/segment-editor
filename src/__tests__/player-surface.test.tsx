@@ -10,6 +10,7 @@ import {
   createItem,
   createPlayback,
   latestHls,
+  setPaused,
   settle,
 } from './helpers/playback-fakes'
 import type { ComponentProps } from 'react'
@@ -303,6 +304,7 @@ describe('PlayerSurface', () => {
     const playback = await playingHls()
     playback.engine.playhead.setSegments([skipSegment])
     renderSurface({}, playback)
+    setPaused(playback.video, false)
     playback.video.currentTime = 12
     act(() => {
       playback.video.dispatchEvent(new Event('timeupdate'))

@@ -76,7 +76,7 @@ function PlayerVideoButton({
         'relative block w-full border-0 bg-transparent p-0 text-start text-inherit',
         isFullscreen
           ? cn('w-full h-full', showControls ? 'cursor-default' : 'cursor-none')
-          : 'aspect-video cursor-pointer rounded-2xl bg-black',
+          : 'aspect-video max-h-(--spacing-player-max-height) cursor-pointer rounded-2xl bg-black',
       )}
       onClick={video.onInteraction}
       onTouchEnd={video.onInteraction}

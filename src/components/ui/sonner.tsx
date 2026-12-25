@@ -25,11 +25,13 @@ function resolveTheme(theme: 'auto' | 'dark' | 'light'): 'light' | 'dark' {
   return theme
 }
 
+const TOAST_OFFSET = { bottom: 'var(--spacing-toast-offset)' }
+
 /**
  * Toast notification component using sonner.
  * Integrates with the app's theme system via Zustand store.
- * Displays notifications in the bottom-right corner with auto-dismiss,
- * keeping them clear of the header actions.
+ * Displays notifications at the bottom centre with auto-dismiss, clear of the
+ * header and of the buttons in the editor's action bar.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppStore((state) => state.theme)
@@ -38,7 +40,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={resolvedTheme}
-      position="bottom-right"
+      position="bottom-center"
+      offset={TOAST_OFFSET}
+      mobileOffset={TOAST_OFFSET}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

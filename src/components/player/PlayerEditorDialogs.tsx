@@ -1,7 +1,6 @@
 /**
  * The confirmation dialogs PlayerEditor opens: clipboard import and the
- * unsaved-changes navigation guard. Segment deletion reuses
- * SegmentDeleteConfirmDialog from SegmentEditDialog.
+ * unsaved-changes navigation guard.
  */
 
 import { useEffect, useRef } from 'react'

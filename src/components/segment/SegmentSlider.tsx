@@ -4,25 +4,18 @@ import {
   ChevronDown,
   Copy,
   Crosshair,
-  Pencil,
   Play,
   SkipBack,
   SkipForward,
   Trash2,
 } from 'lucide-react'
-import { useForm, useStore } from '@tanstack/react-form'
 
 import type { MediaSegmentType } from '@/types/jellyfin'
 import type { Segment, SegmentUpdate } from '@/types/segment'
-import { formatTime } from '@/lib/time-utils'
-import type { RangeRules } from '@/lib/segment-range'
-import { maxEndSeconds, placeRange, rangeError } from '@/lib/segment-range'
-import {
-  buildSegmentFromFormValues,
-  formatSegmentInputSeconds,
-  getSegmentDraftState,
-  getSegmentFormDefaults,
-} from '@/lib/forms/segment-form'
+import type { RangeRules, SegmentRange } from '@/lib/segment-range'
+import { maxEndSeconds, placeRange, setBoundary } from '@/lib/segment-range'
+import { formatReadableTime, formatTime } from '@/lib/time-utils'
+import { readTimeText } from '@/lib/segment-time-text'
 import { getSegmentChipClass, getSegmentCssVar } from '@/lib/segment-utils'
 import { segmentsToIntroSkipperClipboardText } from '@/services/plugins/intro-skipper'
 import { showNotification } from '@/lib/notifications'
@@ -37,205 +30,292 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SEGMENT_CONFIG } from '@/lib/constants'
-import {
-  handleEndHandleKeyboard,
-  handleStartHandleKeyboard,
-} from '@/lib/range-keyboard'
+import { handleRangeKeyboard } from '@/lib/range-keyboard'
 
 const { MIN_SEGMENT_GAP } = SEGMENT_CONFIG
 
-/** Handle width in pixels for positioning calculations */
-const HANDLE_WIDTH = 14
+type Boundary = keyof SegmentRange
 
-interface SegmentRange {
-  start: number
-  end: number
-}
+/** The segment's type, which opens a menu to change it when that is allowed. */
+function SegmentTypeChip({
+  type,
+  onSelect,
+}: {
+  type: MediaSegmentType
+  onSelect?: (type: MediaSegmentType) => void
+}) {
+  const { t } = useTranslation()
+  const label = t(`segmentType.${type}`, type)
+  const className = cn(getSegmentChipClass(type), 'min-w-0 shrink')
+  if (!onSelect) return <span className={className}>{label}</span>
 
-type SegmentSyncSnapshot = Pick<
-  Segment,
-  'id' | 'startSeconds' | 'endSeconds' | 'type'
->
-
-function getSegmentSyncSnapshot(segment: Segment): SegmentSyncSnapshot {
-  return {
-    id: segment.id,
-    startSeconds: segment.startSeconds,
-    endSeconds: segment.endSeconds,
-    type: segment.type,
-  }
-}
-
-function areSegmentSyncSnapshotsEqual(
-  a: SegmentSyncSnapshot,
-  b: SegmentSyncSnapshot,
-): boolean {
   return (
-    a.id === b.id &&
-    a.startSeconds === b.startSeconds &&
-    a.endSeconds === b.endSeconds &&
-    a.type === b.type
+    <SegmentTypeMenu
+      onSelect={onSelect}
+      render={
+        <button
+          type="button"
+          aria-label={t('segment.type', 'Segment type')}
+          title={t('segment.type', 'Segment type')}
+          className={cn(
+            className,
+            'cursor-pointer transition-opacity ease-(--ease-out-expo) hover:opacity-90 motion-safe:active:scale-97 aria-expanded:opacity-90 motion-safe:transition-[opacity,scale]',
+          )}
+        />
+      }
+    >
+      <span className="truncate">{label}</span>
+      <ChevronDown className="size-3 shrink-0 opacity-80" aria-hidden="true" />
+    </SegmentTypeMenu>
   )
 }
 
-function syncSegmentProps(
-  segment: Segment,
-  lastSyncedPropsRef: React.RefObject<SegmentSyncSnapshot | null>,
-  stableRangeRef: React.RefObject<SegmentRange>,
-  setStableRange: React.Dispatch<React.SetStateAction<SegmentRange>>,
-  resetForm: () => void,
-): boolean {
-  const nextSnapshot = getSegmentSyncSnapshot(segment)
-  const previousSnapshot = lastSyncedPropsRef.current
-  if (
-    previousSnapshot &&
-    areSegmentSyncSnapshotsEqual(previousSnapshot, nextSnapshot)
-  ) {
-    return false
-  }
-
-  lastSyncedPropsRef.current = nextSnapshot
-
-  const nextRange = {
-    start: segment.startSeconds,
-    end: segment.endSeconds,
-  }
-  stableRangeRef.current = nextRange
-  setStableRange((current) =>
-    current.start === nextRange.start && current.end === nextRange.end
-      ? current
-      : nextRange,
-  )
-  resetForm()
-  return true
-}
-
-/** A positive finite frame step, or undefined when frame snapping is off. */
-function resolveFrameStep(frameStepSeconds: number | undefined) {
-  return frameStepSeconds !== undefined &&
-    Number.isFinite(frameStepSeconds) &&
-    frameStepSeconds > 0
-    ? frameStepSeconds
-    : undefined
-}
-
-interface SegmentSliderHeaderProps {
-  chipClassName: string
-  typeLabel: string
-  localStart: number
-  localEnd: number
+interface SegmentActionsProps {
   onCopy: () => void
   onCopyAllAsJson?: () => void
-  onEdit?: () => void
   onDelete: () => void
-  onChangeType?: (type: MediaSegmentType) => void
 }
 
-/** Type badge (or type menu), time summary and the copy/edit/delete actions. */
-function SegmentSliderHeader({
-  chipClassName,
-  typeLabel,
-  localStart,
-  localEnd,
+/** The copy menu and the delete button. */
+function SegmentActions({
   onCopy,
   onCopyAllAsJson,
-  onEdit,
   onDelete,
-  onChangeType,
-}: SegmentSliderHeaderProps) {
+}: SegmentActionsProps) {
   const { t } = useTranslation()
-  const [copyMenuOpen, setCopyMenuOpen] = React.useState(false)
-  const duration = localEnd - localStart
-
-  const handleCopy = () => {
-    setCopyMenuOpen(false)
-    onCopy()
-  }
-
-  const handleCopyAllAsJson = () => {
-    setCopyMenuOpen(false)
-    onCopyAllAsJson?.()
-  }
 
   return (
-    <div className="flex items-center justify-between gap-3 mbe-4">
-      <div className="flex items-center gap-3 min-w-0">
-        {onChangeType ? (
-          <SegmentTypeMenu
-            onSelect={onChangeType}
-            render={
-              <button
-                type="button"
-                aria-label={t('segment.type', 'Segment type')}
-                title={t('segment.type', 'Segment type')}
-                className={cn(
-                  chipClassName,
-                  'cursor-pointer transition-opacity ease-(--ease-out-expo) hover:opacity-90 motion-safe:active:scale-97 aria-expanded:opacity-90 motion-safe:transition-[opacity,scale]',
-                )}
-              />
-            }
-          >
-            {typeLabel}
-            <ChevronDown className="size-3 opacity-80" aria-hidden="true" />
-          </SegmentTypeMenu>
-        ) : (
-          <span className={chipClassName}>{typeLabel}</span>
-        )}
-        <span className="hidden sm:inline text-sm text-muted-foreground tabular-nums truncate">
-          {formatTime(localStart)} → {formatTime(localEnd)} ·{' '}
-          <span className="font-medium text-foreground">
-            {formatTime(duration)}
-          </span>
-        </span>
-        <span className="sm:hidden text-sm font-medium text-foreground tabular-nums">
-          {formatTime(duration)}
-        </span>
-      </div>
-      <div className="flex items-center gap-1 sm:opacity-60 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        {/* Copy dropdown menu */}
-        <DropdownMenu open={copyMenuOpen} onOpenChange={setCopyMenuOpen}>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('accessibility.copySegment')}
-              />
-            }
-          >
-            <Copy className="size-4" aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={handleCopy}>
-              {t('editor.copy', 'Copy')}
-            </DropdownMenuItem>
-            {onCopyAllAsJson && (
-              <DropdownMenuItem onClick={handleCopyAllAsJson}>
-                {t('editor.copyAll', 'Copy all')}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {onEdit && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onEdit}
-            aria-label={t('segment.edit')}
-          >
-            <Pencil className="size-4" aria-hidden="true" />
-          </Button>
-        )}
-        <Button
-          variant="destructive"
-          size="icon-sm"
-          onClick={onDelete}
-          aria-label={t('accessibility.deleteSegment')}
+    <div className="order-2 flex items-center gap-1 transition-opacity focus-within:opacity-100 sm:opacity-60 sm:group-hover:opacity-100 @5xl:order-4">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('accessibility.copySegment')}
+            />
+          }
         >
-          <Trash2 className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
+          <Copy className="size-4" aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={onCopy}>
+            {t('editor.copy', 'Copy')}
+          </DropdownMenuItem>
+          {onCopyAllAsJson && (
+            <DropdownMenuItem onClick={onCopyAllAsJson}>
+              {t('editor.copyAll', 'Copy all')}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Button
+        variant="destructive"
+        size="icon-sm"
+        onClick={onDelete}
+        aria-label={t('accessibility.deleteSegment')}
+      >
+        <Trash2 className="size-4" aria-hidden="true" />
+      </Button>
     </div>
+  )
+}
+
+interface BoundaryButtonsProps {
+  boundary: Boundary
+  hasPlayer: boolean
+  isLimitKnown: boolean
+  /** Sets the boundary to the player's position. */
+  onSetFromPlayer: (boundary: Boundary) => void
+  /** Moves the player to the boundary. */
+  onSeek: (boundary: Boundary) => void
+  /** Moves the boundary to the beginning or end of the media. */
+  onMoveToLimit: (boundary: Boundary) => void
+}
+
+/** The buttons of one boundary; takes no times, so a drag leaves it alone. */
+function BoundaryButtons({
+  boundary,
+  hasPlayer,
+  isLimitKnown,
+  onSetFromPlayer,
+  onSeek,
+  onMoveToLimit,
+}: BoundaryButtonsProps) {
+  const { t } = useTranslation()
+  const isStart = boundary === 'start'
+  const fromPlayerLabel = isStart
+    ? t('editor.setStartTime', 'Set start from player')
+    : t('editor.setEndTime', 'Set end from player')
+  const LimitIcon = isStart ? SkipBack : SkipForward
+
+  return (
+    <>
+      {hasPlayer && (
+        <>
+          <Button
+            variant="ghost-muted"
+            size="icon-sm"
+            onClick={() => onSetFromPlayer(boundary)}
+            aria-label={fromPlayerLabel}
+            title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
+          >
+            <Crosshair className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
+            variant="ghost-muted"
+            size="icon-sm"
+            onClick={() => onSeek(boundary)}
+            aria-label={t(
+              isStart ? 'accessibility.seekToStart' : 'accessibility.seekToEnd',
+            )}
+          >
+            <Play className="size-4" aria-hidden="true" />
+          </Button>
+        </>
+      )}
+      <Button
+        variant="ghost-muted"
+        size="icon-sm"
+        onClick={() => onMoveToLimit(boundary)}
+        disabled={!isLimitKnown}
+        aria-label={
+          isStart
+            ? t('editor.setStartToBeginning', 'Set start to beginning')
+            : t('editor.setEndToDuration', 'Set end to duration')
+        }
+      >
+        <LimitIcon className="size-4" aria-hidden="true" />
+      </Button>
+    </>
+  )
+}
+
+interface BoundaryFieldProps extends BoundaryButtonsProps {
+  id: string
+  /** The text to show: what is being typed, else the boundary's time. */
+  text: string
+  isInvalid: boolean
+  onType: (boundary: Boundary, text: string) => void
+  /** Ends typing, on blur and Enter. */
+  onTyped: () => void
+}
+
+/** One boundary's time field with its buttons. */
+function BoundaryField({
+  id,
+  boundary,
+  text,
+  isInvalid,
+  onType,
+  onTyped,
+  hasPlayer,
+  isLimitKnown,
+  onSetFromPlayer,
+  onSeek,
+  onMoveToLimit,
+}: BoundaryFieldProps) {
+  const { t } = useTranslation()
+
+  return (
+    <div className="order-4 flex min-w-0 shrink grow basis-68 items-center gap-1 @max-xs:touch-shrink @5xl:order-2 @5xl:grow-0 @5xl:basis-auto">
+      <label
+        htmlFor={id}
+        className="me-1 min-w-9 text-sm whitespace-nowrap text-muted-foreground"
+      >
+        {t(boundary === 'start' ? 'segment.start' : 'segment.end')}
+      </label>
+      <Input
+        id={id}
+        type="text"
+        autoComplete="off"
+        value={text}
+        aria-invalid={isInvalid}
+        onChange={(event) => onType(boundary, event.target.value)}
+        onBlur={onTyped}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+        className="h-8 w-auto min-w-26 flex-1 font-mono @max-xs:px-2.5 @5xl:w-32 @5xl:flex-none"
+      />
+      <BoundaryButtons
+        boundary={boundary}
+        hasPlayer={hasPlayer}
+        isLimitKnown={isLimitKnown}
+        onSetFromPlayer={onSetFromPlayer}
+        onSeek={onSeek}
+        onMoveToLimit={onMoveToLimit}
+      />
+    </div>
+  )
+}
+
+interface BoundaryHandleProps {
+  boundary: Boundary
+  seconds: number
+  min: number
+  max: number
+  step: number
+  /** Where the handle stands and how far the middle of the segment is, in percent of the track. */
+  position: number
+  toMiddle: number
+  typeLabel: string
+  color: string
+  onPointerDown: (boundary: Boundary, event: React.PointerEvent) => void
+  onKeyDown: (boundary: Boundary, event: React.KeyboardEvent) => void
+  onBlur: () => void
+}
+
+/** One boundary's handle on the track. */
+function BoundaryHandle({
+  boundary,
+  seconds,
+  min,
+  max,
+  step,
+  position,
+  toMiddle,
+  typeLabel,
+  color,
+  onPointerDown,
+  onKeyDown,
+  onBlur,
+}: BoundaryHandleProps) {
+  const { t } = useTranslation()
+  const isStart = boundary === 'start'
+
+  return (
+    <span className="absolute inset-y-1 w-0" style={{ left: `${position}%` }}>
+      <input
+        type="range"
+        className={cn(
+          'segment-handle absolute z-10 cursor-ew-resize appearance-none border-0 bg-transparent p-0',
+          isStart ? 'segment-handle-start' : 'segment-handle-end',
+        )}
+        // SAFETY: CSSProperties declares no index signature for custom properties.
+        style={{ '--to-middle': `${toMiddle}cqi` } as React.CSSProperties}
+        aria-label={t(isStart ? 'segment.startHandle' : 'segment.endHandle', {
+          type: typeLabel,
+        })}
+        aria-valuetext={formatTime(seconds)}
+        min={min}
+        max={max}
+        step={step}
+        value={seconds}
+        readOnly
+        onPointerDown={(event) => onPointerDown(boundary, event)}
+        onKeyDown={(event) => onKeyDown(boundary, event)}
+        onBlur={onBlur}
+      />
+      <span
+        aria-hidden="true"
+        className={cn(
+          'segment-handle-visual pointer-events-none absolute inset-y-0 w-3.5',
+          isStart ? 'inset-e-0 rounded-s-md' : 'inset-s-0 rounded-e-md',
+        )}
+        style={{ backgroundColor: color }}
+      />
+    </span>
   )
 }
 
@@ -256,20 +336,206 @@ interface SegmentSliderProps {
   onDelete: (index: number) => void
   /** Callback to seek player to a timestamp */
   onPlayerTimestamp: (timestamp: number) => void
+  /** Follows a boundary while it is dragged, nudged or typed */
+  onPreview?: (timestamp: number) => void
   /** Callback to set this segment as active */
   onSetActive: (index: number) => void
   /** Returns the current player position in seconds when available */
   getPlayerTime?: () => number | undefined
   /** Callback to copy all segments to system clipboard as JSON */
   onCopyAllAsJson?: () => void
-  /** Callback to open the segment edit dialog */
-  onEdit?: (index: number) => void
   /** Callback to change the segment type while preserving its times */
   onChangeType?: (index: number, type: MediaSegmentType) => void
 }
 
-/** One segment row: a dual-handle range slider with numeric start/end inputs. */
-// eslint-disable-next-line react-doctor/no-giant-component -- cohesive range-editing controller; prior extraction caused broad prop bags and unnecessary complexity
+/** The step between frames, when it is known. */
+const frameStep = (frameStepSeconds: number | undefined) =>
+  frameStepSeconds !== undefined && frameStepSeconds > 0
+    ? frameStepSeconds
+    : undefined
+
+type RangeEditsOptions = Pick<
+  SegmentSliderProps,
+  | 'runtimeSeconds'
+  | 'frameStepSeconds'
+  | 'onUpdate'
+  | 'onPreview'
+  | 'onPlayerTimestamp'
+  | 'getPlayerTime'
+> & {
+  segmentId: string
+  range: SegmentRange
+  trackRef: React.RefObject<HTMLDivElement | null>
+  setDraggedRange: (range: SegmentRange | null) => void
+  setTyped: (typed: { boundary: Boundary; text: string } | null) => void
+}
+
+/**
+ * Every way to edit a row's range. The handlers read the range from a ref, so
+ * they stay the same while it moves and a drag re-renders only what shows it.
+ */
+function useRangeEdits({
+  segmentId,
+  range,
+  trackRef,
+  runtimeSeconds,
+  frameStepSeconds,
+  setDraggedRange,
+  setTyped,
+  onUpdate,
+  onPreview,
+  onPlayerTimestamp,
+  getPlayerTime,
+}: RangeEditsOptions) {
+  /** Where the running drag stands; `offset` is from the pointer to the boundary. */
+  const dragRef = React.useRef<{
+    boundary: Boundary
+    offset: number
+    /** The track as it was at the start; it stays put while dragging. */
+    track: DOMRect
+    range: SegmentRange
+    hasMoved: boolean
+  } | null>(null)
+  /** An edit is in progress until its field or handle loses focus. */
+  const isEditingRef = React.useRef(false)
+  const rangeRef = React.useRef(range)
+  React.useLayoutEffect(() => {
+    rangeRef.current = range
+  })
+  const rules: RangeRules = { runtimeSeconds, frameStepSeconds }
+  const maxEnd = maxEndSeconds({ runtimeSeconds })
+
+  /** Moves one boundary, held back by the other one. */
+  const move = (boundary: Boundary, seconds: number, inProgress?: true) => {
+    const next = placeRange(
+      { ...rangeRef.current, [boundary]: seconds },
+      rules,
+      boundary,
+    )
+    if (inProgress) isEditingRef.current = true
+    onUpdate({ id: segmentId, ...next, inProgress })
+    onPreview?.(next[boundary])
+  }
+
+  /** Ends an edit in progress, which puts the row in its place in the list. */
+  const settle = () => {
+    if (!isEditingRef.current) return
+    isEditingRef.current = false
+    onUpdate({ id: segmentId, ...rangeRef.current })
+  }
+
+  const type = (boundary: Boundary, text: string) => {
+    setTyped({ boundary, text })
+    const time = readTimeText(text, boundary, rangeRef.current, rules)
+    if ('seconds' in time) move(boundary, time.seconds, true)
+  }
+
+  const endTyping = () => {
+    setTyped(null)
+    settle()
+  }
+
+  const nudge = (boundary: Boundary, event: React.KeyboardEvent) => {
+    const { handled, newValue } = handleRangeKeyboard(
+      event.key,
+      event.shiftKey,
+      {
+        min: 0,
+        max: maxEnd,
+        value: rangeRef.current[boundary],
+        stepFine: frameStep(frameStepSeconds),
+      },
+    )
+    // The end has nowhere to go while the runtime is unknown.
+    if (!handled || !Number.isFinite(newValue)) return
+    event.preventDefault()
+    move(boundary, newValue, true)
+  }
+
+  /** The time under the pointer, or null without a runtime to map it onto. */
+  const timeAt = (
+    event: React.PointerEvent,
+    track: DOMRect | undefined,
+  ): number | null => {
+    if (!track || track.width === 0 || !Number.isFinite(maxEnd)) return null
+    return ((event.clientX - track.left) / track.width) * runtimeSeconds
+  }
+
+  const startDrag = (boundary: Boundary, event: React.PointerEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const track = trackRef.current?.getBoundingClientRect()
+    const time = timeAt(event, track)
+    if (!track || time === null) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragRef.current = {
+      boundary,
+      offset: rangeRef.current[boundary] - time,
+      track,
+      range: rangeRef.current,
+      hasMoved: false,
+    }
+  }
+
+  const dragTo = (event: React.PointerEvent) => {
+    const drag = dragRef.current
+    if (!drag) return
+    const time = timeAt(event, drag.track)
+    if (time === null) return
+    // Follows the pointer unsnapped and snaps to a frame when released.
+    drag.range = placeRange(
+      { ...drag.range, [drag.boundary]: time + drag.offset },
+      { runtimeSeconds },
+      drag.boundary,
+    )
+    drag.hasMoved = true
+    setDraggedRange(drag.range)
+    onPreview?.(drag.range[drag.boundary])
+  }
+
+  const endDrag = () => {
+    const drag = dragRef.current
+    dragRef.current = null
+    setDraggedRange(null)
+    if (drag?.hasMoved) move(drag.boundary, drag.range[drag.boundary])
+  }
+
+  const seekOnTrack = (event: React.PointerEvent) => {
+    const time = timeAt(event, trackRef.current?.getBoundingClientRect())
+    if (time !== null) onPlayerTimestamp(time)
+  }
+
+  const setFromPlayer = (boundary: Boundary) => {
+    const time = getPlayerTime?.()
+    if (time === undefined) return
+    onUpdate({
+      id: segmentId,
+      ...setBoundary(rangeRef.current, boundary, time),
+    })
+  }
+
+  const seekTo = (boundary: Boundary) =>
+    onPlayerTimestamp(rangeRef.current[boundary])
+
+  const moveToLimit = (boundary: Boundary) =>
+    move(boundary, boundary === 'start' ? 0 : runtimeSeconds)
+
+  return {
+    type,
+    endTyping,
+    settle,
+    nudge,
+    startDrag,
+    dragTo,
+    endDrag,
+    seekOnTrack,
+    setFromPlayer,
+    seekTo,
+    moveToLimit,
+  }
+}
+
+/** One segment row: a dual-handle range slider with start and end time fields. */
 export function SegmentSlider({
   segment,
   index,
@@ -279,365 +545,52 @@ export function SegmentSlider({
   onUpdate,
   onDelete,
   onPlayerTimestamp,
+  onPreview,
   onSetActive,
   getPlayerTime,
   onCopyAllAsJson,
-  onEdit,
   onChangeType,
 }: SegmentSliderProps) {
-  'use memo'
   const { t } = useTranslation()
-  const sliderRef = React.useRef<HTMLFieldSetElement>(null)
-  const form = useForm({
-    defaultValues: getSegmentFormDefaults(segment),
-  })
-  const formValues = useStore(form.store, (state) => state.values)
-  const activeInputRef = React.useRef<'start' | 'end' | null>(null)
-  const [stableRange, setStableRange] = React.useState<SegmentRange>({
+  const trackRef = React.useRef<HTMLDivElement>(null)
+  const [draggedRange, setDraggedRange] = React.useState<SegmentRange | null>(
+    null,
+  )
+  const [typed, setTyped] = React.useState<{
+    boundary: Boundary
+    text: string
+  } | null>(null)
+
+  const range = draggedRange ?? {
     start: segment.startSeconds,
     end: segment.endSeconds,
-  })
-  const stableRangeRef = React.useRef<SegmentRange>(stableRange)
-  // Left null for the sync layout effect below to seed on mount. Writing the
-  // first snapshot during render would leak into fibers React replays or
-  // discards.
-  const lastSyncedPropsRef = React.useRef<SegmentSyncSnapshot | null>(null)
-  const isDraggingRef = React.useRef<'start' | 'end' | null>(null)
-  const pointerCaptureTargetRef = React.useRef<HTMLElement | null>(null)
-  const pointerIdRef = React.useRef<number | null>(null)
-  const rafRef = React.useRef<number | null>(null)
-  const pendingPositionRef = React.useRef<number | null>(null)
-  const hasLocalRangeDirtyRef = React.useRef(false)
-
-  const syncSegmentPropsIfChanged = () => {
-    if (isDraggingRef.current || activeInputRef.current !== null) return false
-
-    return syncSegmentProps(
-      segment,
-      lastSyncedPropsRef,
-      stableRangeRef,
-      setStableRange,
-      () => form.reset(getSegmentFormDefaults(segment)),
-    )
   }
-
-  const markLocalRangeDirtyIfChanged = (nextRange: {
-    start: number
-    end: number
-  }) => {
-    const currentRange = stableRangeRef.current
-    if (
-      nextRange.start !== currentRange.start ||
-      nextRange.end !== currentRange.end
-    ) {
-      hasLocalRangeDirtyRef.current = true
-    }
-  }
-  const updateStableRange = (nextRange: { start: number; end: number }) => {
-    stableRangeRef.current = nextRange
-    setStableRange((current) =>
-      current.start === nextRange.start && current.end === nextRange.end
-        ? current
-        : nextRange,
-    )
-  }
-
-  const applyDraftBoundary = (
-    type: 'start' | 'end',
-    nextValue: number,
-    markDirty = false,
-  ) => {
-    const nextRange =
-      type === 'start'
-        ? { ...stableRangeRef.current, start: nextValue }
-        : { ...stableRangeRef.current, end: nextValue }
-
-    if (markDirty) {
-      markLocalRangeDirtyIfChanged(nextRange)
-    }
-    updateStableRange(nextRange)
-    form.setFieldValue(
-      type === 'start' ? 'startText' : 'endText',
-      formatSegmentInputSeconds(nextValue),
-      { dontValidate: true },
-    )
-
-    return nextRange
-  }
-
-  const { draftRange, validation } = getSegmentDraftState(
-    formValues,
-    {
-      startSeconds: stableRange.start,
-      endSeconds: stableRange.end,
-    },
+  const isRuntimeKnown = Number.isFinite(maxEndSeconds({ runtimeSeconds }))
+  const edits = useRangeEdits({
+    segmentId: segment.id,
+    range,
+    trackRef,
     runtimeSeconds,
-  )
-
-  const liveRange = validation.valid
-    ? {
-        start: draftRange.startSeconds,
-        end: draftRange.endSeconds,
-      }
-    : stableRange
-
-  const localStart = liveRange.start
-  const localEnd = liveRange.end
-
-  React.useEffect(
-    () => () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-    },
-    [],
-  )
-
-  React.useLayoutEffect(() => {
-    if (isDraggingRef.current || activeInputRef.current !== null) return
-
-    // Mount: stableRange and the form above were both initialized from this
-    // same segment, so seed the snapshot instead of syncing. Falling through
-    // would reset the form before first paint, once per slider in the list.
-    if (lastSyncedPropsRef.current === null) {
-      lastSyncedPropsRef.current = getSegmentSyncSnapshot(segment)
-      return
-    }
-
-    syncSegmentProps(
-      segment,
-      lastSyncedPropsRef,
-      stableRangeRef,
-      setStableRange,
-      () => form.reset(getSegmentFormDefaults(segment)),
-    )
-  }, [form, segment])
-
-  const chipClassName = getSegmentChipClass(formValues.type)
-  const segmentCssVar = getSegmentCssVar(formValues.type)
-
-  const startPercent =
-    runtimeSeconds > 0 ? (localStart / runtimeSeconds) * 100 : 0
-  const endPercent =
-    runtimeSeconds > 0 ? (localEnd / runtimeSeconds) * 100 : 100
-  const widthPercent = endPercent - startPercent
-
-  const duration = localEnd - localStart
-
-  const frameStep = resolveFrameStep(frameStepSeconds)
-
-  const inputStep = frameStep ?? MIN_SEGMENT_GAP
-
-  const rules: RangeRules = { runtimeSeconds, frameStepSeconds: frameStep }
-  const maxEnd = maxEndSeconds(rules)
-  const isRuntimeKnown = Number.isFinite(maxEnd)
-  // Drags follow the pointer unsnapped and snap when released.
-  const dragRules: RangeRules = { runtimeSeconds }
-  /** Where the start lands when moved to `value`, against the current end. */
-  const placeStart = (value: number, placeRules = rules) =>
-    placeRange(
-      { start: value, end: stableRangeRef.current.end },
-      placeRules,
-      'start',
-    ).start
-  /** Where the end lands when moved to `value`, against the current start. */
-  const placeEnd = (value: number, placeRules = rules) =>
-    placeRange(
-      { start: stableRangeRef.current.start, end: value },
-      placeRules,
-      'end',
-    ).end
-
-  const commitSegmentUpdate = (start: number, end: number): boolean => {
-    if (start === segment.startSeconds && end === segment.endSeconds) {
-      return false
-    }
-
-    // The session keeps edits inside the media; here a stale end past the
-    // runtime must not block moving the start, so only order is checked.
-    if (rangeError({ start, end }, { runtimeSeconds: 0 }) !== null) {
-      return false
-    }
-
-    onUpdate({ id: segment.id, start, end })
-    return true
-  }
-
-  const commitRangeAfterInteraction = (start: number, end: number): boolean => {
-    if (!hasLocalRangeDirtyRef.current && syncSegmentPropsIfChanged()) {
-      return false
-    }
-
-    const didCommit = commitSegmentUpdate(start, end)
-    if (!didCommit) syncSegmentPropsIfChanged()
-    hasLocalRangeDirtyRef.current = false
-    return didCommit
-  }
-
-  const handleStartPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    e.preventDefault()
-    e.stopPropagation()
-    isDraggingRef.current = 'start'
-    hasLocalRangeDirtyRef.current = false
-    onSetActive(index)
-
-    const captureTarget = e.currentTarget
-    captureTarget.setPointerCapture(e.pointerId)
-    pointerCaptureTargetRef.current = captureTarget
-    pointerIdRef.current = e.pointerId
-  }
-
-  const handleEndPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    e.preventDefault()
-    e.stopPropagation()
-    isDraggingRef.current = 'end'
-    hasLocalRangeDirtyRef.current = false
-    onSetActive(index)
-
-    const captureTarget = e.currentTarget
-    captureTarget.setPointerCapture(e.pointerId)
-    pointerCaptureTargetRef.current = captureTarget
-    pointerIdRef.current = e.pointerId
-  }
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    const dragging = isDraggingRef.current
-    // Without a runtime the track has no time scale to map the pointer onto.
-    if (!dragging || !sliderRef.current || !isRuntimeKnown) return
-
-    const rect = sliderRef.current.getBoundingClientRect()
-    const percent = Math.max(
-      0,
-      Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
-    )
-    const newTime = (percent / 100) * runtimeSeconds
-
-    pendingPositionRef.current = newTime
-
-    if (rafRef.current === null) {
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null
-        const pendingTime = pendingPositionRef.current
-        if (pendingTime === null) return
-
-        const currentDragging = isDraggingRef.current
-        if (currentDragging === 'start') {
-          const nextStart = placeStart(pendingTime, dragRules)
-          applyDraftBoundary('start', nextStart, true)
-        } else if (currentDragging === 'end') {
-          const nextEnd = placeEnd(pendingTime, dragRules)
-          applyDraftBoundary('end', nextEnd, true)
-        }
+    frameStepSeconds,
+    setDraggedRange,
+    setTyped,
+    onUpdate,
+    onPreview,
+    onPlayerTimestamp,
+    getPlayerTime,
+  })
+  const typedTime = typed
+    ? readTimeText(typed.text, typed.boundary, range, {
+        runtimeSeconds,
+        frameStepSeconds,
       })
-    }
-  }
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (!isDraggingRef.current) return
-
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = null
-    }
-
-    const pendingTime = pendingPositionRef.current
-    if (pendingTime !== null) {
-      const currentDragging = isDraggingRef.current
-      if (currentDragging === 'start') {
-        const newStart = placeStart(pendingTime)
-        applyDraftBoundary('start', newStart, true)
-      } else {
-        const newEnd = placeEnd(pendingTime)
-        applyDraftBoundary('end', newEnd, true)
-      }
-      pendingPositionRef.current = null
-    }
-
-    const captureTarget = pointerCaptureTargetRef.current
-    const pointerId = pointerIdRef.current ?? e.pointerId
-    if (captureTarget && captureTarget.hasPointerCapture(pointerId)) {
-      captureTarget.releasePointerCapture(pointerId)
-    }
-    pointerCaptureTargetRef.current = null
-    pointerIdRef.current = null
-
-    isDraggingRef.current = null
-
-    commitRangeAfterInteraction(
-      stableRangeRef.current.start,
-      stableRangeRef.current.end,
-    )
-  }
-
-  const handleInputChange = (type: 'start' | 'end', value: string) => {
-    form.setFieldValue(type === 'start' ? 'startText' : 'endText', value)
-
-    const nextValues =
-      type === 'start'
-        ? { ...formValues, startText: value }
-        : { ...formValues, endText: value }
-    const nextDraftState = getSegmentDraftState(
-      nextValues,
-      {
-        startSeconds: stableRangeRef.current.start,
-        endSeconds: stableRangeRef.current.end,
-      },
-      runtimeSeconds,
-    )
-
-    if (nextDraftState.validation.valid) {
-      const nextRange = {
-        start: nextDraftState.draftRange.startSeconds,
-        end: nextDraftState.draftRange.endSeconds,
-      }
-      markLocalRangeDirtyIfChanged(nextRange)
-      updateStableRange(nextRange)
-    }
-  }
-
-  const handleInputBlur = (type: 'start' | 'end') => {
-    activeInputRef.current = null
-
-    if (!validation.valid) {
-      if (syncSegmentPropsIfChanged()) {
-        hasLocalRangeDirtyRef.current = false
-        return
-      }
-      hasLocalRangeDirtyRef.current = false
-
-      // Revert the edited field to the last committed valid value
-      form.setFieldValue(
-        type === 'start' ? 'startText' : 'endText',
-        formatSegmentInputSeconds(
-          type === 'start'
-            ? stableRangeRef.current.start
-            : stableRangeRef.current.end,
-        ),
-        { dontValidate: true },
-      )
-      return
-    }
-
-    let nextStart = stableRangeRef.current.start
-    let nextEnd = stableRangeRef.current.end
-
-    if (type === 'start') {
-      const nextRange = applyDraftBoundary('start', placeStart(nextStart))
-      nextStart = nextRange.start
-      nextEnd = nextRange.end
-    } else {
-      const nextRange = applyDraftBoundary('end', placeEnd(nextEnd))
-      nextStart = nextRange.start
-      nextEnd = nextRange.end
-    }
-
-    commitRangeAfterInteraction(nextStart, nextEnd)
-  }
+    : null
+  const error = typedTime && 'error' in typedTime ? typedTime.error : null
 
   const handleCopy = async () => {
-    const copied =
-      buildSegmentFromFormValues(segment, formValues, runtimeSeconds) ?? segment
     try {
       await navigator.clipboard.writeText(
-        segmentsToIntroSkipperClipboardText([copied]),
+        segmentsToIntroSkipperClipboardText([segment]),
       )
       showNotification({
         type: 'positive',
@@ -651,397 +604,144 @@ export function SegmentSlider({
     }
   }
 
-  const handleDelete = () => onDelete(index)
-  const handleSeekStart = () => onPlayerTimestamp(localStart)
-  const handleSeekEnd = () => onPlayerTimestamp(localEnd)
+  const type = segment.type ?? 'Unknown'
+  const typeLabel = t(`segmentType.${type}`, type)
+  const color = getSegmentCssVar(type)
 
-  const handleSetStartToZero = () => {
-    const nextStart = placeStart(0)
-    const nextRange = applyDraftBoundary('start', nextStart, true)
-    commitSegmentUpdate(nextRange.start, nextRange.end)
-    hasLocalRangeDirtyRef.current = false
+  const percent = (seconds: number) =>
+    isRuntimeKnown ? (seconds / runtimeSeconds) * 100 : 0
+  const startPercent = percent(range.start)
+  const endPercent = isRuntimeKnown ? percent(range.end) : 100
+  const toMiddle = (endPercent - startPercent) / 2
+
+  const handleProps = {
+    typeLabel,
+    color,
+    step: frameStep(frameStepSeconds) ?? MIN_SEGMENT_GAP,
+    onPointerDown: edits.startDrag,
+    onKeyDown: edits.nudge,
+    onBlur: edits.settle,
   }
 
-  const handleSetEndToDuration = () => {
-    if (!Number.isFinite(runtimeSeconds) || runtimeSeconds <= 0) return
-    const nextEnd = placeEnd(runtimeSeconds)
-    const nextRange = applyDraftBoundary('end', nextEnd, true)
-    commitSegmentUpdate(nextRange.start, nextRange.end)
-    hasLocalRangeDirtyRef.current = false
+  const fieldProps = {
+    onType: edits.type,
+    onTyped: edits.endTyping,
+    hasPlayer: getPlayerTime !== undefined,
+    onSetFromPlayer: edits.setFromPlayer,
+    onSeek: edits.seekTo,
+    onMoveToLimit: edits.moveToLimit,
   }
+  const fieldText = (boundary: Boundary) =>
+    typed?.boundary === boundary ? typed.text : formatTime(range[boundary])
 
-  const handleSetStartFromPlayer = () => {
-    const currentTime = getPlayerTime?.()
-    if (currentTime === undefined) return
-    const nextStart = placeStart(currentTime)
-    const nextRange = applyDraftBoundary('start', nextStart, true)
-    commitSegmentUpdate(nextRange.start, nextRange.end)
-    hasLocalRangeDirtyRef.current = false
-  }
-  const handleSetEndFromPlayer = () => {
-    const currentTime = getPlayerTime?.()
-    if (currentTime === undefined) return
-    const nextEnd = placeEnd(currentTime)
-    const nextRange = applyDraftBoundary('end', nextEnd, true)
-    commitSegmentUpdate(nextRange.start, nextRange.end)
-    hasLocalRangeDirtyRef.current = false
-  }
-
-  const handleHandleBlur = (type: 'start' | 'end') => {
-    if (type === 'start') {
-      const nextRange = applyDraftBoundary(
-        'start',
-        placeStart(stableRangeRef.current.start),
-      )
-      commitRangeAfterInteraction(nextRange.start, nextRange.end)
-      return
-    }
-
-    const nextRange = applyDraftBoundary(
-      'end',
-      placeEnd(stableRangeRef.current.end),
-    )
-    commitRangeAfterInteraction(nextRange.start, nextRange.end)
-  }
-
-  const handleStartKeyDown = (e: React.KeyboardEvent) => {
-    const result = handleStartHandleKeyboard(
-      e.key,
-      e.shiftKey,
-      stableRangeRef.current.start,
-      stableRangeRef.current.end,
-      MIN_SEGMENT_GAP,
-    )
-    if (result.handled) {
-      e.preventDefault()
-      const nextStart = placeStart(result.newValue)
-      applyDraftBoundary('start', nextStart, true)
-    }
-  }
-
-  const handleEndKeyDown = (e: React.KeyboardEvent) => {
-    const result = handleEndHandleKeyboard(
-      e.key,
-      e.shiftKey,
-      stableRangeRef.current.start,
-      stableRangeRef.current.end,
-      maxEnd,
-      MIN_SEGMENT_GAP,
-    )
-    // End has nowhere to go while the runtime is unknown.
-    if (result.handled && Number.isFinite(result.newValue)) {
-      e.preventDefault()
-      const nextEnd = placeEnd(result.newValue)
-      applyDraftBoundary('end', nextEnd, true)
-    }
-  }
-
-  const containerClassName = cn(
-    'group relative rounded-2xl border bg-card p-4 transition-[box-shadow,background-color,border-color] duration-200',
-    isActive
-      ? 'border-primary/60 bg-primary/5 shadow-lg shadow-primary/10'
-      : 'border-border/50 hover:border-primary/30',
-  )
-
-  const segmentRangeStyle = {
-    left: `${startPercent}%`,
-    width: `${widthPercent}%`,
-    backgroundColor: segmentCssVar,
-    opacity: 0.7,
-  }
-
-  const startHandlePositionStyle = {
-    left: `${startPercent}%`,
-  }
-
-  const endHandlePositionStyle = {
-    left: `${endPercent}%`,
-  }
-
-  const handleVisualStyle = {
-    backgroundColor: segmentCssVar,
-  }
-
-  const handleSetActiveClick = () => onSetActive(index)
-
-  const typeLabel = t(`segmentType.${formValues.type}`, formValues.type)
+  const setActive = () => onSetActive(index)
 
   return (
-    <div
-      className={containerClassName}
-      onPointerDownCapture={handleSetActiveClick}
-      onFocusCapture={handleSetActiveClick}
-    >
-      <SegmentSliderHeader
-        chipClassName={chipClassName}
-        typeLabel={typeLabel}
-        localStart={localStart}
-        localEnd={localEnd}
-        onCopy={() => void handleCopy()}
-        onCopyAllAsJson={onCopyAllAsJson}
-        onEdit={onEdit && (() => onEdit(index))}
-        onDelete={handleDelete}
-        onChangeType={
-          onChangeType &&
-          ((type: MediaSegmentType) => onChangeType(index, type))
-        }
-      />
-
-      {/* Slider track - with proper overflow handling */}
-      <fieldset
-        ref={sliderRef}
-        className="relative h-11 min-w-0 border-0 bg-muted/50 rounded-lg cursor-pointer mbe-4 touch-none overflow-visible"
-        style={{ paddingInline: `${HANDLE_WIDTH / 2}px` }}
-        aria-label={t('segment.sliderGroup', { type: segment.type })}
-        aria-describedby={`segment-${segment.id}-description`}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
+    <div className="@container">
+      <div
+        className={cn(
+          'group flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border bg-card p-3 @5xl:gap-y-2 transition-[box-shadow,background-color,border-color] duration-200 sm:px-4',
+          isActive
+            ? 'border-primary/60 bg-primary/5 shadow-lg shadow-primary/10'
+            : 'border-border/50 hover:border-primary/30',
+        )}
+        onPointerDownCapture={setActive}
+        onFocusCapture={setActive}
       >
-        <span id={`segment-${segment.id}-description`} className="sr-only">
-          {t('segment.sliderDescription', {
-            type: segment.type,
-            start: formatTime(localStart),
-            end: formatTime(localEnd),
-            duration: formatTime(duration),
-          })}
-        </span>
-
-        {/* Inner track container for proper handle positioning */}
-        <div className="relative h-full w-full">
-          {/* Segment range visualization */}
-          <div
-            className="absolute inset-y-1 rounded-md transition-[background-color,opacity] duration-75 motion-safe:transition-[left,width,background-color,opacity]"
-            style={segmentRangeStyle}
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-3">
+          <SegmentTypeChip
+            type={type}
+            onSelect={
+              onChangeType && ((nextType) => onChangeType(index, nextType))
+            }
           />
-
-          {/* Start handle */}
           <span
-            className="segment-handle-hit-area absolute inset-bs-1/2 z-10"
-            style={startHandlePositionStyle}
+            className="shrink-0 text-sm font-medium tabular-nums"
+            title={t('segment.duration', 'Duration')}
           >
-            <input
-              type="range"
-              className="segment-handle absolute inset-0 cursor-ew-resize appearance-none border-0 bg-transparent p-0"
-              aria-label={t('segment.startHandle', { type: segment.type })}
-              aria-valuetext={formatTime(localStart)}
-              min={0}
-              max={localEnd - MIN_SEGMENT_GAP}
-              step={inputStep}
-              value={localStart}
-              readOnly
-              onPointerDown={handleStartPointerDown}
-              onKeyDown={handleStartKeyDown}
-              onBlur={() => handleHandleBlur('start')}
-            />
-            <span
-              aria-hidden="true"
-              className="segment-handle-visual pointer-events-none absolute inset-0 mx-auto w-3.5 rounded-xs"
-              style={handleVisualStyle}
-            />
-          </span>
-
-          {/* End handle */}
-          <span
-            className="segment-handle-hit-area absolute inset-bs-1/2 z-10"
-            style={endHandlePositionStyle}
-          >
-            <input
-              type="range"
-              className="segment-handle absolute inset-0 cursor-ew-resize appearance-none border-0 bg-transparent p-0"
-              aria-label={t('segment.endHandle', { type: segment.type })}
-              aria-valuetext={formatTime(localEnd)}
-              min={localStart + MIN_SEGMENT_GAP}
-              max={runtimeSeconds}
-              step={inputStep}
-              value={localEnd}
-              readOnly
-              onPointerDown={handleEndPointerDown}
-              onKeyDown={handleEndKeyDown}
-              onBlur={() => handleHandleBlur('end')}
-            />
-            <span
-              aria-hidden="true"
-              className="segment-handle-visual pointer-events-none absolute inset-0 mx-auto w-3.5 rounded-xs"
-              style={handleVisualStyle}
-            />
-          </span>
-        </div>
-      </fieldset>
-
-      {/* Time inputs row */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-6">
-        {/* Start time */}
-        <div className="flex items-start sm:items-center gap-2 flex-1 min-w-0">
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            onClick={handleSeekStart}
-            aria-label={t('accessibility.seekToStart')}
-            title={t('accessibility.seekToStart')}
-            className="shrink-0"
-          >
-            <Play className="size-4" aria-hidden="true" />
-          </Button>
-          {getPlayerTime && (
-            <Button
-              variant="ghost-muted"
-              size="icon-sm"
-              onClick={handleSetStartFromPlayer}
-              aria-label={t('editor.setStartTime', 'Set start from player')}
-              title={`${t('editor.setStartTime', 'Set start from player')} (E)`}
-              className="shrink-0"
-            >
-              <Crosshair className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            onClick={handleSetStartToZero}
-            aria-label={t(
-              'editor.setStartToBeginning',
-              'Set start to beginning',
-            )}
-            title={t('editor.setStartToBeginning', 'Set start to beginning')}
-            className="shrink-0"
-          >
-            <SkipBack className="size-4" aria-hidden="true" />
-          </Button>
-          <label
-            htmlFor={`segment-${segment.id}-start`}
-            className="text-sm text-muted-foreground whitespace-nowrap shrink-0 sm:self-center leading-8"
-          >
-            {t('segment.start')}:
-          </label>
-          <div className="flex flex-col flex-1 min-w-0 sm:flex-none sm:w-28">
-            <form.Field name="startText">
-              {(field) => (
-                <Input
-                  id={`segment-${segment.id}-start`}
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={String(field.state.value)}
-                  onFocus={() => {
-                    activeInputRef.current = 'start'
-                    hasLocalRangeDirtyRef.current = false
-                  }}
-                  onChange={(e) => handleInputChange('start', e.target.value)}
-                  onBlur={() => {
-                    field.handleBlur()
-                    handleInputBlur('start')
-                  }}
-                  className="w-full h-8 font-mono"
-                  aria-describedby={`segment-${segment.id}-start-formatted`}
-                />
-              )}
-            </form.Field>
-            <span
-              className="sm:hidden mbs-1 text-xs text-muted-foreground tabular-nums"
-              aria-hidden="true"
-            >
-              {formatTime(localStart)}
-            </span>
-          </div>
-          <span
-            id={`segment-${segment.id}-start-formatted`}
-            className="text-xs text-muted-foreground shrink-0 hidden sm:inline tabular-nums"
-          >
-            {formatTime(localStart)}
+            {formatReadableTime(range.end - range.start)}
           </span>
         </div>
 
-        {/* End time */}
-        <div className="flex items-start sm:items-center gap-2 flex-1 min-w-0">
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            onClick={handleSeekEnd}
-            aria-label={t('accessibility.seekToEnd')}
-            title={t('accessibility.seekToEnd')}
-            className="shrink-0"
-          >
-            <Play className="size-4" aria-hidden="true" />
-          </Button>
-          {getPlayerTime && (
-            <Button
-              variant="ghost-muted"
-              size="icon-sm"
-              onClick={handleSetEndFromPlayer}
-              aria-label={t('editor.setEndTime', 'Set end from player')}
-              title={`${t('editor.setEndTime', 'Set end from player')} (F)`}
-              className="shrink-0"
-            >
-              <Crosshair className="size-4" aria-hidden="true" />
-            </Button>
-          )}
-          <Button
-            variant="ghost-muted"
-            size="icon-sm"
-            onClick={handleSetEndToDuration}
-            disabled={!Number.isFinite(runtimeSeconds) || runtimeSeconds <= 0}
-            aria-label={t('editor.setEndToDuration', 'Set end to duration')}
-            title={t('editor.setEndToDuration', 'Set end to duration')}
-            className="shrink-0"
-          >
-            <SkipForward className="size-4" aria-hidden="true" />
-          </Button>
-          <label
-            htmlFor={`segment-${segment.id}-end`}
-            className="text-sm text-muted-foreground whitespace-nowrap shrink-0 sm:self-center leading-8"
-          >
-            {t('segment.end')}:
-          </label>
-          <div className="flex flex-col flex-1 min-w-0 sm:flex-none sm:w-28">
-            <form.Field name="endText">
-              {(field) => (
-                <Input
-                  id={`segment-${segment.id}-end`}
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={String(field.state.value)}
-                  onFocus={() => {
-                    activeInputRef.current = 'end'
-                    hasLocalRangeDirtyRef.current = false
-                  }}
-                  onChange={(e) => handleInputChange('end', e.target.value)}
-                  onBlur={() => {
-                    field.handleBlur()
-                    handleInputBlur('end')
-                  }}
-                  className="w-full h-8 font-mono"
-                  aria-describedby={`segment-${segment.id}-end-formatted`}
-                />
-              )}
-            </form.Field>
-            <span
-              className="sm:hidden mbs-1 text-xs text-muted-foreground tabular-nums"
-              aria-hidden="true"
-            >
-              {formatTime(localEnd)}
-            </span>
-          </div>
-          <span
-            id={`segment-${segment.id}-end-formatted`}
-            className="text-xs text-muted-foreground shrink-0 hidden sm:inline tabular-nums"
-          >
-            {formatTime(localEnd)}
-          </span>
-        </div>
-      </div>
+        <BoundaryField
+          {...fieldProps}
+          id={`segment-${segment.id}-start`}
+          boundary="start"
+          text={fieldText('start')}
+          isInvalid={typed?.boundary === 'start' && error !== null}
+          isLimitKnown
+        />
+        <BoundaryField
+          {...fieldProps}
+          id={`segment-${segment.id}-end`}
+          boundary="end"
+          text={fieldText('end')}
+          isInvalid={typed?.boundary === 'end' && error !== null}
+          isLimitKnown={isRuntimeKnown}
+        />
 
-      {/* Validation error */}
-      {!validation.valid && (
-        <p
-          className="text-sm text-destructive mbs-3 flex items-center gap-2"
-          role="alert"
+        <SegmentActions
+          onCopy={() => void handleCopy()}
+          onCopyAllAsJson={onCopyAllAsJson}
+          onDelete={() => onDelete(index)}
+        />
+
+        <fieldset
+          className="order-3 h-10 min-w-0 basis-full touch-none rounded-lg border-0 bg-muted/50 px-3.5 @5xl:h-9 @5xl:order-5"
+          aria-label={t('segment.sliderGroup', { type: typeLabel })}
+          aria-describedby={`segment-${segment.id}-description`}
+          onPointerDown={edits.seekOnTrack}
+          onPointerMove={edits.dragTo}
+          onPointerUp={edits.endDrag}
+          onPointerCancel={edits.endDrag}
         >
-          <span className="size-1.5 rounded-full bg-destructive" />
-          {t(validation.error)}
-        </p>
-      )}
+          <span id={`segment-${segment.id}-description`} className="sr-only">
+            {t('segment.sliderDescription', {
+              type: typeLabel,
+              start: formatTime(range.start),
+              end: formatTime(range.end),
+              duration: formatTime(range.end - range.start),
+            })}
+          </span>
+          <div ref={trackRef} className="@container relative h-full">
+            <div
+              className="absolute inset-y-1 opacity-70"
+              style={{
+                left: `${startPercent}%`,
+                width: `${endPercent - startPercent}%`,
+                backgroundColor: color,
+              }}
+            />
+            <BoundaryHandle
+              {...handleProps}
+              boundary="start"
+              seconds={range.start}
+              min={0}
+              max={range.end - MIN_SEGMENT_GAP}
+              position={startPercent}
+              toMiddle={toMiddle}
+            />
+            <BoundaryHandle
+              {...handleProps}
+              boundary="end"
+              seconds={range.end}
+              min={range.start + MIN_SEGMENT_GAP}
+              max={runtimeSeconds}
+              position={endPercent}
+              toMiddle={toMiddle}
+            />
+          </div>
+        </fieldset>
+
+        {error !== null && (
+          <p
+            className="order-last basis-full text-sm text-destructive"
+            role="alert"
+          >
+            {t(error)}
+          </p>
+        )}
+      </div>
     </div>
   )
 }

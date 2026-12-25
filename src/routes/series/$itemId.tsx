@@ -9,7 +9,8 @@ import { resolveSelectedSeasonId } from '@/lib/series-utils'
 import { getBestImageUrl } from '@/services/video/api'
 import { getSeedColor } from '@/hooks/use-artwork-color'
 import { selectMonochrome, useAppStore } from '@/stores/app-store'
-import { SeriesPage, SeriesSkeleton } from '@/components/routes/SeriesItemRoute'
+import { SeriesPage } from '@/components/routes/SeriesItemRoute'
+import { SeriesSkeleton } from '@/components/routes/SeriesSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
 import {
   assertItemFound,
@@ -92,7 +93,6 @@ export const Route = createFileRoute('/series/$itemId')({
         queryClient.ensureQueryData(
           seriesQueryOptions.seasons(identity, itemId),
         ),
-        import('@/components/views/SeriesView'),
       ])
       assertItemFound(series, abortController.signal)
 

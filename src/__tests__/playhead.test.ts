@@ -17,6 +17,7 @@ import {
   FakeHls,
   failMedia,
   latestHls,
+  setPaused,
   settle,
 } from './helpers/playback-fakes'
 
@@ -55,6 +56,7 @@ function createPlayhead(segments: Array<Segment> = []) {
 }
 
 function playTo(video: HTMLVideoElement, seconds: number) {
+  setPaused(video, false)
   video.currentTime = seconds
   video.dispatchEvent(new Event('timeupdate'))
 }
@@ -245,6 +247,37 @@ describe('Playhead position', () => {
   })
 })
 
+describe('Playhead preview', () => {
+  const setSeeking = (video: HTMLVideoElement, seeking: boolean) =>
+    Object.defineProperty(video, 'seeking', {
+      configurable: true,
+      value: seeking,
+    })
+
+  it('shows the newest position once the running seek ends', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    expect(video.currentTime).toBeCloseTo(5, 2)
+
+    setSeeking(video, true)
+    playhead.preview(6)
+    playhead.preview(7)
+    expect(video.currentTime).toBeCloseTo(5, 2)
+
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('seeked'))
+    expect(video.currentTime).toBeCloseTo(7, 2)
+  })
+
+  it('leaves a playing video alone', () => {
+    const { video, playhead } = createPlayhead()
+    playTo(video, 3)
+    playhead.preview(5)
+    expect(video.currentTime).toBe(3)
+  })
+})
+
 describe('Playhead segment skip', () => {
   it('offers the entered segment in button mode until it is skipped', () => {
     const { video, playhead } = createPlayhead([intro])
@@ -262,6 +295,19 @@ describe('Playhead segment skip', () => {
     playhead.skipSegment(intro)
     expect(video.currentTime).toBeCloseTo(20, 2)
     expect(playhead.getSkipOffer()).toBeNull()
+  })
+
+  it('neither skips nor offers while the paused video is moved into a segment', () => {
+    for (const segmentSkipMode of ['skip', 'button'] as const) {
+      useAppStore.setState({ segmentSkipMode })
+      const { video, playhead } = createPlayhead([intro])
+      setPaused(video, true)
+      video.currentTime = 12
+      video.dispatchEvent(new Event('timeupdate'))
+
+      expect(video.currentTime).toBe(12)
+      expect(playhead.getSkipOffer()).toBeNull()
+    }
   })
 
   it('withdraws the offer when playback leaves the segment', () => {

@@ -1,11 +1,11 @@
 /**
  * Artwork seed color extraction.
  * Downscales item artwork and quantizes it (see quantizeSeed in
- * m3-dynamic-theme) to a single seed color. The seed feeds the M3 dynamic
- * scheme in DynamicThemeScope; all role colors derive from it there.
+ * m3-dynamic-theme) to a single seed color, from which useArtworkTheme
+ * derives every theme token.
  */
 
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 
 import type * as M3Theme from '@/lib/m3-dynamic-theme'
 import type { Theme } from '@/stores/app-store'
@@ -232,8 +232,25 @@ export function useArtworkColor(
   return cachedSeed
 }
 
-/** Kept for callers that need the resolved light/dark theme reactively. */
-export function useResolvedTheme(): ResolvedTheme {
-  const theme = useAppStore(selectTheme)
-  return resolveTheme(theme)
+/**
+ * Themes the whole page with the Material 3 scheme of the given artwork while
+ * mounted, by setting the theme tokens on <html>, where menus and dialogs
+ * portalled to <body> inherit them too. The base theme shows until the seed
+ * color is known, without artwork and in monochrome mode.
+ */
+export function useArtworkTheme(imageUrl: string | undefined): void {
+  const seedColor = useArtworkColor(imageUrl ?? null)
+  const isDark = resolveTheme(useAppStore(selectTheme)) === 'dark'
+  const vars = seedColor ? getDynamicThemeVars(seedColor, isDark) : null
+
+  useLayoutEffect(() => {
+    if (!vars) return
+    const { style } = document.documentElement
+    for (const [name, value] of Object.entries(vars)) {
+      style.setProperty(name, value)
+    }
+    return () => {
+      for (const name of Object.keys(vars)) style.removeProperty(name)
+    }
+  }, [vars])
 }

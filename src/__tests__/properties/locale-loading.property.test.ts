@@ -41,8 +41,6 @@ const sampleTranslationKeys = [
   'login.http_warning.title',
   'segment.start',
   'segment.end',
-  'yes',
-  'no',
   'close',
   'back',
   'common.home',

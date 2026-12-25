@@ -10,7 +10,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, Home, Search, Settings } from 'lucide-react'
+import { ArrowLeft, Home, Search, Settings } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -23,8 +23,7 @@ import { TitleMenuTrigger } from '@/components/header/TitleMenuTrigger'
 import { useSessionStore } from '@/stores/session-store'
 import { useCollections, useItem } from '@/services/items/queries'
 import { getBestImageUrl } from '@/services/video/api'
-import { useArtworkColor } from '@/hooks/use-artwork-color'
-import { DynamicThemeScope } from '@/components/ui/dynamic-theme-scope'
+import { useArtworkTheme } from '@/hooks/use-artwork-color'
 import { formatEpisodeLabel } from '@/lib/header-utils'
 import { getSeriesNavigationRoute } from '@/lib/navigation-utils'
 import { cn } from '@/lib/utils'
@@ -152,7 +151,7 @@ function DetailHeaderContent({
         className="size-11"
         aria-label={t('navigation.back', 'Go back')}
       >
-        <ChevronLeft className="size-5" aria-hidden />
+        <ArrowLeft className="size-5" aria-hidden />
       </Button>
       {isPlayerPage && isEpisode && currentItem ? (
         <>
@@ -189,20 +188,18 @@ function HeaderActions({
 
   return (
     <div className="flex items-center gap-2 shrink-0">
-      {selectedCollection && (
-        <Button
-          variant="subtle"
-          size="icon"
-          onClick={onOpenSearch}
-          onPointerEnter={preloadCommandPalette}
-          onFocus={preloadCommandPalette}
-          className="size-11"
-          aria-label={t('search.open', 'Open search')}
-          title={`${t('search.open', 'Open search')} (${MOD_K_DISPLAY})`}
-        >
-          <Search className="size-5" aria-hidden />
-        </Button>
-      )}
+      <Button
+        variant="subtle"
+        size="icon"
+        onClick={onOpenSearch}
+        onPointerEnter={preloadCommandPalette}
+        onFocus={preloadCommandPalette}
+        className="size-11"
+        aria-label={t('search.open', 'Open search')}
+        title={`${t('search.open', 'Open search')} (${MOD_K_DISPLAY})`}
+      >
+        <Search className="size-5" aria-hidden />
+      </Button>
       {isDetailPage && (
         <Link
           to="/"
@@ -212,7 +209,8 @@ function HeaderActions({
           data-interactive-transition="true"
           className={cn(
             buttonVariants({ variant: 'subtle', size: 'icon' }),
-            'size-11',
+            // On a phone the back button leads here and the title needs the room.
+            'size-11 max-sm:hidden',
           )}
           aria-label={t('navigation.home', 'Go to library')}
         >
@@ -277,12 +275,7 @@ export default function Header() {
   })
   const currentItem = queriedItem ?? undefined
 
-  // Same artwork URL as the detail routes, so the header shares the cached
-  // seed and renders the same M3 dynamic scheme as the page below it.
-  const imageUrl = currentItem ? getBestImageUrl(currentItem, 300) : null
-  const seedColor = useArtworkColor(imageUrl || null, {
-    enabled: !!imageUrl,
-  })
+  useArtworkTheme(currentItem ? getBestImageUrl(currentItem, 300) : undefined)
 
   const detailInfo = getHeaderDetailInfo(currentItem)
 
@@ -324,45 +317,40 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky inset-bs-0 z-40">
-        <DynamicThemeScope
-          seedColor={seedColor}
-          className="border-be border-border/40"
+      <header className="sticky inset-bs-0 z-40 border-be border-border/40 bg-background">
+        <nav
+          className="px-fluid-md py-4"
+          aria-label={t('accessibility.navigation', 'Main navigation')}
         >
-          <nav
-            className="px-fluid-md py-4"
-            aria-label={t('accessibility.navigation', 'Main navigation')}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                {isDetailPage ? (
-                  <DetailHeaderContent
-                    {...detailInfo}
-                    currentItem={currentItem}
-                    isPlayerPage={isPlayerPage}
-                    onBack={handleBack}
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              {isDetailPage ? (
+                <DetailHeaderContent
+                  {...detailInfo}
+                  currentItem={currentItem}
+                  isPlayerPage={isPlayerPage}
+                  onBack={handleBack}
+                />
+              ) : (
+                collections &&
+                collections.length > 0 && (
+                  <CollectionSelector
+                    collections={collections}
+                    selectedId={selectedCollection ?? null}
+                    onSelect={handleCollectionSelect}
                   />
-                ) : (
-                  collections &&
-                  collections.length > 0 && (
-                    <CollectionSelector
-                      collections={collections}
-                      selectedId={selectedCollection ?? null}
-                      onSelect={handleCollectionSelect}
-                    />
-                  )
-                )}
-              </div>
-
-              <HeaderActions
-                selectedCollection={selectedCollection}
-                isDetailPage={isDetailPage}
-                onOpenSearch={openCommandPalette}
-                onOpenSettings={handleSettingsClick}
-              />
+                )
+              )}
             </div>
-          </nav>
-        </DynamicThemeScope>
+
+            <HeaderActions
+              selectedCollection={selectedCollection}
+              isDetailPage={isDetailPage}
+              onOpenSearch={openCommandPalette}
+              onOpenSettings={handleSettingsClick}
+            />
+          </div>
+        </nav>
       </header>
 
       {commandPaletteMounted ? (

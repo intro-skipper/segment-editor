@@ -11,6 +11,7 @@ export const PLAYER_HOTKEYS = {
   skipForward: 'D',
   stepFrameBackward: ',',
   stepFrameForward: '.',
+  createSegment: 'N',
   pushStartTimestamp: 'E',
   pushEndTimestamp: 'F',
   toggleMute: 'M',
@@ -30,7 +31,7 @@ export const EPISODE_HOTKEYS = {
 export const SHORTCUTS_DIALOG_HOTKEY = '?'
 
 /** The shortcuts dialog's content, grouped by task: a superset of PLAYER_HOTKEYS.
- *  Includes shortcuts registered in PlayerEditor (Mod+S, [, ]),
+ *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+Z, [, ]),
  *  EPISODE_HOTKEYS and SHORTCUTS_DIALOG_HOTKEY. */
 export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
   {
@@ -73,6 +74,10 @@ export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
     labelKey: 'shortcuts.groupSegments',
     shortcuts: [
       {
+        labelKey: 'editor.newSegment',
+        hotkeys: [PLAYER_HOTKEYS.createSegment],
+      },
+      {
         labelKey: 'shortcuts.setStartTime',
         hotkeys: [PLAYER_HOTKEYS.pushStartTimestamp],
       },
@@ -82,6 +87,7 @@ export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
       },
       { labelKey: 'shortcuts.prevSegment', hotkeys: ['['] },
       { labelKey: 'shortcuts.nextSegment', hotkeys: [']'] },
+      { labelKey: 'shortcuts.undo', hotkeys: ['Mod+Z'] },
       { labelKey: 'shortcuts.saveAll', hotkeys: ['Mod+S'] },
     ],
   },

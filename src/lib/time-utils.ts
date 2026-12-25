@@ -84,23 +84,15 @@ export function secondsToTicks(seconds: number | null | undefined): number {
  * @returns Formatted time string
  */
 export function formatTime(timeInSeconds: number): string {
-  const time = clampToTimeRange(timeInSeconds)
+  const totalMs = Math.round(clampToTimeRange(timeInSeconds) * 1000)
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
 
-  const hours = Math.floor(time / 3600)
-  const minutes = Math.floor((time % 3600) / 60)
-  const seconds = Math.floor(time % 60)
-  const milliseconds = Math.round((time % 1) * 1000)
+  const hours = Math.floor(totalMs / 3_600_000)
+  const minutes = Math.floor(totalMs / 60_000) % 60
+  const seconds = Math.floor(totalMs / 1000) % 60
+  const clock = `${pad(minutes)}:${pad(seconds)}.${pad(totalMs % 1000, 3)}`
 
-  const mm = minutes.toString().padStart(2, '0')
-  const ss = seconds.toString().padStart(2, '0')
-  const ms = milliseconds.toString().padStart(3, '0')
-
-  if (hours > 0) {
-    const hh = hours.toString().padStart(2, '0')
-    return `${hh}:${mm}:${ss}.${ms}`
-  }
-
-  return `${mm}:${ss}.${ms}`
+  return hours > 0 ? `${pad(hours)}:${clock}` : clock
 }
 
 /**

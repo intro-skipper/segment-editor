@@ -60,11 +60,16 @@ interface Draft {
    * 'reread' after a failed save: the server may hold part of that save.
    */
   base: SegmentSnapshot | 'reread'
+  /** The segment being typed in or nudged; its edits undo as one step. */
+  inProgressId: string | null
+  /** The draft before the last step; null at the first and after a save. */
+  undoTo: Draft | null
 }
 
 interface Edit {
   segments: Array<Segment>
   activeIndex: number
+  inProgressId?: string | null
 }
 
 interface SaveInput {
@@ -80,6 +85,8 @@ const emptyDraft = (itemId: string): Draft => ({
   segments: null,
   activeIndex: 0,
   base: UNREAD_SNAPSHOT,
+  inProgressId: null,
+  undoTo: null,
 })
 
 /** Insertion point after every segment that starts earlier, or ends no later at the same start. */
@@ -138,9 +145,8 @@ const INPUT_PRECISION_SECONDS = 0.0005
 
 /**
  * `next` with the boundaries that moved away from `from` placed under the
- * rules. A boundary the edit left alone keeps its exact old value, so saving
- * the edit dialog unchanged or changing only the type keeps what the server
- * holds.
+ * rules. A boundary the edit left alone keeps its exact old value, so changing
+ * only the type or the other boundary keeps what the server holds.
  */
 function placeMoved(
   from: SegmentRange,
@@ -270,13 +276,26 @@ export function useSegmentEditSession(
       const next = apply({
         segments: previous.segments ?? serverSegments,
         activeIndex: previous.activeIndex,
+        inProgressId: previous.inProgressId,
       })
       if (next === null) return previous
       const base =
         previous.segments === null
           ? (snapshot ?? UNREAD_SNAPSHOT)
           : previous.base
-      return { ...previous, ...next, base }
+      const { segments: edited, activeIndex, inProgressId = null } = next
+      // A step runs from the first edit in progress to the one that ends it.
+      const continuesStep =
+        previous.inProgressId !== null &&
+        edited[activeIndex]?.id === previous.inProgressId
+      return {
+        itemId: previous.itemId,
+        segments: edited,
+        activeIndex,
+        base,
+        inProgressId,
+        undoTo: continuesStep ? previous.undoTo : previous,
+      }
     })
   }
 
@@ -288,18 +307,42 @@ export function useSegmentEditSession(
     edit(({ segments: current }) => insertSorted(current, segment))
   }
 
-  const update = (target: SegmentTarget, patch: SegmentPatch): void => {
-    edit(({ segments: current, activeIndex }) => {
+  /**
+   * `patch` is the changed fields, or derives them from the segment. An edit
+   * `inProgress`, one that typing or a held arrow key will follow up, keeps the
+   * segment's place in the list, so its focused control does not move.
+   */
+  const update = (
+    target: SegmentTarget,
+    patch: SegmentPatch | ((segment: Segment) => SegmentPatch),
+    { inProgress = false }: { inProgress?: boolean } = {},
+  ): void => {
+    edit(({ segments: current, activeIndex, inProgressId }) => {
       const index = resolveIndex(current, activeIndex, target)
       const segment = elementAt(current, index)
       if (segment === undefined) return null
-      const patched = { ...segment, ...patch }
+      const patched = {
+        ...segment,
+        ...(typeof patch === 'function' ? patch(segment) : patch),
+      }
       const updated = withRange(
         patched,
         placeMoved(rangeOf(segment), rangeOf(patched), rules),
       )
-      if (isSameSegmentSet([segment], [updated])) return null
-      return insertSorted(current.toSpliced(index, 1), updated)
+      const isUnchanged = isSameSegment(segment, updated)
+      if (inProgress) {
+        return isUnchanged
+          ? null
+          : {
+              segments: current.with(index, updated),
+              activeIndex: index,
+              inProgressId: segment.id,
+            }
+      }
+      const placed = insertSorted(current.toSpliced(index, 1), updated)
+      const changesNothing =
+        isUnchanged && placed.activeIndex === index && !inProgressId
+      return changesNothing ? null : placed
     })
   }
 
@@ -384,13 +427,22 @@ export function useSegmentEditSession(
     setDraft((previous) => {
       if (previous.itemId !== itemId) return previous
       return previous.segments === saving
-        ? { ...previous, segments: null }
-        : { ...previous, base: saved }
+        ? { ...previous, segments: null, undoTo: null }
+        : { ...previous, base: saved, undoTo: null }
     })
   }
 
   const discard = (): void => {
-    setDraft(emptyDraft(itemId))
+    setDraft((previous) => ({ ...emptyDraft(itemId), undoTo: previous }))
+  }
+
+  /** Takes back the last edit, removal, import or discard since the last save. */
+  const undo = (): void => {
+    setDraft((previous) => {
+      const { undoTo, segments: current, base } = previous
+      if (undoTo === null) return previous
+      return current === null ? undoTo : { ...undoTo, base }
+    })
   }
 
   return {
@@ -407,5 +459,6 @@ export function useSegmentEditSession(
     step,
     save,
     discard,
+    undo,
   }
 }

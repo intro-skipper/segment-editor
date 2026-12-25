@@ -25,7 +25,7 @@ export function EditorActionBar({
   const { t } = useTranslation()
 
   return (
-    <div className="sticky inset-be-0 z-20 bg-background border-bs border-border/40 pbe-safe">
+    <div className="sticky inset-be-0 z-20 -mx-px bg-background px-px border-bs border-border/40 pbe-safe">
       <div
         className="flex items-center justify-between gap-3 py-3"
         role="toolbar"
@@ -42,7 +42,7 @@ export function EditorActionBar({
                 className="size-2 rounded-full bg-warning shrink-0"
                 aria-hidden="true"
               />
-              <span className="truncate">
+              <span className="line-clamp-2">
                 {isSaving
                   ? t('editor.saving', 'Saving…')
                   : t('editor.unsavedChanges', 'Unsaved changes')}
@@ -77,7 +77,9 @@ export function EditorActionBar({
             aria-label={t('editor.paste', 'Paste segment from clipboard')}
           >
             <ClipboardPaste className="size-4" aria-hidden="true" />
-            {t('editor.paste', 'Paste')}
+            <span className={isDirty ? 'max-sm:hidden' : undefined}>
+              {t('editor.paste', 'Paste')}
+            </span>
           </Button>
           <Button
             onClick={onSave}

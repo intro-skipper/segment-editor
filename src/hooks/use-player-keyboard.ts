@@ -1,4 +1,6 @@
+import { useEffect, useEffectEvent, useRef } from 'react'
 import { useHotkey } from '@tanstack/react-hotkeys'
+import { useIsPageShown } from '@/hooks/use-is-page-shown'
 import type { TimestampUpdate } from '@/types/segment'
 import { PLAYER_HOTKEYS } from '@/lib/player-shortcuts'
 import { usePlaybackEngine } from '@/components/player/playback-context'
@@ -31,6 +33,7 @@ export function usePlayerKeyboard({
 
   // Single keys ignore inputs and prevent the default by default.
   useHotkey(PLAYER_HOTKEYS.togglePlay, engine.togglePlay)
+  useSpaceAfterClick(engine.togglePlay)
   useHotkey(PLAYER_HOTKEYS.cycleSkipTimeUp, () => onCycleSkipTime(1))
   useHotkey(PLAYER_HOTKEYS.cycleSkipTimeDown, () => onCycleSkipTime(-1))
   useHotkey(PLAYER_HOTKEYS.skipBackward, () => playhead.skip(-1, skipTimeIndex))
@@ -44,4 +47,43 @@ export function usePlayerKeyboard({
   useHotkey(PLAYER_HOTKEYS.toggleSubtitles, engine.tracks.toggleSubtitles)
   useHotkey(PLAYER_HOTKEYS.increaseSpeed, () => engine.cycleSpeed(1))
   useHotkey(PLAYER_HOTKEYS.decreaseSpeed, () => engine.cycleSpeed(-1))
+}
+
+/**
+ * Lets Space play after a button was clicked. The click leaves focus on the
+ * button, where Space would press it again; reached by keyboard, it still does.
+ */
+function useSpaceAfterClick(togglePlay: () => void): void {
+  // :focus-visible cannot tell: the Space key itself already turns it on.
+  const wasClickedRef = useRef(false)
+  const isPageShown = useIsPageShown()
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const { key, target } = event
+    if (key === 'Tab' || key.startsWith('Arrow')) wasClickedRef.current = false
+    if (
+      key === ' ' &&
+      isPageShown &&
+      wasClickedRef.current &&
+      target instanceof HTMLButtonElement &&
+      !target.closest('[role=dialog], [role=alertdialog]')
+    ) {
+      event.preventDefault()
+      // Firefox presses the focused button on keyup all the same.
+      target.blur()
+      togglePlay()
+    }
+  })
+
+  useEffect(() => {
+    const onPointerDown = () => {
+      wasClickedRef.current = true
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
 }

@@ -475,14 +475,15 @@ export function PlayerScrubber({
   const segmentRegions = getSegmentRegions(segments, safeDuration)
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-xs font-medium tabular-nums opacity-80 min-w-(--spacing-time-display)">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 sm:flex-nowrap">
+      <span className="order-1 min-w-(--spacing-time-display) text-xs font-medium tabular-nums opacity-80">
         {formatTime(safeCurrentTime)}
       </span>
 
+      {/* The ::before reaches past the thin track, so a press near it counts. */}
       <div
         ref={scrubberRef}
-        className="relative flex-1 h-2 cursor-pointer group touch-none"
+        className="group relative h-2 basis-full cursor-pointer touch-none rounded-full before:absolute before:inset-x-0 before:-inset-y-3 pointer-coarse:before:-inset-y-4.5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 sm:order-1 sm:flex-1 pointer-coarse:my-3"
         style={{ contain: 'layout style', touchAction: 'none' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -538,7 +539,7 @@ export function PlayerScrubber({
         />
       </div>
 
-      <span className="text-xs font-medium tabular-nums opacity-80 min-w-(--spacing-time-display) text-end">
+      <span className="order-1 min-w-(--spacing-time-display) text-end text-xs font-medium tabular-nums opacity-80">
         {formatTime(safeDuration)}
       </span>
     </div>
