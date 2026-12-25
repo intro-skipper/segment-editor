@@ -24,6 +24,7 @@ import { elementAt, lookup } from '@/lib/utils'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { placeRange } from '@/lib/segment-range'
 import { showError, showNotification } from '@/lib/notifications'
+import { useApiStore } from '@/stores/api-store'
 import { AppError, ErrorCodes, REQUEST_FAILED } from '@/lib/unified-error'
 import { handleQueryError } from '@/hooks/queries/query-error-handling'
 
@@ -272,9 +273,19 @@ export function useSegmentEditSession(
       const error = AppError.from(cause)
       if (error.code === ErrorCodes.CANCELLED) return
       handleQueryError(error, { operation: 'Save segments' })
-      const key = error.recoverable
-        ? 'editor.saveRetry'
-        : lookup(SAVE_ERROR_KEYS, error.code)
+      if (error.recoverable) {
+        const { status } = error
+        showError(
+          t('editor.saveFailed'),
+          status === undefined
+            ? t('connection.unreachableDescription', {
+                address: useApiStore.getState().serverAddress,
+              })
+            : t('editor.saveServerError', { status }),
+        )
+        return
+      }
+      const key = lookup(SAVE_ERROR_KEYS, error.code)
       // Without a key, the message is the server's own explanation, if it gave one.
       const explanation =
         error.message === REQUEST_FAILED ? undefined : error.message

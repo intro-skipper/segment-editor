@@ -15,17 +15,15 @@ interface UseGridKeyboardNavigationOptions {
 }
 
 interface GridProps {
-  role: 'grid'
+  role: 'list'
   tabIndex: number
   onKeyDown: (e: React.KeyboardEvent) => void
   onFocus: (e: React.FocusEvent<HTMLElement>) => void
 }
 
 interface GridItemProps {
-  role: 'gridcell'
   tabIndex: number
   'data-grid-index': number
-  'aria-selected': boolean
   onFocus: (e: React.FocusEvent<HTMLElement>) => void
 }
 
@@ -130,17 +128,15 @@ export function useGridKeyboardNavigation({
   }
 
   const getItemProps = (index: number): GridItemProps => ({
-    role: 'gridcell',
     tabIndex: validFocusedIndex === index ? 0 : -1,
     'data-grid-index': index,
-    'aria-selected': validFocusedIndex === index,
     onFocus: handleItemFocus,
   })
 
   return {
     setFocusedIndex,
     gridProps: {
-      role: 'grid',
+      role: 'list',
       tabIndex: validFocusedIndex < 0 && itemCount > 0 ? 0 : -1,
       onKeyDown: handleKeyDown,
       onFocus: handleGridFocus,

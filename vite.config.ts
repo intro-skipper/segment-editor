@@ -56,7 +56,7 @@ export const standaloneHead: Plugin = {
         ? [
             {
               tag: 'script',
-              children: `if(location.pathname.includes('/player/'))for(const f of ${JSON.stringify(getPlayerFiles(bundle))})document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',href:'/'+f}))`,
+              children: `if(location.pathname.includes('/player/')){document.documentElement.classList.add('opens-player');for(const f of ${JSON.stringify(getPlayerFiles(bundle))})document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',href:'/'+f}))}`,
             },
           ]
         : []),

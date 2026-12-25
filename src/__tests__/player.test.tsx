@@ -753,6 +753,29 @@ describe('PlayerEditor segment edits', () => {
     expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
   })
 
+  it('sets no time while the video cannot play', async () => {
+    const { video } = await renderEditorWithIntro()
+    const range = shownRange()
+    playAt(video, 2)
+    act(() => {
+      failMedia(video)
+    })
+    await act(settle)
+    act(() => {
+      latestHls().emit(FakeHls.Events.ERROR, {
+        fatal: true,
+        type: 'otherError',
+      })
+    })
+
+    press('e')
+
+    expect(shownRange()).toEqual(range)
+    expect(
+      screen.queryByRole('button', { name: 'Set start from player' }),
+    ).toBeNull()
+  })
+
   it('moves the player to the start on Shift+E and to the end on Shift+F', async () => {
     const { video } = await renderEditorWithIntro()
     playAt(video, 2)

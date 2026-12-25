@@ -1,5 +1,4 @@
 import { Skeleton } from '@/components/ui/skeleton'
-import { staggerDelay, STAGGER_FAST } from '@/lib/animation-utils'
 
 const LIST_SKELETON_CLASS = 'flex flex-col gap-3'
 
@@ -19,8 +18,7 @@ export function MediaListSkeleton({
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center gap-fluid-sm p-3 rounded-2xl bg-card border border-border/50 animate-in fade-in animation-duration-300"
-          style={{ animationDelay: staggerDelay(i, STAGGER_FAST) }}
+          className="flex items-center gap-fluid-sm p-3 rounded-2xl bg-card border border-border/50"
           aria-hidden="true"
         >
           <Skeleton className="w-12 md:w-14 aspect-2/3 rounded-lg shrink-0" />

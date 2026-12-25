@@ -3,13 +3,16 @@ import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { ClipboardPaste, Loader, Save, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import type { BaseItemDto } from '@/types/jellyfin'
+import { NextEpisodeButton } from './NextEpisodeButton'
 
 /** Pre-computed platform-aware shortcut displays for the button titles */
 const MOD_S_DISPLAY = formatForDisplay('Mod+S')
 const MOD_Z_DISPLAY = formatForDisplay('Mod+Z')
 
-/** Sticky bottom bar: dirty/saving status plus undo, discard, paste and save. */
+/** Sticky bottom bar: dirty/saving status plus undo, discard, paste, save and the next episode. */
 export function EditorActionBar({
+  item,
   canSave,
   isDirty,
   isSaving,
@@ -20,6 +23,7 @@ export function EditorActionBar({
   onPaste,
   onSave,
 }: {
+  item: BaseItemDto
   canSave: boolean
   isDirty: boolean
   isSaving: boolean
@@ -93,10 +97,10 @@ export function EditorActionBar({
               {t('editor.discard', 'Discard')}
             </Button>
           )}
+          {/* The longest translations of Discard and Save need a phone's whole bar. */}
           <Button
             variant="outline"
-            // The longest translations of Discard and Save need the whole bar.
-            className={isDirty ? '@max-xs:hidden' : undefined}
+            className={isDirty ? '@max-sm:hidden' : undefined}
             onClick={onPaste}
             aria-label={t('editor.paste', 'Paste segment from clipboard')}
           >
@@ -122,6 +126,12 @@ export function EditorActionBar({
             {isSaving && <span className="sr-only">{t('editor.saving')}</span>}
             {t('editor.saveSegment')}
           </Button>
+          {item.Type === 'Episode' && (
+            <NextEpisodeButton
+              episode={item}
+              className={isDirty ? '@max-xs:hidden' : undefined}
+            />
+          )}
         </div>
       </div>
     </div>

@@ -625,7 +625,7 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
    the segment (--to-middle), so the two never cover each other. */
 .segment-handle {
   outline-color: transparent; /* The pill shows the focus. */
-  --reach: 0px;
+  --reach: 0.625rem;
   inset-block: 0;
   block-size: 100%;
   inline-size: calc(0.875rem + min(var(--reach), var(--to-middle)));

@@ -3,18 +3,16 @@ import { useTranslation } from 'react-i18next'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { ItemImage } from '@/components/media/ItemImage'
 import { InteractiveCard } from '@/components/ui/interactive-card'
-import { staggerDelay, STAGGER_FAST } from '@/lib/animation-utils'
 
 type MediaListRowInteractiveProps = Pick<
   ComponentProps<typeof InteractiveCard>,
-  'role' | 'tabIndex' | 'aria-selected' | 'onFocus'
+  'tabIndex' | 'onFocus'
 > & {
   'data-grid-index'?: number
 }
 
 interface MediaListRowProps {
   item: BaseItemDto
-  index: number
   label: string
   interactiveProps?: MediaListRowInteractiveProps
   onActivate: () => void
@@ -23,11 +21,9 @@ interface MediaListRowProps {
 export function MediaListRow({
   item,
   label,
-  index,
   interactiveProps,
   onActivate,
 }: MediaListRowProps) {
-  const animationDelay = staggerDelay(index, STAGGER_FAST)
   const { t } = useTranslation()
   const secondaryParts = [
     item.ProductionYear,
@@ -39,8 +35,6 @@ export function MediaListRow({
       aria-label={label}
       onClick={onActivate}
       {...interactiveProps}
-      animate
-      animationDelay={animationDelay}
     >
       <div className="relative flex-shrink-0 w-12 md:w-14 rounded-lg overflow-clip bg-muted">
         <ItemImage

@@ -405,7 +405,7 @@ describe('FilterView', () => {
     render(<FilterView />)
 
     expect(screen.getByRole('status').textContent).toBe('Showing 1-24 of 48')
-    expect(screen.getByRole('grid', { name: 'Media items' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Media items' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Alien' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Aliens' })).toBeTruthy()
 
@@ -440,11 +440,11 @@ describe('FilterView', () => {
 
     render(<FilterView />)
 
-    expect(screen.getByRole('grid', { name: 'Media items' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Media items' })).toBeTruthy()
     expect(screen.getAllByText('Blade Runner').length).toBeGreaterThan(0)
 
     fireEvent.click(
-      screen.getByRole('gridcell', {
+      screen.getByRole('button', {
         name: 'accessibility.mediaCard.playMovie',
       }),
     )
@@ -474,11 +474,11 @@ describe('FilterView', () => {
 
     render(<FilterView />)
 
-    const grid = screen.getByRole('grid', { name: 'Media items' })
-    const firstRow = screen.getByRole('gridcell', {
+    const grid = screen.getByRole('list', { name: 'Media items' })
+    const firstRow = screen.getByRole('button', {
       name: 'accessibility.mediaCard.playMovie',
     })
-    const secondRow = screen.getByRole('gridcell', {
+    const secondRow = screen.getByRole('button', {
       name: 'accessibility.mediaCard.playEpisode',
     })
 
@@ -513,7 +513,7 @@ describe('FilterView', () => {
 
     render(<FilterView />)
 
-    const grid = screen.getByRole('grid', { name: 'Media items' })
+    const grid = screen.getByRole('list', { name: 'Media items' })
     grid.style.gridTemplateColumns = '160px 160px 160px'
 
     fireEvent.focus(grid)

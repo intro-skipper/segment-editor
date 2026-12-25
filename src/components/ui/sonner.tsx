@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { Toaster as Sonner } from 'sonner'
 import {
   CircleCheckIcon,
@@ -27,22 +28,33 @@ function resolveTheme(theme: 'auto' | 'dark' | 'light'): 'light' | 'dark' {
   return theme
 }
 
-const TOAST_OFFSET = { bottom: 'var(--spacing-toast-offset)' }
+const TOAST_OFFSET = { top: '0.75rem', bottom: 'var(--spacing-toast-offset)' }
+
+const phoneQuery = window.matchMedia('(width < 40rem) and (height >= 30rem)')
+const subscribeToPhoneQuery = (listener: () => void) => {
+  phoneQuery.addEventListener('change', listener)
+  return () => phoneQuery.removeEventListener('change', listener)
+}
 
 /**
  * Toast notification component using sonner.
  * Integrates with the app's theme system via Zustand store.
  * Displays notifications at the bottom centre with auto-dismiss, clear of the
- * header and of the buttons in the editor's action bar.
+ * buttons in the editor's action bar. On a phone they are at the top, as they
+ * would cover the segment being edited.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppStore((state) => state.theme)
   const resolvedTheme = resolveTheme(theme)
+  const isPhone = useSyncExternalStore(
+    subscribeToPhoneQuery,
+    () => phoneQuery.matches,
+  )
 
   return (
     <Sonner
       theme={resolvedTheme}
-      position="bottom-center"
+      position={isPhone ? 'top-center' : 'bottom-center'}
       offset={TOAST_OFFSET}
       mobileOffset={TOAST_OFFSET}
       toastOptions={{

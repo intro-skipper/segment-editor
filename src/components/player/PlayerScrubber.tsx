@@ -357,7 +357,7 @@ interface PlayerScrubberProps {
   chapters?: Array<ChapterInfo> | null
   segments?: Array<Segment>
   onSeek: (time: number) => void
-  /** Shows the frames a drag passes, for media without trickplay images. */
+  /** Shows the frames a drag passes. */
   onPreview?: (time: number) => void
   /** Item ID for trickplay URL construction */
   itemId?: string
@@ -426,7 +426,7 @@ export function PlayerScrubber({
     safeCurrentTime,
     chapterMarkers,
     onSeek,
-    onScrub: trickplayInfo ? undefined : onPreview,
+    onScrub: onPreview,
     setHover,
   })
 
@@ -461,8 +461,8 @@ export function PlayerScrubber({
   return (
     // In line with the tracks of the segments where they are below.
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-(--spacing-track-inset) side:px-0 short:flex-nowrap">
-      <span className="order-1 min-w-(--spacing-time-display) text-xs font-medium tabular-nums opacity-80">
-        {formatTime(safeCurrentTime)}
+      <span className="order-1 min-w-(--spacing-time-display) text-sm font-semibold tabular-nums">
+        {formatTime(displayTime)}
       </span>
 
       {/* The ::before reaches past the thin track, so a press near it counts. */}

@@ -449,6 +449,24 @@ describe('segment edit session', () => {
     )
   })
 
+  it('names the error of a server that fails to save', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: false,
+      segments: [],
+    })
+    const { result } = await renderLoadedSession()
+    server.fail('POST', 500)
+
+    act(() => result.current.create({ type: 'Outro', start: 1200, end: 1260 }))
+    await act(() => result.current.save())
+
+    expect(showErrorMock).toHaveBeenCalledWith(
+      'Save segments failed',
+      expect.stringContaining('(500)'),
+    )
+  })
+
   it('reports a conflict, keeps the draft, and overwrites on the next save', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

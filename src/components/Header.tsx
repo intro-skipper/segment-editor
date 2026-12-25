@@ -155,7 +155,7 @@ function DetailHeaderContent({
           <Suspense fallback={<span className="page-title">{pageTitle}</span>}>
             <EpisodeNavigation
               currentEpisode={currentItem}
-              className="flex-1 min-w-0"
+              className="min-w-0"
             />
           </Suspense>
         </>

@@ -101,7 +101,7 @@ export function MediaLoadingState({
   const { t } = useTranslation()
 
   return (
-    <div className="animate-in fade-in animation-duration-200">
+    <>
       {viewMode === 'list' ? (
         <MediaListSkeleton
           count={Math.min(pageSize, 12)}
@@ -112,7 +112,7 @@ export function MediaLoadingState({
       ) : (
         <MediaGridSkeleton count={Math.min(pageSize, 24)} />
       )}
-    </div>
+    </>
   )
 }
 

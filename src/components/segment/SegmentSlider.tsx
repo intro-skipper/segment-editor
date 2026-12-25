@@ -172,7 +172,7 @@ function BoundaryButtons({
         title={`${fromPlayerLabel} (${isStart ? 'E' : 'F'})`}
       >
         <Crosshair className="size-4" aria-hidden="true" />
-        <span className="@max-xs:hidden @lg:@max-2xl:hidden @4xl:@max-5xl:hidden">
+        <span className="@max-xs:hidden @lg:@max-xl:hidden @4xl:@max-5xl:hidden">
           {t('segment.setHere')}
         </span>
       </Button>
@@ -387,8 +387,7 @@ interface SegmentSliderProps {
   onDelete: (index: number) => void
   /** Callback to seek player to a timestamp */
   onPlayerTimestamp: (timestamp: number) => void
-  /** Follows a boundary while it is dragged, nudged or typed */
-  /** `isLast` when no newer position follows. */
+  /** Follows a boundary while it is dragged, nudged or typed; `isLast` when no newer position follows */
   onPreview?: (timestamp: number, isLast?: boolean) => void
   /** Callback to set this segment as active */
   onSetActive: (index: number) => void
@@ -408,10 +407,12 @@ const frameStep = (frameStepSeconds: number | undefined) =>
     ? frameStepSeconds
     : undefined
 
+/** The most a boundary moves per pixel, where one of a long episode is several seconds. */
+const MAX_DRAG_SECONDS_PER_PIXEL = 1
+
 /**
- * How much slower than the pointer a boundary moves. On the track they move
- * together, where one pixel of a long episode is seconds; away from it, up or
- * down, the boundary slows down to half every 25 pixels.
+ * How much slower a boundary moves away from the track, up or down: half as
+ * fast every 25 pixels.
  */
 const dragFineness = (distanceFromTrack: number) =>
   2 ** (Math.max(0, distanceFromTrack - 40) / 25)
@@ -590,7 +591,7 @@ function useRangeEdits({
       x: event.clientX,
       startY: event.clientY,
       seconds: rangeRef.current[boundary],
-      secondsPerPixel: scale,
+      secondsPerPixel: Math.min(scale, MAX_DRAG_SECONDS_PER_PIXEL),
       range: rangeRef.current,
       hasMoved: false,
     }

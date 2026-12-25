@@ -7,6 +7,7 @@ import { ClipboardPaste, Eye, Plus } from 'lucide-react'
 import { Player } from './Player'
 import { PlaybackProvider } from './playback-context'
 import { EditorActionBar } from './EditorActionBar'
+import { PLAYER_COLUMNS } from './player-columns'
 import {
   ImportSegmentsDialog,
   UnsavedChangesDialog,
@@ -188,6 +189,11 @@ function useRenderPlayerEditor({
 
   const { engine, videoRef } = usePlaybackSession({ item: playbackItem })
 
+  /** Without a video there is no time to set. */
+  const playbackError = React.useSyncExternalStore(engine.subscribe, () => {
+    const { status } = engine.getSnapshot()
+    return status.kind === 'failed' ? status.error : null
+  })
   const mediaDuration = React.useSyncExternalStore(
     engine.playhead.subscribe,
     () => engine.playhead.getTimeline().duration,
@@ -284,6 +290,10 @@ function useRenderPlayerEditor({
 
   const handleUpdateSegmentTimestamp = (data: TimestampUpdate) => {
     const segment = elementAt(editingSegmentsRef.current, activeIndex)
+    if (playbackError) {
+      showNotification({ type: 'negative', message: playbackError.message })
+      return
+    }
     if (segment === undefined) {
       showNotification({
         type: 'info',
@@ -579,8 +589,7 @@ function useRenderPlayerEditor({
     <div
       className={cn(
         'mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4',
-        showVideoPlayer &&
-          'side:grid side:max-w-none side:grid-cols-[minmax(0,1fr)_minmax(min(50%-0.5rem,35rem),0.75fr)] side:items-start',
+        showVideoPlayer && PLAYER_COLUMNS,
         className,
       )}
     >
@@ -671,7 +680,9 @@ function useRenderPlayerEditor({
                 onPlayerTimestamp={handlePlayerTimestamp}
                 onPreview={handlePreview}
                 onSetActive={select}
-                getPlayerTime={showVideoPlayer ? getPlayerTime : undefined}
+                getPlayerTime={
+                  showVideoPlayer && !playbackError ? getPlayerTime : undefined
+                }
                 playhead={showVideoPlayer ? engine.playhead : undefined}
                 onCopyAllAsJson={handleCopyAllAsJson}
               />
@@ -679,8 +690,12 @@ function useRenderPlayerEditor({
           </div>
         )}
 
-        {(editingSegments.length > 0 || isDirty || !canSave) && (
+        {(editingSegments.length > 0 ||
+          isDirty ||
+          !canSave ||
+          item.SeriesId) && (
           <EditorActionBar
+            item={item}
             canSave={canSave}
             isDirty={isDirty}
             isSaving={isSaving}

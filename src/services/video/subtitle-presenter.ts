@@ -234,8 +234,7 @@ export class SubtitlePresenter {
       this.observeSize(video, signal)
     } catch (cause) {
       if (this.run !== run) return
-      const detail = cause instanceof Error ? cause.message : String(cause)
-      showError(this.t(errorMessageKey(cause)), detail)
+      showError(this.t(errorMessageKey(cause)))
       console.error('[JASSUB] Init error:', cause)
     }
   }

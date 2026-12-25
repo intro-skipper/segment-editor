@@ -146,7 +146,7 @@
     "segmentCount_other": "{{count}} segments",
     "saved": "All segments saved",
     "saveFailed": "Save segments failed",
-    "saveRetry": "Please try again",
+    "saveServerError": "The server reported an error ({{status}}). Please try again.",
     "saveConflict": "Segments changed on the server since they were loaded. Your edits are kept; save again to replace them.",
     "savePartial": "Only some of the changes were saved. Your edits are kept; save again to finish.",
     "clipboardEmpty": "Clipboard is empty",
@@ -341,7 +341,8 @@
     "start_typing": "Start typing to search...",
     "includeEpisodes": "Include episodes in search results",
     "includeEpisodesLabel": "Episodes",
-    "tryEpisodes": "Search episodes too"
+    "tryEpisodes": "Search episodes too",
+    "tryAllLibraries": "Search all libraries"
   },
   "settings": {
     "open": "Open settings",

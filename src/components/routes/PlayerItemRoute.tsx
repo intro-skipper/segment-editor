@@ -27,9 +27,7 @@ export function PlayerPage() {
   return (
     <div className="flex flex-1 flex-col px-fluid-md pbs-4">
       <FeatureErrorBoundary featureName="Player">
-        <div className="flex flex-1 flex-col animate-in fade-in animation-duration-300">
-          <PlayerEditor item={item} fetchSegments={fetchSegments} />
-        </div>
+        <PlayerEditor item={item} fetchSegments={fetchSegments} />
       </FeatureErrorBoundary>
     </div>
   )

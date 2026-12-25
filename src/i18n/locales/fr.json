@@ -146,7 +146,7 @@
     "segmentCount_other": "{{count}} segments",
     "saved": "Tous les segments ont été enregistrés",
     "saveFailed": "Échec de l'enregistrement des segments",
-    "saveRetry": "Veuillez réessayer",
+    "saveServerError": "Le serveur a signalé une erreur ({{status}}). Veuillez réessayer.",
     "saveConflict": "Les segments ont changé sur le serveur depuis leur chargement. Vos modifications sont conservées. Enregistrez à nouveau pour les remplacer.",
     "savePartial": "Seule une partie des modifications a été enregistrée. Vos modifications sont conservées. Enregistrez à nouveau pour terminer.",
     "clipboardEmpty": "Le presse-papiers est vide",
@@ -341,7 +341,8 @@
     "start_typing": "Saisissez du texte pour rechercher...",
     "includeEpisodes": "Inclure les épisodes dans les résultats",
     "includeEpisodesLabel": "Épisodes",
-    "tryEpisodes": "Chercher aussi les épisodes"
+    "tryEpisodes": "Chercher aussi les épisodes",
+    "tryAllLibraries": "Chercher dans toutes les bibliothèques"
   },
   "settings": {
     "open": "Ouvrir les paramètres",

@@ -24,6 +24,7 @@ interface SegmentTypeMenuProps {
   align?: 'start' | 'end' | 'center'
   /** Whether closing the menu gives the focus back to its trigger */
   finalFocus?: () => boolean
+  onOpenChange?: (isOpen: boolean) => void
 }
 
 export function SegmentTypeMenu({
@@ -32,11 +33,12 @@ export function SegmentTypeMenu({
   children,
   align = 'start',
   finalFocus,
+  onOpenChange,
 }: SegmentTypeMenuProps) {
   const { t } = useTranslation()
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger render={render}>{children}</DropdownMenuTrigger>
       <DropdownMenuContent align={align} finalFocus={finalFocus}>
         {SEGMENT_TYPES.map((type) => (

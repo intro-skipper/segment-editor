@@ -44,10 +44,9 @@ export function MediaList({
       })}
     >
       {items.map((item, index) => (
-        <div key={item.Id} role="row">
+        <div key={item.Id} role="listitem">
           <MediaListRow
             item={item}
-            index={index}
             label={getMediaItemLabel(t, item)}
             onActivate={() => onActivate(item)}
             interactiveProps={getItemProps(index)}
@@ -78,7 +77,7 @@ export function MediaGrid({
       {items.map((item, index) => (
         <div
           key={item.Id}
-          role="row"
+          role="listitem"
           style={{
             contentVisibility: 'auto',
             containIntrinsicSize: '0px auto 320px',

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
  * grid-cols-media columns as the media grid they stand in for.
  */
 
-import { staggerDelay, STAGGER_FAST } from '@/lib/animation-utils'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 
@@ -40,13 +39,7 @@ export function MediaGridSkeleton({
     >
       <span className="sr-only">{t('accessibility.loading')}</span>
       {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          className="animate-in fade-in animation-duration-300"
-          style={{ animationDelay: staggerDelay(i, STAGGER_FAST) }}
-        >
-          <MediaCardSkeleton />
-        </div>
+        <MediaCardSkeleton key={i} />
       ))}
     </output>
   )

@@ -39,7 +39,7 @@ export function PlayerShortcutsDialog({
       <DialogContent className="sm:max-w-(--spacing-dialog-wide-max-width)">
         <DialogCloseButton />
         <DialogTitle>{t('player.keyboardShortcuts')}</DialogTitle>
-        <div className="flex max-h-(--spacing-popup-max-height) flex-wrap gap-x-8 gap-y-6 overflow-y-auto">
+        <div className="flex max-h-(--spacing-popup-max-height) flex-wrap gap-x-8 gap-y-6 overflow-y-auto scroll-shade">
           {SHORTCUT_GROUPS_DISPLAY.map((group) => (
             <section key={group.labelKey} className="flex-1 basis-52">
               <h3 className="text-xs font-semibold mbe-1">

@@ -137,7 +137,7 @@
     "discarded": "Änderungen verworfen",
     "segmentDeleted": "{{type}} gelöscht",
     "undo": "Rückgängig",
-    "pasteFailed": "Der Browser lässt die Seite nicht auf die Zwischenablage zugreifen. Drücken Sie stattdessen {{keys}}.",
+    "pasteFailed": "Der Browser lässt die Seite nicht auf die Zwischenablage zugreifen. Drücke stattdessen {{keys}}.",
     "noSegmentInClipboard": "Kein Segment in der Zwischenablage",
     "segmentCopiedToClipboard": "Segment in die Zwischenablage kopiert",
     "setStartToBeginning": "Start auf Anfang setzen",
@@ -146,7 +146,7 @@
     "segmentCount_other": "{{count}} Segmente",
     "saved": "Alle Segmente gespeichert",
     "saveFailed": "Segmente konnten nicht gespeichert werden",
-    "saveRetry": "Bitte versuche es erneut",
+    "saveServerError": "Der Server hat einen Fehler gemeldet ({{status}}). Bitte versuche es erneut.",
     "saveConflict": "Die Segmente wurden auf dem Server geändert, seit sie geladen wurden. Deine Änderungen bleiben erhalten. Speichere erneut, um sie zu ersetzen.",
     "savePartial": "Nur ein Teil der Änderungen wurde gespeichert. Deine Änderungen bleiben erhalten. Speichere erneut, um den Rest zu speichern.",
     "clipboardEmpty": "Die Zwischenablage ist leer",
@@ -245,7 +245,7 @@
       "switchedToTranscode": "Zu transkodierter Wiedergabe gewechselt"
     },
     "error": {
-      "network": "Der Server hat das Video nicht gesendet. Prüfen Sie, ob er läuft.",
+      "network": "Der Server hat das Video nicht gesendet. Prüfe, ob er läuft.",
       "media": "Wiedergabefehler. Wiederherstellung wird versucht...",
       "unknown": "Video kann nicht abgespielt werden.",
       "directPlayFailed": "Direktwiedergabe fehlgeschlagen. Wechsle zu transkodiertem Stream..."
@@ -341,7 +341,8 @@
     "start_typing": "Zum Suchen tippen...",
     "includeEpisodes": "Episoden in Suchergebnisse aufnehmen",
     "includeEpisodesLabel": "Episoden",
-    "tryEpisodes": "Auch Episoden durchsuchen"
+    "tryEpisodes": "Auch Episoden durchsuchen",
+    "tryAllLibraries": "Alle Bibliotheken durchsuchen"
   },
   "settings": {
     "open": "Einstellungen öffnen",

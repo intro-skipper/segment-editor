@@ -36,7 +36,8 @@
     <title>Segment Editor</title>
   </head>
   <body>
-    <!-- The empty header, painted while the scripts load. React replaces it. -->
+    <!-- The empty header and the player's skeleton, painted while the scripts
+         load. React replaces them. -->
     <div id="segment-editor-root">
       <div
         class="flex justify-end gap-2 border-be border-border/40 px-fluid-md py-4"
@@ -76,6 +77,38 @@
             <circle cx="12" cy="12" r="3" />
           </svg>
         </span>
+      </div>
+      <!-- As in PlayerSkeleton.tsx. -->
+      <div
+        class="hidden px-fluid-md pbs-4 pbe-6 in-[.opens-player]:block"
+        aria-hidden="true"
+      >
+        <div
+          class="mx-auto flex max-w-6xl flex-col gap-4 side:grid side:max-w-none side:grid-cols-[minmax(0,1fr)_minmax(min(50%-0.5rem,35rem),0.75fr)] side:items-start"
+        >
+          <div class="flex flex-col gap-3 sm:gap-4 short:gap-3">
+            <div
+              class="aspect-video max-h-(--spacing-player-max-height) w-full rounded-2xl bg-muted dark:bg-muted/50"
+            ></div>
+            <div
+              class="flex h-8.5 items-center pointer-coarse:h-14.5 short:h-8"
+            >
+              <div
+                class="h-2 w-full rounded-full bg-muted dark:bg-muted/50"
+              ></div>
+            </div>
+            <div
+              class="h-10 w-2/5 rounded-full bg-muted pointer-coarse:h-12 dark:bg-muted/50"
+            ></div>
+          </div>
+          <div
+            class="@container flex flex-col gap-3 *:h-49.5 *:rounded-2xl *:bg-muted pointer-coarse:*:h-58.5 @lg:*:h-38.5 @lg:pointer-coarse:*:h-44.5 @4xl:*:h-23 @4xl:pointer-coarse:*:h-26 dark:*:bg-muted/50"
+          >
+            <div></div>
+            <div></div>
+            <div></div>
+          </div>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

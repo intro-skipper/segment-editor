@@ -173,15 +173,24 @@ export function PlayerControls({
     openedByShortcutRef.current = false
     return !openedByShortcut
   }
+  const handleCreateMenuOpenChange = (isOpen: boolean) => {
+    // The closing menu would keep the next keys until it has faded.
+    if (
+      !isOpen &&
+      openedByShortcutRef.current &&
+      document.activeElement instanceof HTMLElement
+    )
+      document.activeElement.blur()
+  }
 
   return (
     <div
-      className="@container flex items-center justify-between gap-1 sm:gap-3 short:gap-1"
+      className="@container flex items-center justify-between gap-1"
       // A toolbar would have to move the focus with the arrow keys.
       role="group"
       aria-label={t('player.controls', 'Video player controls')}
     >
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3 short:gap-1">
+      <div className="flex min-w-0 items-center gap-1 @md:gap-3 short:gap-1">
         {/* Play/Pause */}
         <Button
           variant="player"
@@ -221,6 +230,7 @@ export function PlayerControls({
           }
           align="start"
           finalFocus={focusCreateButton}
+          onOpenChange={handleCreateMenuOpenChange}
           render={
             <Button
               variant="player"
@@ -238,7 +248,7 @@ export function PlayerControls({
         </SegmentTypeMenu>
       </div>
 
-      <div className="flex min-w-0 items-center gap-1 sm:gap-3 short:gap-1">
+      <div className="flex min-w-0 items-center gap-1 @md:gap-3 short:gap-1">
         {isFullscreen && (
           <Button
             variant="player"

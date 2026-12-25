@@ -37,10 +37,7 @@ export function SeriesPage() {
 
   if (seasons.length === 0) {
     return (
-      <RouteErrorFallback
-        message="No seasons found for this series"
-        showRetry={false}
-      />
+      <RouteErrorFallback message={t('series.noSeasons')} showRetry={false} />
     )
   }
 
