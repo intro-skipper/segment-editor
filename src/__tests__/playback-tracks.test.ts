@@ -37,6 +37,7 @@ vi.mock('@/lib/notifications', () => ({
 }))
 
 vi.mock('@/services/video/capabilities', () => ({
+  isFirefox: () => false,
   supportsNativeAudioTrackSwitching: vi.fn(() => true),
 }))
 
@@ -117,6 +118,15 @@ function createTracksItem(id = 'item-1'): BaseItemDto {
   }
 }
 
+/** An MKV whose default track, English, is the second one; browsers start on the first. */
+function createDefaultSecondItem(): BaseItemDto {
+  const item = createTracksItem()
+  const streams = item.MediaSources![0].MediaStreams!
+  const [video, english, japanese, ...rest] = streams
+  item.MediaSources![0].MediaStreams = [video, japanese, english, ...rest]
+  return item
+}
+
 /** An item with one audio stream per codec, the first one the default. */
 function codecItem(codecs: Array<string>): BaseItemDto {
   return {
@@ -143,7 +153,7 @@ interface NativeAudioTrack {
   language: string
 }
 
-/** The element's native audioTracks list; the first track starts enabled, as the container default. */
+/** The element's native audioTracks list; the first track starts enabled, as in an MKV. */
 function setNativeAudioTracks(
   video: HTMLVideoElement,
   languages: Array<string>,
@@ -285,12 +295,54 @@ describe('initial audio stream', () => {
     expect(backend.getPlaybackConfig).toHaveBeenCalledTimes(1)
     expect(engine.getSnapshot().strategy).toBe('direct')
 
-    // A direct reload (Retry) starts the file on its default track again.
+    // A direct reload (Retry) starts the file on its first track again.
     native[0].enabled = true
     native[1].enabled = false
     video.dispatchEvent(new Event('loadedmetadata'))
     await settle()
     expect(enabled(native)).toEqual([false, true, false])
+  })
+
+  it('enables the default track of an MKV that starts on another one', async () => {
+    const { video, native, tracks } = await start({
+      item: createDefaultSecondItem(),
+      nativeAudio: ['jpn', 'eng', 'eng'],
+    })
+
+    video.dispatchEvent(new Event('loadedmetadata'))
+    await settle()
+
+    expect(enabled(native)).toEqual([false, true, false])
+    expect(tracks.getState().activeAudioIndex).toBe(ENGLISH)
+  })
+
+  it('leaves an MKV alone that already starts on the preferred track', async () => {
+    useAppStore.getState().setPreferredAudioLanguage('jpn')
+    const { video, tracks } = await start({
+      item: createDefaultSecondItem(),
+      nativeAudio: ['jpn', 'eng', 'eng'],
+    })
+
+    video.dispatchEvent(new Event('loadedmetadata'))
+
+    expect(tracks.getState().switching).toBe(false)
+  })
+
+  it('enables the first track of an MP4 that starts on the default one', async () => {
+    useAppStore.getState().setPreferredAudioLanguage('jpn')
+    const item = createDefaultSecondItem()
+    item.MediaSources![0].Container = 'mp4'
+    const { video, native } = await start({
+      item,
+      nativeAudio: ['jpn', 'eng', 'eng'],
+    })
+    native[0].enabled = false
+    native[1].enabled = true
+
+    video.dispatchEvent(new Event('loadedmetadata'))
+    await settle()
+
+    expect(enabled(native)).toEqual([true, false, false])
   })
 
   it('never applies a native track to an HLS stream', async () => {
@@ -305,10 +357,12 @@ describe('initial audio stream', () => {
     expect(enabled(native)).toEqual([true, false, false])
   })
 
-  it('shows the failure and the container default when the initial track cannot be applied', async () => {
-    useAppStore.getState().setPreferredAudioLanguage('jpn')
+  it('shows the failure and the track the file started on when the initial track cannot be applied', async () => {
     // Undecodable natively: the switch has to transcode, and the URL fails.
-    const { video, tracks } = await start()
+    const { video, tracks } = await start({
+      item: createDefaultSecondItem(),
+      nativeAudio: ['jpn', 'eng', 'eng'],
+    })
     vi.mocked(isCodecSupported).mockResolvedValue(false)
     vi.mocked(getVideoStreamUrl).mockResolvedValueOnce('')
 
@@ -320,7 +374,7 @@ describe('initial audio stream', () => {
       'Failed to generate HLS URL for audio track switching',
     )
     expect(tracks.getState()).toMatchObject({
-      activeAudioIndex: ENGLISH,
+      activeAudioIndex: JAPANESE,
       switching: false,
     })
   })
@@ -360,6 +414,21 @@ describe('selectAudio', () => {
     expect(preferences().preferredAudioLanguage).toBe('jpn')
     expect(backend.getPlaybackConfig).toHaveBeenCalledTimes(1)
     expect(engine.getSnapshot().strategy).toBe('direct')
+  })
+
+  it('refuses a pick until the first source is applied, which plays the track chosen at load', async () => {
+    const { engine, backend, tracks } = await start({ strategy: 'hls' })
+    const gate = holdConfig(backend)
+    engine.load(createTracksItem('item-2'))
+
+    await expect(tracks.selectAudio(JAPANESE)).resolves.toBe(false)
+    gate.resolve()
+    await settle()
+
+    expect(tracks.getState().activeAudioIndex).toBe(ENGLISH)
+    expect(engine.getSnapshot().videoUrl).toContain(
+      `item-2/master.m3u8?PlaySessionId=ps-2&AudioStreamIndex=${ENGLISH}`,
+    )
   })
 
   it('restarts an HLS session as a transcode of the chosen track', async () => {
@@ -701,6 +770,13 @@ describe('audio switch transcode hint', () => {
 
   it('is some when only part of the targets transcode', async () => {
     expect(await scope(['aac', 'aac', 'dts'])).toBe('some')
+  })
+
+  it('counts an external audio file, which the played file does not contain', async () => {
+    const item = codecItem(['aac', 'aac'])
+    item.MediaSources![0].MediaStreams![1].IsExternal = true
+    const { tracks } = await start({ item })
+    expect(tracks.getState().audioSwitchTranscodeScope).toBe('all')
   })
 
   it('leaves the active track out', async () => {

@@ -17,6 +17,7 @@ describe('supportsNativeAudioTrackSwitching', () => {
   )
 
   afterEach(() => {
+    vi.restoreAllMocks()
     if (originalDescriptor) {
       Object.defineProperty(
         HTMLMediaElement.prototype,
@@ -41,6 +42,16 @@ describe('supportsNativeAudioTrackSwitching', () => {
     })
 
     expect(supportsNativeAudioTrackSwitching()).toBe(true)
+  })
+
+  it('is false in Firefox, whose audioTracks preference lists a single track', () => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'audioTracks', {
+      configurable: true,
+      value: [],
+    })
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Firefox/162.0')
+
+    expect(supportsNativeAudioTrackSwitching()).toBe(false)
   })
 })
 

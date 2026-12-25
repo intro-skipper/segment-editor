@@ -98,7 +98,7 @@ interface Load {
   readonly mediaSourceId: string
   readonly controller: AbortController
   networkRetries: number
-  /** Set once a source is applied; until then retry() resolves the config again. */
+  /** Set once a source is applied; until then retry() resolves the config again and no audio track can be picked. */
   started: boolean
 }
 
@@ -173,8 +173,10 @@ export class PlaybackEngine<
   private current: Load | null = null
   /** The applied source; direct play is an attachment without hls.js. */
   private source: HlsAttachment<H> | null = null
-  /** Position and play state to restore once the next source can play. */
-  private carry: { time: number; paused: boolean } | null = null
+  /** Position and play state the element lost to a reset, owed to the next source that can play; a seek, play or pause meanwhile changes them. */
+  private readonly carry: {
+    current: { time: number; paused: boolean } | null
+  } = { current: null }
   /** Counts applied sources, so a reload can tell another one landed first. */
   private sourceRevision = 0
   private identity: SessionIdentity | null = null
@@ -189,7 +191,7 @@ export class PlaybackEngine<
     private readonly media: { readonly current: M | null },
   ) {
     this.reporter = new PlaybackStatusReporter(backend, this.getMedia, null)
-    this.playhead = new Playhead(media)
+    this.playhead = new Playhead(media, this.carry)
     this.subtitles = new SubtitlePresenter(media, (key) => this.host.t(key))
     this.tracks = new PlaybackTracks(
       media,
@@ -240,6 +242,7 @@ export class PlaybackEngine<
       media.addEventListener('emptied', this.syncPaused, { signal })
       // Native controls (iOS fullscreen) change volume behind our back.
       media.addEventListener('volumechange', this.syncVolume, { signal })
+      media.addEventListener('canplay', this.restoreCarry, { signal })
       this.syncPaused()
     }
     const disconnectPlayhead = this.playhead.connect()
@@ -261,7 +264,7 @@ export class PlaybackEngine<
    */
   load(item: BaseItemDto | null): void {
     if (item?.Id !== this.wanted?.Id) {
-      this.carry = null
+      this.carry.current = null
       this.playhead.reset()
       this.setSpeedIndex(DEFAULT_PLAYBACK_SPEED_INDEX)
       this.subtitles.setOffset(0)
@@ -287,6 +290,7 @@ export class PlaybackEngine<
   togglePlay = (): void => {
     const media = this.media.current
     if (!media) return
+    if (this.carry.current) this.carry.current.paused = !media.paused
     if (media.paused) {
       media.play().catch(() => {
         // Rejected by autoplay policy or a source change; errors surface
@@ -336,15 +340,14 @@ export class PlaybackEngine<
 
     this.setStatus({ kind: 'ready' })
     load.networkRetries = 0
-    const media = this.media.current
+    this.captureCarry()
     if (this.snapshot.strategy === 'hls') {
       // Rebuild hls.js from scratch: after a fatal error the instance (and
       // its MediaSource) may be beyond repair. Resume from the position.
-      const time = media?.currentTime ?? 0
       this.releaseSource()
-      void this.startHls(load, time > 0 ? time : -1)
+      void this.startHls(load, this.carry.current?.time || -1)
     } else {
-      media?.load()
+      this.media.current?.load()
     }
   }
 
@@ -363,7 +366,6 @@ export class PlaybackEngine<
     const superseded = () =>
       this.current !== load || this.sourceRevision !== source
 
-    this.captureCarry()
     await this.reporter.stop()
     if (superseded()) return
 
@@ -430,7 +432,7 @@ export class PlaybackEngine<
     // A version switch keeps playing even before the first frame (time 0).
     const progressed =
       media !== null && (media.currentTime > 0 || !media.paused)
-    if (sameItem && !this.carry && progressed) this.captureCarry()
+    if (sameItem && progressed) this.captureCarry()
     this.unload()
 
     if (!item || !itemId || !mediaSourceId) {
@@ -449,7 +451,7 @@ export class PlaybackEngine<
   private detach() {
     this.connected = false
     if (this.current?.started) {
-      this.carry ??= {
+      this.carry.current ??= {
         time: this.playhead.getTimeline().currentTime,
         paused: this.snapshot.paused,
       }
@@ -515,6 +517,7 @@ export class PlaybackEngine<
     const switchedToTranscode =
       load.started && this.snapshot.strategy === 'direct' && strategy === 'hls'
     this.sourceRevision++
+    if (load.started) this.captureCarry()
     this.releaseSource()
     load.started = true
 
@@ -528,18 +531,12 @@ export class PlaybackEngine<
     if (switchedToTranscode) this.host.onSwitchedToTranscode?.()
     this.tracks.sourceApplied(strategy)
     void this.reporter.start(
-      this.carry ? secondsToTicks(this.carry.time) : undefined,
+      this.carry.current ? secondsToTicks(this.carry.current.time) : undefined,
     )
 
     const media = this.media.current
     if (!media) return
     const { signal } = load.controller
-    if (this.carry) {
-      media.addEventListener('canplay', this.restoreCarry, {
-        once: true,
-        signal,
-      })
-    }
     if (strategy === 'direct') {
       media.addEventListener('error', this.handleDirectError, { signal })
       media.src = url
@@ -617,6 +614,7 @@ export class PlaybackEngine<
     const type = mediaErrorType(media.error.code)
     if (type === 'network_error' && load.networkRetries < 1) {
       load.networkRetries++
+      this.captureCarry()
       media.load()
       return
     }
@@ -639,7 +637,6 @@ export class PlaybackEngine<
   }
 
   private async switchToHls(load: Load): Promise<void> {
-    this.captureCarry()
     await this.reporter.stop()
 
     const playSessionId = this.backend.createPlaySessionId()
@@ -667,10 +664,10 @@ export class PlaybackEngine<
   }
 
   private readonly restoreCarry = () => {
-    const carry = this.carry
+    const carry = this.carry.current
     const media = this.media.current
     if (!carry || !media) return
-    this.carry = null
+    this.carry.current = null
 
     if (carry.time > 0 && Number.isFinite(carry.time)) {
       // Published at once, so a detach before the next timeupdate keeps it.
@@ -683,10 +680,12 @@ export class PlaybackEngine<
     }
   }
 
+  /** Call before anything that resets the element. */
   private captureCarry() {
     const media = this.media.current
-    if (!media) return
-    this.carry = {
+    // A carry still owed stands: the loading element has not taken it yet.
+    if (!media || this.carry.current) return
+    this.carry.current = {
       time: this.playhead.getCurrentTime(),
       paused: media.paused,
     }

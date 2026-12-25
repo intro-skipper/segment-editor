@@ -16,8 +16,9 @@ import {
   isDirectPlayContainerSupported,
 } from '@/services/video/compatibility'
 
-const probeCanPlayTypeMock = vi.hoisted(() => vi.fn<() => string>(() => ''))
-const isFirefoxMock = vi.hoisted(() => vi.fn<() => boolean>(() => false))
+const probeCanPlayTypeMock = vi.hoisted(() =>
+  vi.fn<(type: string) => string>(() => ''),
+)
 const isSafariMock = vi.hoisted(() => vi.fn<() => boolean>(() => false))
 
 vi.mock('@/services/video/capabilities', async (importOriginal) => {
@@ -25,7 +26,6 @@ vi.mock('@/services/video/capabilities', async (importOriginal) => {
   return {
     ...original,
     probeCanPlayType: probeCanPlayTypeMock,
-    isFirefox: isFirefoxMock,
     isSafari: isSafariMock,
   }
 })
@@ -159,7 +159,6 @@ describe('container feature detection', () => {
     clearCache()
     vi.clearAllMocks()
     probeCanPlayTypeMock.mockReturnValue('')
-    isFirefoxMock.mockReturnValue(false)
     isSafariMock.mockReturnValue(false)
   })
 
@@ -174,20 +173,15 @@ describe('container feature detection', () => {
     expect(isDirectPlayContainerSupported('')).toBe(false)
   })
 
-  it('supports mkv only when canPlayType recognizes matroska', () => {
-    probeCanPlayTypeMock.mockReturnValue('')
+  it('supports mkv only when the browser plays FLAC in it', () => {
+    // What Firefox 145 to 159 answers.
+    probeCanPlayTypeMock.mockImplementation((type) =>
+      type.includes('flac') ? '' : 'maybe',
+    )
     expect(isDirectPlayContainerSupported('mkv')).toBe(false)
 
-    probeCanPlayTypeMock.mockReturnValue('maybe')
+    probeCanPlayTypeMock.mockReturnValue('probably')
     expect(isDirectPlayContainerSupported('mkv')).toBe(true)
-    expect(probeCanPlayTypeMock).toHaveBeenLastCalledWith('video/x-matroska')
-  })
-
-  it('keeps mkv blocked on Firefox even when canPlayType reports support', () => {
-    probeCanPlayTypeMock.mockReturnValue('maybe')
-    isFirefoxMock.mockReturnValue(true)
-
-    expect(isDirectPlayContainerSupported('mkv')).toBe(false)
   })
 
   it('reports only the containers the browser can direct play', () => {
@@ -224,7 +218,6 @@ describe('checkCompatibility decoding configs', () => {
     clearCache()
     vi.clearAllMocks()
     probeCanPlayTypeMock.mockReturnValue('maybe')
-    isFirefoxMock.mockReturnValue(false)
     isSafariMock.mockReturnValue(false)
     vi.stubGlobal('navigator', {
       userAgent: 'test',
@@ -331,7 +324,7 @@ describe('checkCompatibility decoding configs', () => {
     expect(result.reason).toContain('container')
   })
 
-  it('gates direct play on the IsDefault audio stream, not the first one', async () => {
+  it('gates mp4 direct play on the IsDefault audio stream, not the first one', async () => {
     const rejected = await checkCompatibility({
       container: 'mp4',
       videoCodec: 'h264',
@@ -365,6 +358,20 @@ describe('checkCompatibility decoding configs', () => {
         samplerate: 48_000,
       },
     })
+  })
+
+  it('gates mkv direct play on the first audio stream, not the IsDefault one', async () => {
+    const accepted = await checkCompatibility({
+      container: 'mkv',
+      videoCodec: 'h264',
+      audioCodec: 'aac',
+      audioStreams: [
+        { index: 1, codec: 'aac', channels: 2 },
+        { index: 2, codec: 'dts', channels: 8, isDefault: true },
+      ],
+    })
+
+    expect(accepted).toEqual({ canDirectPlay: true })
   })
 
   it('probes HDR streams with the HDR decoding dictionary', async () => {

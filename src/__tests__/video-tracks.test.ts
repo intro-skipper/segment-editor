@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   extractTracks,
   findPreferredAudioStreamIndex,
+  getDirectPlayStartTrack,
 } from '@/services/video/tracks'
 import type { BaseItemDto } from '@/types/jellyfin'
 
@@ -67,6 +68,7 @@ describe('extractTracks null-tolerant Jellyfin input', () => {
               Codec: null,
               Channels: null,
               IsDefault: null,
+              IsExternal: null,
             },
             {
               Type: 'Subtitle',
@@ -90,12 +92,12 @@ describe('extractTracks null-tolerant Jellyfin input', () => {
     expect(result.audioTracks).toEqual([
       {
         index: 0,
-        relativeIndex: 0,
         language: null,
         displayTitle: 'Unknown - Unknown Stereo',
         codec: 'Unknown',
         channels: 2,
         isDefault: false,
+        isExternal: false,
       },
     ])
     expect(result.subtitleTracks).toEqual([
@@ -119,12 +121,12 @@ describe('findPreferredAudioStreamIndex', () => {
     isDefault = false,
   ) => ({
     index,
-    relativeIndex: index - 1,
     language,
     displayTitle: `Track ${index}`,
     codec: 'aac',
     channels: 2,
     isDefault,
+    isExternal: false,
   })
 
   it('prefers a language match over the default flag', () => {
@@ -150,4 +152,35 @@ describe('findPreferredAudioStreamIndex', () => {
   it('returns undefined when there are no audio tracks', () => {
     expect(findPreferredAudioStreamIndex([], 'eng')).toBeUndefined()
   })
+})
+
+describe('getDirectPlayStartTrack', () => {
+  const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Firefox/162.0'
+  const CHROME =
+    'Mozilla/5.0 (X11; Linux x86_64) Chrome/159.0.0.0 Safari/537.36'
+  const external = { index: 0, isDefault: false, isExternal: true }
+  const first = { index: 1, isDefault: false, isExternal: false }
+  const flagged = { index: 2, isDefault: true, isExternal: false }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  // Measured with files whose tracks each hold a different tone.
+  it.each([
+    { container: 'mkv', userAgent: CHROME, expected: first },
+    { container: 'webm', userAgent: CHROME, expected: first },
+    { container: 'mp4', userAgent: CHROME, expected: flagged },
+    { container: 'mkv', userAgent: FIREFOX, expected: first },
+    { container: 'mp4', userAgent: FIREFOX, expected: first },
+  ])(
+    'is track $expected.index of an $container in $userAgent',
+    ({ container, userAgent, expected }) => {
+      vi.stubGlobal('navigator', { userAgent })
+
+      expect(
+        getDirectPlayStartTrack(container, [external, first, flagged]),
+      ).toBe(expected)
+    },
+  )
 })
