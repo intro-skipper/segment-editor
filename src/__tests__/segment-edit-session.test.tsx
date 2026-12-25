@@ -307,6 +307,33 @@ describe('segment edit session', () => {
     expect(result.current.isDirty).toBe(true)
   })
 
+  it.each(['undo', 'discard'] as const)(
+    'stays unsaved after %s while the save that writes the edit runs',
+    async (command) => {
+      const server = fakeSegmentServer({
+        itemId: ITEM_ID,
+        bulk: true,
+        segments: [INTRO],
+      })
+      const { result } = await renderLoadedSession()
+      const release = server.hold('PUT')
+      act(() => result.current.remove({ id: INTRO.id }))
+      let saving: Promise<void> = Promise.resolve()
+      act(() => {
+        saving = result.current.save()
+      })
+      await waitFor(() => expect(result.current.isSaving).toBe(true))
+
+      act(() => result.current[command]())
+      expect(result.current.isDirty).toBe(true)
+
+      release()
+      await act(() => saving)
+      expect(types(result.current.segments)).toEqual(['Intro'])
+      expect(result.current.isDirty).toBe(true)
+    },
+  )
+
   it('shows what a save wrote when the item was left and opened again meanwhile', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

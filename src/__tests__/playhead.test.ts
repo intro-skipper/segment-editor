@@ -331,6 +331,19 @@ describe('Playhead preview', () => {
     expect(video.currentTime).toBeCloseTo(7, 2)
   })
 
+  it('follows the video again when a load cancels the running seek', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    setSeeking(video, true)
+    playhead.preview(7)
+
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('emptied'))
+    playTo(video, 1)
+    expect(playhead.getCurrentTime()).toBe(1)
+  })
+
   it('leaves a playing video alone', () => {
     const { video, playhead } = createPlayhead()
     playTo(video, 3)

@@ -192,6 +192,7 @@ export class Playhead {
     })
     media?.addEventListener('progress', this.handleProgress, { signal })
     media?.addEventListener('seeked', this.handleSeeked, { signal })
+    media?.addEventListener('emptied', this.handleEmptied, { signal })
 
     const unsubscribe = useAppStore.subscribe((state, previous) => {
       if (
@@ -206,6 +207,7 @@ export class Playhead {
       controller.abort()
       unsubscribe()
       this.clearPublishTimer()
+      this.nextPreview = null
     }
   }
 
@@ -249,6 +251,11 @@ export class Playhead {
   private readonly handleSeeked = () => {
     // Also once playback has started, which must go on from there.
     if (this.nextPreview !== null) this.seek(this.nextPreview)
+  }
+
+  private readonly handleEmptied = () => {
+    // A load cancels the running seek, so its 'seeked' never comes.
+    this.nextPreview = null
   }
 
   private readonly handleDurationChange = () => {

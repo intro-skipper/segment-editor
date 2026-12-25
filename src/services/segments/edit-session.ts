@@ -100,6 +100,10 @@ const emptyDraft = (
   redoTo: null,
 })
 
+/** Without edits, and none undone or discarded either. */
+const isUntouched = ({ segments, undoTo, redoTo }: Draft): boolean =>
+  !segments && !undoTo && !redoTo
+
 const activeIndexOf = (
   { activeIndex, preferredType }: Draft,
   segments: ReadonlyArray<Segment>,
@@ -305,9 +309,10 @@ export function useSegmentEditSession(
   const canSave = snapshot?.version.kind !== 'unsupported'
   // A draft stays unsaved until its save settles, even if it meanwhile
   // matches the server set: the save in flight may still write older edits.
-  const isDirty =
-    draft.segments !== null &&
-    (isSaving || !isSameSegmentSet(draft.segments, serverSegments))
+  const isDirty = isSaving
+    ? !isUntouched(draft)
+    : draft.segments !== null &&
+      !isSameSegmentSet(draft.segments, serverSegments)
 
   /** `from` as a step to come back to, which a save in between must not change. */
   const toStep = (from: Draft): Draft =>
@@ -510,8 +515,7 @@ export function useSegmentEditSession(
     setDraft((previous) => {
       if (previous.itemId !== itemId) return previous
       // The item was left and opened again since, so nothing was undone in it.
-      if (!previous.segments && !previous.undoTo && !previous.redoTo)
-        return previous
+      if (isUntouched(previous)) return previous
       return previous.segments && isSameSegmentSet(previous.segments, saving)
         ? { ...previous, segments: null }
         : {
