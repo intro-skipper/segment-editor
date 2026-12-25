@@ -28,7 +28,11 @@ import {
 import { AppError, ErrorCodes, logValidationWarning } from '@/lib/unified-error'
 
 /** The write path a snapshot was read for; callers pass it back untouched. */
-type SegmentVersion = { kind: 'bulk'; etag: string } | { kind: 'legacy' }
+type SegmentVersion =
+  | { kind: 'bulk'; etag: string }
+  | { kind: 'legacy' }
+  /** Nothing on the server can save this item. */
+  | { kind: 'unsupported' }
 
 /** An item's segments and the version to replace them from. */
 export interface SegmentSnapshot {
@@ -97,7 +101,9 @@ const writeRetry = {
 /**
  * Reads from the editor endpoint, the authoritative baseline the atomic
  * replace needs. Older providers answer 405 there, so their segments come
- * from the core endpoint and are replaced by delete-then-create.
+ * from the core endpoint and are replaced by delete-then-create. A 404 comes
+ * from Intro Skipper 12 for anything but an episode or movie, and from a server
+ * without a provider.
  */
 export function readSegments(
   itemId: string,
@@ -112,6 +118,7 @@ async function readFrom(
   options?: ApiOptions,
 ): Promise<SegmentSnapshot> {
   const timeout = options?.timeout ?? API_CONFIG.SEGMENT_TIMEOUT_MS
+  let status: number | undefined
   try {
     let etag: string | undefined
     const data = await jellyfinFetchJson<
@@ -132,7 +139,7 @@ async function readFrom(
       etag ? { kind: 'bulk', etag } : { kind: 'legacy' },
     )
   } catch (error) {
-    const { status } = AppError.from(error)
+    status = AppError.from(error).status
     if (status !== 404 && status !== 405) throw error
   }
 
@@ -143,7 +150,9 @@ async function readFrom(
     signal: options?.signal,
     timeout,
   })
-  return toSnapshot(data.Items ?? [], { kind: 'legacy' })
+  return toSnapshot(data.Items ?? [], {
+    kind: status === 404 ? 'unsupported' : 'legacy',
+  })
 }
 
 /**

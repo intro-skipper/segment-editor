@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
 import { ClipboardPaste, Loader, Save, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 /** Pre-computed platform-aware shortcut displays for the button titles */
 const MOD_S_DISPLAY = formatForDisplay('Mod+S')
@@ -9,6 +10,7 @@ const MOD_Z_DISPLAY = formatForDisplay('Mod+Z')
 
 /** Sticky bottom toolbar: dirty/saving status plus undo, discard, paste and save. */
 export function EditorActionBar({
+  canSave,
   isDirty,
   isSaving,
   canUndo,
@@ -18,6 +20,7 @@ export function EditorActionBar({
   onPaste,
   onSave,
 }: {
+  canSave: boolean
   isDirty: boolean
   isSaving: boolean
   canUndo: boolean
@@ -35,7 +38,10 @@ export function EditorActionBar({
       data-stays
     >
       <div
-        className="flex items-center justify-between gap-3 py-3 short:py-1.5"
+        className={cn(
+          'flex items-center justify-between gap-3 py-3 short:py-1.5',
+          !canSave && 'flex-wrap',
+        )}
         role="toolbar"
         aria-label={t('editor.actions', 'Segment actions')}
       >
@@ -44,16 +50,23 @@ export function EditorActionBar({
           role="status"
           aria-live="polite"
         >
-          {isDirty ? (
+          {!canSave || isDirty ? (
             <>
               <span
-                className="size-2 shrink-0 rounded-full bg-warning @max-sm:hidden"
+                className={cn(
+                  'size-2 shrink-0 rounded-full bg-warning',
+                  canSave && '@max-md:hidden',
+                )}
                 aria-hidden="true"
               />
-              <span className="truncate @max-md:sr-only">
-                {isSaving
-                  ? t('editor.saving', 'Saving…')
-                  : t('editor.unsavedChanges', 'Unsaved changes')}
+              <span
+                className={canSave ? 'truncate @max-md:sr-only' : undefined}
+              >
+                {!canSave
+                  ? t('editor.cannotSave')
+                  : isSaving
+                    ? t('editor.saving', 'Saving…')
+                    : t('editor.unsavedChanges', 'Unsaved changes')}
               </span>
             </>
           ) : (
@@ -98,7 +111,7 @@ export function EditorActionBar({
             onClick={onSave}
             // Keeps the focus in a time field, so an unusable time stays there to be corrected.
             onMouseDown={(event) => event.preventDefault()}
-            disabled={isSaving || !isDirty}
+            disabled={!canSave || isSaving || !isDirty}
             aria-label={t('editor.saveSegment', 'Save all segments')}
             aria-busy={isSaving}
             title={`${t('editor.saveSegment', 'Save')} (${MOD_S_DISPLAY})`}

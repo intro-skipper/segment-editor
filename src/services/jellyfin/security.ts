@@ -76,29 +76,20 @@ function sanitizeQueryParam(value: string | null | undefined): string {
 }
 
 /**
- * Normalizes a server address by extracting only scheme, host and port.
- * This allows users to paste full URLs like "https://jellyfin.example.com/web/#/home"
- * and automatically extracts just the origin part.
- *
- * @param address - The user-entered server address
- * @returns Normalized address with only scheme, host and port, or the original trimmed address if not a valid URL
+ * The server address in a pasted URL: "https://example.com/jellyfin/web/#/home"
+ * becomes "https://example.com/jellyfin", which keeps the server's base URL.
+ * An address without a scheme is only trimmed.
  */
 export function normalizeServerAddress(address: string): string {
   const trimmed = address.trim()
-  if (!trimmed) return trimmed
+  if (!/^https?:\/\//i.test(trimmed)) return trimmed
 
-  const hasScheme = /^https?:\/\//i.test(trimmed)
-
-  if (hasScheme) {
-    try {
-      const parsed = new URL(trimmed)
-      return parsed.origin
-    } catch {
-      return trimmed
-    }
+  try {
+    const { origin, pathname } = new URL(trimmed)
+    return origin + pathname.replace(/(\/web(\/index\.html)?)?\/*$/, '')
+  } catch {
+    return trimmed
   }
-
-  return trimmed
 }
 
 /** Validates an endpoint path for traversal attacks. */

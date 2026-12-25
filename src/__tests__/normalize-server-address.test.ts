@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { normalizeServerAddress } from '@/services/jellyfin/security'
 
 describe('normalizeServerAddress', () => {
-  it('should extract origin from full URL with path', () => {
+  it('should drop the web client path', () => {
     expect(
       normalizeServerAddress('https://jellyfin.example.com/web/#/home'),
     ).toBe('https://jellyfin.example.com')
@@ -20,10 +20,20 @@ describe('normalizeServerAddress', () => {
     ).toBe('https://jellyfin.example.com:8096')
   })
 
-  it('should handle URL with query parameters', () => {
-    expect(normalizeServerAddress('https://example.com/path?query=value')).toBe(
-      'https://example.com',
-    )
+  it.each([
+    'https://example.com/jellyfin',
+    'https://example.com/jellyfin/',
+    'https://example.com/jellyfin/web',
+    'https://example.com/jellyfin/web/index.html?id=1#/home',
+  ])('should keep the base URL of %s', (address) => {
+    expect(normalizeServerAddress(address)).toBe('https://example.com/jellyfin')
+  })
+
+  it.each([
+    ['https://example.com/webtv/web/#/home', 'https://example.com/webtv'],
+    ['https://example.com/web/tv', 'https://example.com/web/tv'],
+  ])('should keep web in the base URL of %s', (address, expected) => {
+    expect(normalizeServerAddress(address)).toBe(expected)
   })
 
   it('should handle URL with fragment', () => {
@@ -44,18 +54,12 @@ describe('normalizeServerAddress', () => {
     )
   })
 
-  it('should handle http scheme', () => {
-    expect(normalizeServerAddress('http://example.com/some/path')).toBe(
-      'http://example.com',
-    )
-  })
-
   it('should handle empty string', () => {
     expect(normalizeServerAddress('')).toBe('')
   })
 
   it('should handle whitespace', () => {
-    expect(normalizeServerAddress('  https://example.com/path  ')).toBe(
+    expect(normalizeServerAddress('  https://example.com  ')).toBe(
       'https://example.com',
     )
   })
@@ -63,12 +67,6 @@ describe('normalizeServerAddress', () => {
   it('should handle localhost URLs', () => {
     expect(normalizeServerAddress('http://localhost:8096/web')).toBe(
       'http://localhost:8096',
-    )
-  })
-
-  it('should handle IP address URLs', () => {
-    expect(normalizeServerAddress('https://192.168.1.100:8920/jellyfin')).toBe(
-      'https://192.168.1.100:8920',
     )
   })
 

@@ -8,6 +8,7 @@ import { buildApiUrl, getCredentials, getDeviceId } from '@/services/jellyfin'
 import {
   checkCompatibility,
   isAudioTrackDecodable,
+  isCodecSupported,
 } from '@/services/video/compatibility'
 import { supportsNativeAudioTrackSwitching } from '@/services/video/capabilities'
 import { getContainerDefaultAudioTrack } from '@/services/video/tracks'
@@ -21,6 +22,7 @@ interface VideoStreamOptions {
   startTimeTicks?: number
   mediaSourceId?: string
   playSessionId?: string
+  video?: MediaSourceInfo['video']
 }
 
 interface DirectPlayOptions {
@@ -85,10 +87,32 @@ export function getDirectPlayUrl(options: DirectPlayOptions): string {
   return buildUrl(`Videos/${itemId}/stream`, query)
 }
 
-export function getVideoStreamUrl(
+/**
+ * Jellyfin copies a video whose codec is listed without converting it, so this
+ * lists only what the browser can decode. H.264 is always listed, so the list is
+ * never empty.
+ */
+async function getTranscodeVideoCodecs(
+  source: MediaSourceInfo['video'],
+): Promise<string> {
+  const codecs = ['av1', 'hevc', 'h264', 'vp9']
+  const listed = await Promise.all(
+    codecs.map(
+      (codec) =>
+        codec === 'h264' ||
+        isCodecSupported(codec, 'video', {
+          // A copy keeps the source's own profile, which must be decodable.
+          video: codec === source?.codec ? source : undefined,
+        }),
+    ),
+  )
+  return codecs.filter((_, position) => listed[position]).join(',')
+}
+
+export async function getVideoStreamUrl(
   options: VideoStreamOptions,
   audioStreamIndex?: number,
-): string {
+): Promise<string> {
   const {
     itemId,
     container = 'mp4',
@@ -97,13 +121,14 @@ export function getVideoStreamUrl(
     startTimeTicks = 0,
     mediaSourceId,
     playSessionId = createPlaySessionId(),
+    video,
   } = options
 
   const query = new URLSearchParams({
     DeviceId: getDeviceId(),
     MediaSourceId: mediaSourceId ?? getFallbackMediaSourceId(itemId),
     PlaySessionId: playSessionId,
-    VideoCodec: 'av1,hevc,h264,vp9',
+    VideoCodec: await getTranscodeVideoCodecs(video),
     AudioCodec: audioCodec,
     VideoBitrate: String(maxStreamingBitrate),
     AudioBitrate: '384000',
@@ -255,9 +280,6 @@ export async function getPlaybackConfig(
   const mediaSourceInfo = extractMediaSourceInfo(item)
   const mediaSourceId = getPlaybackMediaSourceId(item)
 
-  // `forceHls` discards the compatibility answer, so the probe (up to two
-  // MediaCapabilities round trips) is skipped entirely on the transcode
-  // fallback path, which runs while playback is already broken.
   if (!forceHls) {
     const needsNonDefaultAudio =
       audioStreamIndex !== undefined &&
@@ -290,12 +312,13 @@ export async function getPlaybackConfig(
     }
   }
 
-  const url = getVideoStreamUrl(
+  const url = await getVideoStreamUrl(
     {
       itemId: item.Id,
       mediaSourceId,
       playSessionId: hlsPlaySessionId,
       startTimeTicks,
+      video: mediaSourceInfo?.video,
     },
     audioStreamIndex,
   )

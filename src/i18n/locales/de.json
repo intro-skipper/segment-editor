@@ -123,6 +123,7 @@
     "noSegmentsTitle": "Noch keine Segmente",
     "noSegmentsHint": "Erstelle ein Segment oder füge eines aus der Zwischenablage ein.",
     "unsavedChanges": "Ungespeicherte Änderungen",
+    "cannotSave": "Dieser Server kann für dieses Element keine Segmente speichern.",
     "unsavedTitle": "Änderungen vor dem Verlassen speichern?",
     "unsavedDescription": "Du hast ungespeicherte Segmentänderungen.",
     "saveAndLeave": "Speichern & verlassen",

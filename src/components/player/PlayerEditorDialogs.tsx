@@ -99,6 +99,7 @@ export function ImportSegmentsDialog({
  */
 export function UnsavedChangesDialog({
   open,
+  canSave,
   isSaving,
   onStay,
   onLeave,
@@ -106,6 +107,7 @@ export function UnsavedChangesDialog({
   onSaveAndLeave,
 }: {
   open: boolean
+  canSave: boolean
   isSaving: boolean
   onStay: () => void
   onLeave: () => void
@@ -119,7 +121,7 @@ export function UnsavedChangesDialog({
   const showSaving = useValueWhileOpen(open, isSaving)
   // No button has the focus during a save, so that holding Enter on "Save &
   // leave" cannot press "Leave" before the save has succeeded.
-  const focusRef = showSaving ? popupRef : saveRef
+  const focusRef = showSaving || !canSave ? popupRef : saveRef
   useEffect(() => {
     focusRef.current?.focus()
   }, [focusRef])
@@ -131,7 +133,9 @@ export function UnsavedChangesDialog({
       title={
         showSaving
           ? t('editor.saveInProgressTitle', 'Save in progress')
-          : t('editor.unsavedTitle')
+          : canSave
+            ? t('editor.unsavedTitle')
+            : t('editor.cannotSave')
       }
       description={
         showSaving
@@ -165,9 +169,11 @@ export function UnsavedChangesDialog({
           {t('editor.leave', 'Leave')}
         </AlertDialogAction>
       ) : (
-        <AlertDialogAction ref={saveRef} onClick={onSaveAndLeave}>
-          {t('editor.saveAndLeave')}
-        </AlertDialogAction>
+        canSave && (
+          <AlertDialogAction ref={saveRef} onClick={onSaveAndLeave}>
+            {t('editor.saveAndLeave')}
+          </AlertDialogAction>
+        )
       )}
     </EditorAlertDialog>
   )
