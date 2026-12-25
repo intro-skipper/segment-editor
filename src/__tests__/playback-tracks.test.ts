@@ -233,7 +233,7 @@ beforeEach(() => {
   vi.mocked(getVideoStreamUrl)
     .mockReset()
     .mockImplementation(
-      (options, audioStreamIndex) =>
+      async (options, audioStreamIndex) =>
         `https://jellyfin.example/Videos/${options.itemId}/master.m3u8?PlaySessionId=${options.playSessionId}&AudioStreamIndex=${audioStreamIndex}`,
     )
   const store = useAppStore.getState()
@@ -310,7 +310,7 @@ describe('initial audio stream', () => {
     // Undecodable natively: the switch has to transcode, and the URL fails.
     const { video, tracks } = await start()
     vi.mocked(isCodecSupported).mockResolvedValue(false)
-    vi.mocked(getVideoStreamUrl).mockReturnValueOnce('')
+    vi.mocked(getVideoStreamUrl).mockResolvedValueOnce('')
 
     video.dispatchEvent(new Event('loadedmetadata'))
     await settle()
@@ -402,7 +402,7 @@ describe('selectAudio', () => {
 
   it('keeps the track and the preference when the switch fails', async () => {
     const { tracks } = await start({ strategy: 'hls' })
-    vi.mocked(getVideoStreamUrl).mockReturnValueOnce('')
+    vi.mocked(getVideoStreamUrl).mockResolvedValueOnce('')
 
     await expect(tracks.selectAudio(JAPANESE)).resolves.toBe(false)
 

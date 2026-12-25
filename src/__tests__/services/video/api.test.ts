@@ -17,6 +17,7 @@ vi.mock('@/services/jellyfin', () => ({
 
 vi.mock('@/services/video/compatibility', () => ({
   checkCompatibility: vi.fn(),
+  isCodecSupported: vi.fn(async () => true),
 }))
 
 vi.mock('@/services/video/session', () => ({
@@ -53,8 +54,8 @@ describe('getVideoStreamUrl URL serialization', () => {
     vi.mocked(createPlaySessionId).mockReturnValue('generated-session-id')
   })
 
-  it('includes explicit PlaySessionId in the URL query', () => {
-    const url = getVideoStreamUrl({
+  it('includes explicit PlaySessionId in the URL query', async () => {
+    const url = await getVideoStreamUrl({
       itemId: 'item-abc',
       playSessionId: 'session-xyz',
     })
@@ -63,8 +64,8 @@ describe('getVideoStreamUrl URL serialization', () => {
     expect(params.get('PlaySessionId')).toBe('session-xyz')
   })
 
-  it('generates default PlaySessionId through the session helper', () => {
-    const url = getVideoStreamUrl({
+  it('generates default PlaySessionId through the session helper', async () => {
+    const url = await getVideoStreamUrl({
       itemId: 'item-abc',
     })
 
@@ -73,8 +74,8 @@ describe('getVideoStreamUrl URL serialization', () => {
     expect(params.get('PlaySessionId')).toBe('generated-session-id')
   })
 
-  it('includes explicit MediaSourceId in the URL query', () => {
-    const url = getVideoStreamUrl({
+  it('includes explicit MediaSourceId in the URL query', async () => {
+    const url = await getVideoStreamUrl({
       itemId: 'item-abc',
       mediaSourceId: 'source-123',
       playSessionId: 'session-xyz',
@@ -84,8 +85,8 @@ describe('getVideoStreamUrl URL serialization', () => {
     expect(params.get('MediaSourceId')).toBe('source-123')
   })
 
-  it('falls back to itemId (dashes stripped) for MediaSourceId when not provided', () => {
-    const url = getVideoStreamUrl({
+  it('falls back to itemId (dashes stripped) for MediaSourceId when not provided', async () => {
+    const url = await getVideoStreamUrl({
       itemId: 'item-abc-def',
       playSessionId: 'session-xyz',
     })
@@ -94,8 +95,8 @@ describe('getVideoStreamUrl URL serialization', () => {
     expect(params.get('MediaSourceId')).toBe('itemabcdef')
   })
 
-  it('includes AudioStreamIndex when provided', () => {
-    const url = getVideoStreamUrl(
+  it('includes AudioStreamIndex when provided', async () => {
+    const url = await getVideoStreamUrl(
       { itemId: 'item-abc', playSessionId: 'session-xyz' },
       2,
     )
@@ -104,8 +105,8 @@ describe('getVideoStreamUrl URL serialization', () => {
     expect(params.get('AudioStreamIndex')).toBe('2')
   })
 
-  it('omits AudioStreamIndex when not provided', () => {
-    const url = getVideoStreamUrl({
+  it('omits AudioStreamIndex when not provided', async () => {
+    const url = await getVideoStreamUrl({
       itemId: 'item-abc',
       playSessionId: 'session-xyz',
     })
