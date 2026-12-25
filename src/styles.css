@@ -289,8 +289,8 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
   --radius-4xl: calc(var(--radius) + 0.75rem);
 }
 
-/* Wide enough, toasts fit between the count and the buttons of the action bar. */
-@media (width >= 64rem) {
+/* Wide enough, toasts fit between the count and the buttons of the action bar, in every language. */
+@media (width >= 80rem) {
   :root {
     --spacing-toast-offset: 0.75rem;
   }

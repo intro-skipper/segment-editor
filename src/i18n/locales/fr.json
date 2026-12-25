@@ -124,6 +124,7 @@
     "noSegmentsHint": "Créez un segment ou collez-en un depuis votre presse-papiers.",
     "unsavedChanges": "Modifications non enregistrées",
     "cannotSave": "Ce serveur ne peut pas enregistrer de segments pour cet élément.",
+    "segmentsNotLoaded": "Les segments n'ont pas pu être chargés.",
     "unsavedTitle": "Enregistrer les modifications avant de quitter ?",
     "unsavedDescription": "Vous avez des modifications de segments non enregistrées.",
     "saveAndLeave": "Enregistrer et quitter",

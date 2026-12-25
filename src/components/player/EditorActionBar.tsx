@@ -79,7 +79,7 @@ export function EditorActionBar({
           )}
         </p>
 
-        <div className="flex items-center gap-2 shrink-0 @max-md:gap-1">
+        <div className="ms-auto flex shrink-0 items-center gap-2 @max-md:gap-1">
           <Button
             variant="ghost"
             size="icon"

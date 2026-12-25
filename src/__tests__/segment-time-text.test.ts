@@ -20,6 +20,8 @@ describe('readTimeText', () => {
     ['', 'validation.notATime'],
     ['12x', 'validation.notATime'],
     [':', 'validation.notATime'],
+    ['1::2', 'validation.notATime'],
+    ['-0:30', 'validation.negative'],
     ['1e2', 'validation.notATime'],
     ['1:2:3:4', 'validation.notATime'],
     ['-1', 'validation.negative'],

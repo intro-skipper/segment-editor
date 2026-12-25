@@ -19,7 +19,9 @@ function getPlayerFiles(bundle: Rolldown.OutputBundle): Array<string> {
   for (const chunk of Object.values(bundle)) {
     if (
       chunk.type === 'chunk' &&
-      chunk.moduleIds.some((id) => id.endsWith('/PlayerItemRoute.tsx'))
+      chunk.moduleIds.some((id) =>
+        /\/(PlayerItemRoute|EpisodeNavigation)\.tsx$/.test(id),
+      )
     )
       add(chunk.fileName)
   }

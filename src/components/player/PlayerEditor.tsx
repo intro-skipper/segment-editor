@@ -129,6 +129,8 @@ function useRenderPlayerEditor({
   fetchSegments = true,
   className,
 }: PlayerEditorProps) {
+  // The rows after the active one render once the player shows.
+  const showsAllRows = React.useDeferredValue(true, false)
   const { t } = useTranslation()
 
   const showImported = (
@@ -557,7 +559,10 @@ function useRenderPlayerEditor({
           </Empty>
         ) : (
           <div ref={listRef} className="flex flex-col gap-3 pbe-2">
-            {editingSegments.map((segment, index) => (
+            {(showsAllRows
+              ? editingSegments
+              : editingSegments.slice(0, activeIndex + 1)
+            ).map((segment, index) => (
               <SegmentListRow
                 key={segment.id}
                 segment={segment}

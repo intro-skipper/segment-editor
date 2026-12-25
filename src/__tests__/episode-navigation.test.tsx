@@ -129,7 +129,10 @@ describe('EpisodeNavigation', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Next episode: S1E3 Last' }),
     )
-    expect(navigateMock).toHaveBeenCalledWith(expectedRoute('ep-3'))
+    expect(navigateMock).toHaveBeenCalledWith({
+      ...expectedRoute('ep-3'),
+      replace: true,
+    })
   })
 
   it('binds both hotkeys and makes them no-ops without a target', () => {
@@ -140,7 +143,10 @@ describe('EpisodeNavigation', () => {
     expect(navigateMock).not.toHaveBeenCalled()
 
     registeredHandler(EPISODE_HOTKEYS.previousEpisode)()
-    expect(navigateMock).toHaveBeenCalledWith(expectedRoute('ep-1'))
+    expect(navigateMock).toHaveBeenCalledWith({
+      ...expectedRoute('ep-1'),
+      replace: true,
+    })
   })
 
   it('renders nothing for items that are not episodes', () => {

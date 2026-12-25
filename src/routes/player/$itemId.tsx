@@ -2,6 +2,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import * as z from 'zod/mini'
 
+import i18n from '@/i18n/config'
 import { ItemParamsSchema } from '@/lib/schemas'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { itemsQueryOptions } from '@/services/items/queries'
@@ -44,7 +45,11 @@ export const Route = createFileRoute('/player/$itemId')({
     const identity = currentQueryIdentity()
 
     const segmentsPromise = deps.fetchSegments
-      ? queryClient.ensureQueryData(segmentsQueryOptions.list(identity, itemId))
+      ? queryClient
+          .ensureQueryData(segmentsQueryOptions.list(identity, itemId))
+          .catch((cause: unknown) => {
+            throw new Error(i18n.t('editor.segmentsNotLoaded'), { cause })
+          })
       : undefined
     void segmentsPromise?.catch(() => undefined)
 

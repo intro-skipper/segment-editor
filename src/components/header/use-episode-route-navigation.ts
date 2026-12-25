@@ -16,7 +16,8 @@ export function useEpisodeRouteNavigation() {
   }
 
   const goToEpisode = (episodeId: string) => {
-    void navigate(getPlayerNavigationRoute(episodeId))
+    // One step back leaves the player, however many episodes were edited.
+    void navigate({ ...getPlayerNavigationRoute(episodeId), replace: true })
   }
 
   const preloadEpisode = (episodeId: string) => {

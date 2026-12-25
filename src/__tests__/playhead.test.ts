@@ -277,6 +277,7 @@ describe('Playhead preview', () => {
     setSeeking(video, true)
     playhead.preview(7)
     expect(playhead.getSnappedTime()).toBe(7)
+    vi.advanceTimersByTime(120)
     expect(playhead.getTimeline().currentTime).toBe(7)
 
     setPaused(video, false)

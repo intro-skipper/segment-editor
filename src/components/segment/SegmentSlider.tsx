@@ -332,11 +332,19 @@ function BoundaryHandle({
       <span
         aria-hidden="true"
         className={cn(
-          'segment-handle-visual pointer-events-none absolute inset-y-0 w-3.5',
+          'segment-handle-visual pointer-events-none absolute inset-y-0 grid w-3.5 place-items-center',
           isStart ? 'inset-e-0 rounded-s-md' : 'inset-s-0 rounded-e-md',
         )}
-        style={{ backgroundColor: color }}
-      />
+        // Paler than the bar, which alone shows the segment's range.
+        style={{
+          backgroundColor: `color-mix(in oklch, ${color} 35%, transparent)`,
+        }}
+      >
+        <span
+          className="h-1/2 w-0.5 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+      </span>
     </span>
   )
 }
@@ -493,7 +501,7 @@ function useRangeEdits({
       isEditingRef.current = true
       const next = setBoundary(base, boundary, time.seconds)
       onUpdate({ id: segmentId, ...next, inProgress: true })
-      onPreview?.(time.seconds)
+      onPreview?.(snapToFrame(time.seconds, frameStepSeconds))
     } else if (isEditingRef.current) {
       // Its beginning was usable: the 1 of a 1:50 past the end, for one.
       onUpdate({ id: segmentId, ...base, inProgress: true })
@@ -587,7 +595,9 @@ function useRangeEdits({
     const scale = secondsPerPixel()
     if (!track || scale === null) return
     const time = (event.clientX - track.getBoundingClientRect().left) * scale
-    onPlayerTimestamp(snapToFrame(time, frameStepSeconds ?? 0))
+    // The track has room for the handles outside its ends.
+    const onMedia = Math.min(Math.max(time, 0), maxEnd)
+    onPlayerTimestamp(snapToFrame(onMedia, frameStepSeconds))
   }
 
   const setFromPlayer = (boundary: Boundary) => {
@@ -742,7 +752,12 @@ export function SegmentSlider({
         aria-label={typeLabel}
         aria-describedby={`segment-${segment.id}-description`}
       >
-        <div className="order-1 flex min-w-0 flex-1 items-center gap-3">
+        <div
+          className={cn(
+            'order-1 flex min-w-0 flex-1 items-center gap-3',
+            overlapsType && !draggedRange && '@4xl:flex-none',
+          )}
+        >
           <SegmentTypeChip
             type={type}
             onSelect={
@@ -755,27 +770,31 @@ export function SegmentSlider({
           >
             {formatReadableTime(range.end - range.start)}
           </span>
-          {draggedRange ? (
+          {draggedRange && (
             <span className="absolute inset-e-3 inset-bs-3 z-15 max-w-44 rounded-lg bg-popover px-2.5 py-1.5 text-xs text-muted-foreground shadow-2xl @4xl:static @4xl:max-w-none @4xl:truncate @4xl:p-0 @4xl:bg-transparent @4xl:shadow-none">
               {t('segment.dragHint')}
             </span>
-          ) : (
-            overlapsType && (
-              // Gives way before the type does.
-              <span className="flex min-w-0 flex-1 basis-0 items-center gap-1.5 text-xs text-muted-foreground">
-                <AlertTriangle
-                  className="size-3.5 shrink-0 text-warning"
-                  aria-hidden="true"
-                />
-                <span className="truncate">
-                  {t('segment.overlaps', {
-                    type: t(`segmentType.${overlapsType}`, overlapsType),
-                  })}
-                </span>
-              </span>
-            )
           )}
         </div>
+        {overlapsType && (
+          // Below the fields where rows are stacked, so they stay in place.
+          <span
+            className={cn(
+              'order-5 flex basis-full items-center gap-1.5 text-xs text-muted-foreground @4xl:order-1 @4xl:min-w-0 @4xl:flex-1',
+              draggedRange && '@4xl:hidden',
+            )}
+          >
+            <AlertTriangle
+              className="size-3.5 shrink-0 text-warning"
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {t('segment.overlaps', {
+                type: t(`segmentType.${overlapsType}`, overlapsType),
+              })}
+            </span>
+          </span>
+        )}
 
         <BoundaryField
           {...fieldProps}
@@ -824,7 +843,7 @@ export function SegmentSlider({
           </span>
           <div ref={trackRef} className="@container relative h-full">
             <div
-              className="absolute inset-y-1 opacity-70"
+              className="absolute inset-y-1"
               style={{
                 left: `${startPercent}%`,
                 width: `${endPercent - startPercent}%`,
@@ -849,7 +868,7 @@ export function SegmentSlider({
               position={endPercent}
               toMiddle={toMiddle}
             />
-            {isActive && playhead && isRuntimeKnown && (
+            {isActive && playhead && isRuntimeKnown && !draggedRange && (
               <TrackPlayhead
                 playhead={playhead}
                 runtimeSeconds={runtimeSeconds}

@@ -51,6 +51,8 @@ function getImageCacheKey(
     item.ParentThumbItemId ?? '',
     item.SeriesId ?? '',
     item.SeriesPrimaryImageTag ?? '',
+    item.AlbumId ?? '',
+    item.AlbumPrimaryImageTag ?? '',
   ].join('|')
 }
 
@@ -89,6 +91,13 @@ export function getBestImageUrl(
           itemId: item.SeriesId,
           imageType: 'Primary',
           tag: item.SeriesPrimaryImageTag,
+        }
+      : null,
+    item.AlbumId && item.AlbumPrimaryImageTag
+      ? {
+          itemId: item.AlbumId,
+          imageType: 'Primary',
+          tag: item.AlbumPrimaryImageTag,
         }
       : null,
   ]

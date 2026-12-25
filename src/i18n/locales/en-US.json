@@ -124,6 +124,7 @@
     "noSegmentsHint": "Create a segment or paste one from your clipboard.",
     "unsavedChanges": "Unsaved changes",
     "cannotSave": "This server cannot save segments for this item.",
+    "segmentsNotLoaded": "The segments could not be loaded.",
     "unsavedTitle": "Save changes before leaving?",
     "unsavedDescription": "You have unsaved segment edits.",
     "saveAndLeave": "Save & leave",

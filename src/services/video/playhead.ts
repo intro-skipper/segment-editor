@@ -131,7 +131,7 @@ export class Playhead {
       return
     }
     this.nextPreview = seconds
-    this.publish({ currentTime: seconds })
+    this.publishSoon()
   }
 
   stepFrame = (direction: -1 | 1): void => {
@@ -217,15 +217,18 @@ export class Playhead {
 
   private readonly handleTimeUpdate = () => {
     if (!this.media.current) return
-    const time = this.getCurrentTime()
-    this.trackSegments(time)
+    this.trackSegments(this.getCurrentTime())
+    this.publishSoon()
+  }
 
+  /** Publishes the live position, now or once the interval has passed. */
+  private publishSoon() {
     if (this.publishTimer !== null) return
     const now = performance.now()
     const elapsed = now - this.lastPublishAt
     if (elapsed >= PUBLISH_INTERVAL_MS) {
       this.lastPublishAt = now
-      this.publish({ currentTime: time })
+      this.publish({ currentTime: this.getCurrentTime() })
       return
     }
 

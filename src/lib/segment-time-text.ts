@@ -1,7 +1,7 @@
 import type { RangeRules } from './segment-range'
 import { maxEndSeconds } from './segment-range'
 
-const TIME_TEXT_REGEX = /^-?[\d:., ]*\d[\d:., ]*$/
+const TIME_TEXT_REGEX = /^-?(?!.*::)[\d:., ]*\d[\d:., ]*$/
 const TIME_MULTIPLIERS = [1, 60, 3600] as const
 
 /** Seconds from `83.5`, `1:23.5`, `1:01:23,5` or `1 01 23`; null for anything else. */
@@ -17,7 +17,9 @@ function parseTimeText(text: string): number | null {
         sum + Number(part.replace(',', '.')) * TIME_MULTIPLIERS[index],
       0,
     )
-  return Number.isFinite(seconds) ? seconds : null
+  if (!Number.isFinite(seconds)) return null
+  // -0:30 has its sign on a part that is zero.
+  return trimmed.startsWith('-') ? -Math.abs(seconds) : seconds
 }
 
 export type TimeTextError =
