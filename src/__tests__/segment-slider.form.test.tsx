@@ -233,15 +233,6 @@ describe('SegmentSlider editing', () => {
     expect(getEndInput().value).toBe('00:30.156')
   })
 
-  it('moves a boundary of a long item at most a second per pixel', () => {
-    renderSlider(createSegment(), { runtimeSeconds: 3600 })
-    const track = trackOf100px()
-
-    fireEvent.pointerDown(getEndHandle(), { clientX: 20, clientY: 10 })
-    fireEvent.pointerMove(track, { clientX: 30, clientY: 10 })
-    expect(getEndInput().value).toBe('00:30.000')
-  })
-
   it('moves the boundary of its field by a frame on ArrowUp', () => {
     const { onUpdate } = renderSlider(createSegment(), {
       frameStepSeconds: 0.5,

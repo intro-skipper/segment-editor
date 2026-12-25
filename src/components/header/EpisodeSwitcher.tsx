@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Check, Play, Tv } from 'lucide-react'
@@ -256,6 +256,17 @@ const EpisodeListContent = function EpisodeListContentComponent({
     overscan: EPISODE_OVERSCAN,
   })
 
+  const currentIndex = episodes.findIndex(({ Id }) => Id === currentEpisodeId)
+  useLayoutEffect(() => {
+    if (!scrollElement || currentIndex === -1) return
+    // By its index, as a row out of view may not be in the page.
+    scrollElement.scrollTo({
+      top:
+        ((currentIndex + 0.5) / episodes.length) * scrollElement.scrollHeight -
+        scrollElement.clientHeight / 2,
+    })
+  }, [scrollElement, currentIndex, episodes.length])
+
   if (isLoading) {
     return (
       <output
@@ -421,7 +432,7 @@ export default function EpisodeSwitcher({
       <DropdownMenuContent
         align="start"
         sideOffset={8}
-        className="w-72 p-0 overflow-clip"
+        className="w-72 flex flex-col p-0 overflow-clip"
         onKeyDown={handleSwitcherKeyDown}
       >
         <SeasonSelector
@@ -441,7 +452,7 @@ export default function EpisodeSwitcher({
 
         <div
           ref={setEpisodeListElement}
-          className="overflow-y-auto max-h-(--spacing-popup-max-height) px-1.5 pbe-1.5"
+          className="min-h-0 overflow-y-auto max-h-(--spacing-popup-max-height) px-1.5 pbe-1.5"
           role="tabpanel"
           id="switcher-episodes"
           aria-labelledby={

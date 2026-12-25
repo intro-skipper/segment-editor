@@ -706,7 +706,7 @@ describe('leaving PlayerEditor with an unsaved Intro', () => {
     expect(server.stored()).toMatchObject([{ type: 'Intro' }])
   })
 
-  it('stays with the edits when the save fails', async () => {
+  it('waits for a quick save without a dialog, and stays when the save fails', async () => {
     const { server, saveAndLeave, path } = await leaveUnsavedIntro()
     server.fail('POST', 400)
     const release = server.hold('POST')
@@ -717,7 +717,10 @@ describe('leaving PlayerEditor with an unsaved Intro', () => {
     const typedStart = start.value
 
     fireEvent.click(saveAndLeave)
-    await screen.findByRole('button', { name: 'Leave' })
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    })
+    await screen.findByRole('button', { name: 'Leave' }, { timeout: 3000 })
     // Holding Enter must not leave before the save has succeeded.
     await waitFor(() => {
       expect(document.activeElement?.getAttribute('role')).toBe('alertdialog')

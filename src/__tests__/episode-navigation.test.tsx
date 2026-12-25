@@ -148,7 +148,7 @@ describe('NextEpisodeButton', () => {
   })
 
   it('names the next episode and its shortcut, and goes there', async () => {
-    render(<NextEpisodeButton episode={current} />)
+    render(<NextEpisodeButton episode={current} isDirty={false} />)
 
     const button = screen.getByRole('button', {
       name: 'player.nextEpisode: S1E3 Last',
@@ -168,7 +168,7 @@ describe('NextEpisodeButton', () => {
 
   it('is disabled at the end of the series', () => {
     adjacentRef.current = { previous, next: null }
-    render(<NextEpisodeButton episode={current} />)
+    render(<NextEpisodeButton episode={current} isDirty={false} />)
 
     expect(
       screen

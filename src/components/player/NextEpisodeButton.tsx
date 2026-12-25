@@ -14,10 +14,10 @@ const NEXT_HOTKEY_DISPLAY = formatForDisplay(EPISODE_HOTKEYS.nextEpisode)
 /** Leads to the next episode; stays visible but disabled at the last one of the series. */
 export function NextEpisodeButton({
   episode,
-  className,
+  isDirty,
 }: {
   episode: BaseItemDto
-  className?: string
+  isDirty: boolean
 }) {
   const { t } = useTranslation()
   const { data: adjacent } = useAdjacentEpisodes(episode)
@@ -29,7 +29,7 @@ export function NextEpisodeButton({
   return (
     <Button
       variant="outline"
-      className={className}
+      className={isDirty ? '@max-xs:hidden' : undefined}
       disabled={!nextId}
       onClick={() => {
         if (nextId) goToEpisode(nextId)
@@ -37,7 +37,9 @@ export function NextEpisodeButton({
       aria-label={nextLabel ? `${label}: ${nextLabel}` : label}
       title={`${nextLabel ?? label} (${NEXT_HOTKEY_DISPLAY})`}
     >
-      <span className="@max-2xl:hidden">{label}</span>
+      <span className={isDirty ? '@max-2xl:hidden' : '@max-lg:hidden'}>
+        {label}
+      </span>
       <ChevronRight className="size-5" aria-hidden />
     </Button>
   )

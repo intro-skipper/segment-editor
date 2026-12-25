@@ -63,7 +63,13 @@ export function EditorActionBar({
                 className="size-2 shrink-0 rounded-full bg-warning"
                 aria-hidden="true"
               />
-              <span className={canSave ? 'truncate' : undefined}>
+              <span
+                className={
+                  canSave
+                    ? 'line-clamp-2 leading-tight @max-lg:text-xs'
+                    : undefined
+                }
+              >
                 {!canSave
                   ? t('editor.cannotSave')
                   : isSaving
@@ -107,7 +113,7 @@ export function EditorActionBar({
               aria-label={t('editor.paste', 'Paste segment from clipboard')}
             >
               <ClipboardPaste className="size-4" aria-hidden="true" />
-              <span className={isDirty ? '@max-lg:hidden' : '@max-sm:hidden'}>
+              <span className={isDirty ? '@max-2xl:hidden' : '@max-sm:hidden'}>
                 {t('editor.paste', 'Paste')}
               </span>
             </Button>
@@ -130,10 +136,7 @@ export function EditorActionBar({
             {t('editor.saveSegment')}
           </Button>
           {item.Type === 'Episode' && (
-            <NextEpisodeButton
-              episode={item}
-              className={isDirty ? '@max-xs:hidden' : undefined}
-            />
+            <NextEpisodeButton episode={item} isDirty={isDirty} />
           )}
         </div>
       </div>

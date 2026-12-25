@@ -407,12 +407,10 @@ const frameStep = (frameStepSeconds: number | undefined) =>
     ? frameStepSeconds
     : undefined
 
-/** The most a boundary moves per pixel, where one of a long episode is several seconds. */
-const MAX_DRAG_SECONDS_PER_PIXEL = 1
-
 /**
- * How much slower a boundary moves away from the track, up or down: half as
- * fast every 25 pixels.
+ * How much slower than the pointer a boundary moves. On the track they move
+ * together, where one pixel of a long episode is seconds; away from it, up or
+ * down, the boundary slows down to half every 25 pixels.
  */
 const dragFineness = (distanceFromTrack: number) =>
   2 ** (Math.max(0, distanceFromTrack - 40) / 25)
@@ -591,7 +589,7 @@ function useRangeEdits({
       x: event.clientX,
       startY: event.clientY,
       seconds: rangeRef.current[boundary],
-      secondsPerPixel: Math.min(scale, MAX_DRAG_SECONDS_PER_PIXEL),
+      secondsPerPixel: scale,
       range: rangeRef.current,
       hasMoved: false,
     }

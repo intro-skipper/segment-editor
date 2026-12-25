@@ -12,25 +12,9 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/stores/app-store'
 
-/**
- * Resolves the theme for sonner based on app store theme setting.
- * Handles 'auto' by detecting system preference.
- */
-function resolveTheme(theme: 'auto' | 'dark' | 'light'): 'light' | 'dark' {
-  if (theme === 'auto') {
-    if (typeof window !== 'undefined') {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-    }
-    return 'light'
-  }
-  return theme
-}
-
 const TOAST_OFFSET = { top: '0.75rem', bottom: 'var(--spacing-toast-offset)' }
 
-const phoneQuery = window.matchMedia('(width < 40rem) and (height >= 30rem)')
+const phoneQuery = window.matchMedia('(width < 40rem) or (height < 30rem)')
 const subscribeToPhoneQuery = (listener: () => void) => {
   phoneQuery.addEventListener('change', listener)
   return () => phoneQuery.removeEventListener('change', listener)
@@ -45,7 +29,6 @@ const subscribeToPhoneQuery = (listener: () => void) => {
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppStore((state) => state.theme)
-  const resolvedTheme = resolveTheme(theme)
   const isPhone = useSyncExternalStore(
     subscribeToPhoneQuery,
     () => phoneQuery.matches,
@@ -53,7 +36,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 
   return (
     <Sonner
-      theme={resolvedTheme}
+      theme={theme === 'auto' ? 'system' : theme}
       position={isPhone ? 'top-center' : 'bottom-center'}
       offset={TOAST_OFFSET}
       mobileOffset={TOAST_OFFSET}

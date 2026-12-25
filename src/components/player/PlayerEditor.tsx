@@ -55,6 +55,8 @@ import {
 /** The toasts that the next edit makes stale; one at a time. */
 const EDIT_TOAST = 'edit'
 
+const SLOW_SAVE_MS = 1500
+
 /**
  * One row of the segment list.
  *
@@ -239,6 +241,19 @@ function useRenderPlayerEditor({
     disabled: !isDirty,
     withResolver: true,
   })
+
+  const isBlocked = blocker.status === 'blocked' && isDirty
+  // Next right after Save waits for a quick save without a question.
+  const [isSaveSlow, setIsSaveSlow] = React.useState(false)
+  const isWaitingForSave = isBlocked && isSaving
+  React.useEffect(() => {
+    if (!isWaitingForSave) return
+    const timer = setTimeout(() => setIsSaveSlow(true), SLOW_SAVE_MS)
+    return () => {
+      clearTimeout(timer)
+      setIsSaveSlow(false)
+    }
+  }, [isWaitingForSave])
 
   const proceedBlockedNavigation = React.useEffectEvent(() => {
     blocker.proceed?.()
@@ -693,6 +708,7 @@ function useRenderPlayerEditor({
         {(editingSegments.length > 0 ||
           isDirty ||
           !canSave ||
+          canUndo ||
           item.SeriesId) && (
           <EditorActionBar
             item={item}
@@ -718,7 +734,7 @@ function useRenderPlayerEditor({
       />
 
       <UnsavedChangesDialog
-        open={blocker.status === 'blocked' && isDirty}
+        open={isBlocked && (!isSaving || isSaveSlow)}
         canSave={canSave}
         isSaving={isSaving}
         onStay={() => blocker.reset?.()}

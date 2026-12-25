@@ -317,20 +317,6 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
   --radius-4xl: calc(var(--radius) + 0.75rem);
 }
 
-/* On a phone held sideways, a higher toast covers the timeline. */
-@media (height < 30rem) {
-  :root {
-    --spacing-toast-offset: 0.5rem;
-  }
-}
-
-/* Wide enough, toasts fit between the count and the buttons of the action bar, in every language. */
-@media (width >= 80rem) {
-  :root {
-    --spacing-toast-offset: 0.75rem;
-  }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;

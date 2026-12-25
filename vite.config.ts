@@ -51,6 +51,11 @@ export const standaloneHead: Plugin = {
         tag: 'link',
         attrs: { rel: 'manifest', href: '/manifest.webmanifest' },
       },
+      {
+        tag: 'script',
+        // The saved theme, for what shows before the app has run.
+        children: `{const s=JSON.parse(localStorage.getItem('segment-editor-app')??'{}').state,c=document.documentElement;if(s?.theme==='light'||s?.theme==='dark'){c.classList.add(s.theme);c.style.colorScheme=s.theme}if(s?.monochrome)c.classList.add('monochrome')}`,
+      },
       // The router asks for the player's files only once the entry has run.
       ...(bundle
         ? [
