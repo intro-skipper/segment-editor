@@ -54,7 +54,7 @@ export type SegmentPatch = Partial<
 interface Draft {
   itemId: string
   segments: Array<Segment> | null
-  /** Null until a segment is chosen: then the first of `preferredType` is active. */
+  /** Null until a segment is chosen; until then the first of `preferredType` is active. */
   activeIndex: number | null
   /** The type worked on last, which the next item starts with. */
   preferredType: Segment['type']
@@ -509,6 +509,9 @@ export function useSegmentEditSession(
     // flight stay unsaved, now on top of what it wrote.
     setDraft((previous) => {
       if (previous.itemId !== itemId) return previous
+      // The item was left and opened again since, so nothing was undone in it.
+      if (!previous.segments && !previous.undoTo && !previous.redoTo)
+        return previous
       return previous.segments && isSameSegmentSet(previous.segments, saving)
         ? { ...previous, segments: null }
         : {

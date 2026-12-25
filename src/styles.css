@@ -108,7 +108,7 @@
   --spacing-dialog-wide-max-width: min(48rem, calc(100% - 2rem));
   --spacing-empty-state-min-height: 50svh;
   /* Leaves room for the header, the timeline, the controls, the action bar and
-     two segments, from 63rem on three. */
+     two segments, from 64.25rem on three. */
   --spacing-player-max-height: max(
     14rem,
     min(100svh - 31.25rem, max(26rem, 100svh - 38.25rem))

@@ -337,7 +337,7 @@ export class PlaybackEngine<
 
     if (load.started) this.captureCarry()
     this.unload()
-    this.begin(load.item, load.itemId, load.mediaSourceId)
+    this.begin(load.item, load.itemId, load.mediaSourceId, true)
   }
 
   /**
@@ -450,7 +450,12 @@ export class PlaybackEngine<
     this.subtitles.setOffset(0)
   }
 
-  private begin(item: BaseItemDto, itemId: string, mediaSourceId: string) {
+  private begin(
+    item: BaseItemDto,
+    itemId: string,
+    mediaSourceId: string,
+    keepsTracks = false,
+  ) {
     const load: Load = {
       item,
       itemId,
@@ -460,7 +465,7 @@ export class PlaybackEngine<
       started: false,
     }
     this.current = load
-    this.tracks.load(load)
+    this.tracks.load(load, keepsTracks)
     this.update({ itemId, status: { kind: 'resolving' } })
     void this.resolve(load)
   }

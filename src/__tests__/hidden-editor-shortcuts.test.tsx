@@ -64,7 +64,6 @@ it('ignores shortcuts while Jellyfin shows another page or a menu has the focus'
   expect(pressSpace()).toBe(false)
   expect(onSpace).toHaveBeenCalledTimes(2)
 
-  // Nor while a menu has the focus.
   const menu = document.createElement('div')
   menu.role = 'menu'
   menu.tabIndex = -1

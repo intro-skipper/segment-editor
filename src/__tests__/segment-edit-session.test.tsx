@@ -307,6 +307,31 @@ describe('segment edit session', () => {
     expect(result.current.isDirty).toBe(true)
   })
 
+  it('shows what a save wrote when the item was left and opened again meanwhile', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const { result, rerender } = await renderLoadedSession()
+    const release = server.hold('PUT')
+    act(() => result.current.update({ id: INTRO.id }, { endSeconds: 95 }))
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.save()
+    })
+
+    rerender({ id: OTHER_ITEM_ID })
+    rerender({ id: ITEM_ID })
+    release()
+    await act(() => saving)
+
+    await waitFor(() => {
+      expect(result.current.segments.map((s) => s.endSeconds)).toEqual([95])
+    })
+    expect(result.current.isDirty).toBe(false)
+  })
+
   it('follows the server again once every edit is undone', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

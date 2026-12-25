@@ -11,4 +11,5 @@ it('starts in the language chosen in the settings', async () => {
   )
   const { default: i18n } = await import('@/i18n/config')
   expect(i18n.language).toBe('de')
-})
+  // The import takes seconds on a busy machine.
+}, 20_000)

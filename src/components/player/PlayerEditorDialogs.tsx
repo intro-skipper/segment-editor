@@ -1,8 +1,3 @@
-/**
- * The confirmation dialogs PlayerEditor opens: clipboard import and the
- * unsaved-changes navigation guard.
- */
-
 import { useEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'

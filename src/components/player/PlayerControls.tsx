@@ -303,7 +303,6 @@ export function PlayerControls({
           </Button>
         )}
 
-        {/* Fullscreen button */}
         {display.onToggleFullscreen && (
           <Button
             variant="player"
@@ -323,7 +322,6 @@ export function PlayerControls({
           </Button>
         )}
 
-        {/* Settings menu */}
         <PlayerSettingsMenu {...settings} isFullscreen={isFullscreen} />
       </div>
     </div>

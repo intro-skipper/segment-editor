@@ -6,11 +6,9 @@ import { cn } from '@/lib/utils'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { NextEpisodeButton } from './NextEpisodeButton'
 
-/** Pre-computed platform-aware shortcut displays for the button titles */
 const MOD_S_DISPLAY = formatForDisplay('Mod+S')
 const MOD_Z_DISPLAY = formatForDisplay('Mod+Z')
 
-/** Sticky bottom bar: dirty/saving status plus undo, discard, paste, save and the next episode. */
 export function EditorActionBar({
   item,
   canSave,

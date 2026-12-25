@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-/** The keys whose symbols few people know, by the key of their name. */
+/** The names of the keys whose symbols few people know, as translation keys. */
 const NAMED_KEYS: Partial<Record<string, ParseKeys>> = {
   [formatForDisplay('Space')]: 'shortcuts.space',
   [formatForDisplay('Delete')]: 'shortcuts.delete',
@@ -24,7 +24,6 @@ const SHORTCUT_GROUPS_DISPLAY = PLAYER_SHORTCUT_GROUPS.map((group) => ({
   })),
 }))
 
-/** Every player-page shortcut, grouped by task. */
 export function PlayerShortcutsDialog({
   open,
   onOpenChange,

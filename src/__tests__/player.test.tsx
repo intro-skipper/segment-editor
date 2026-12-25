@@ -331,7 +331,6 @@ async function mountedVideo(container: HTMLElement) {
   return video
 }
 
-/** Hides the player, as its settings menu does. */
 function hidePlayer() {
   openMenu('Player settings')
   fireEvent.click(menuItem('player.hide'))

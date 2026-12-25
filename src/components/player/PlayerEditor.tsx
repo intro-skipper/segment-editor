@@ -507,7 +507,6 @@ function useRenderPlayerEditor({
   const handleCreateSegmentOfType = (type: MediaSegmentType) =>
     handleCreateSegment({ type, start: getPlayerTime() })
 
-  /** Saves, unless a time field holds text that is not a usable time. */
   const handleSave = () => {
     const unusable = listRef.current?.querySelector<HTMLInputElement>(
       'input[aria-invalid="true"]',

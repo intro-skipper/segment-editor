@@ -38,7 +38,6 @@ function dispatchFullscreenChange(element: Element | null) {
   })
 }
 
-/** The mouse-event members handleVideoClick reads. */
 type MouseInteraction = Pick<MouseEvent, 'detail' | 'target'>
 
 function createMouseInteraction(target: HTMLElement, detail = 1): MouseEvent {

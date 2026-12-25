@@ -21,11 +21,8 @@ const subscribeToPhoneQuery = (listener: () => void) => {
 }
 
 /**
- * Toast notification component using sonner.
- * Integrates with the app's theme system via Zustand store.
- * Displays notifications at the bottom centre with auto-dismiss, clear of the
- * buttons in the editor's action bar. On a phone they are at the top, as they
- * would cover the segment being edited.
+ * Toasts show at the bottom, clear of the buttons in the editor's action bar.
+ * On a phone they are at the top, as they would cover the segment being edited.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
   const theme = useAppStore((state) => state.theme)

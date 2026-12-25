@@ -170,11 +170,6 @@ describe('API Operation Notifications', () => {
     )
   })
 
-  /**
-   * Property: Default duration is applied when not specified
-   * For any notification without explicit duration, the default
-   * duration of 4000ms SHALL be applied, or 10 s when it is negative.
-   */
   it('applies default duration when not specified', async () => {
     await fc.assert(
       fc.property(

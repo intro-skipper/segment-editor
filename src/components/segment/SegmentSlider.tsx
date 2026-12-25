@@ -39,7 +39,6 @@ const { MIN_SEGMENT_GAP } = SEGMENT_CONFIG
 
 type Boundary = keyof SegmentRange
 
-/** The segment's type, which opens a menu to change it when that is allowed. */
 function SegmentTypeChip({
   type,
   onSelect,
@@ -82,7 +81,6 @@ interface SegmentActionsProps {
   onDelete: () => void
 }
 
-/** The menu of rarer actions and the delete button. */
 function SegmentActions({
   onCopy,
   onCopyAllAsJson,
@@ -143,7 +141,6 @@ interface BoundaryButtonsProps {
   boundary: Boundary
   /** Sets the boundary to the player's position. */
   onSetFromPlayer: (boundary: Boundary) => void
-  /** Moves the player to the boundary. */
   onSeek: (boundary: Boundary) => void
 }
 
@@ -202,13 +199,10 @@ interface BoundaryFieldProps extends BoundaryButtonsProps {
   onType: (boundary: Boundary, text: string) => void
   /** Ends typing, on blur and Enter. */
   onTyped: () => void
-  /** Takes back what was typed, on Escape. */
   onCancelTyping: () => void
-  /** Moves the boundary by the pressed arrow key. */
   onNudge: (boundary: Boundary, event: React.KeyboardEvent) => void
 }
 
-/** One boundary's time field with its buttons. */
 function BoundaryField({
   id,
   boundary,
@@ -291,7 +285,6 @@ interface BoundaryHandleProps {
   onBlur: () => void
 }
 
-/** One boundary's handle on the track. */
 function BoundaryHandle({
   boundary,
   seconds,
@@ -401,7 +394,6 @@ interface SegmentSliderProps {
   onChangeType?: (index: number, type: MediaSegmentType) => void
 }
 
-/** The step between frames, when it is known. */
 const frameStep = (frameStepSeconds: number | undefined) =>
   frameStepSeconds !== undefined && frameStepSeconds > 0
     ? frameStepSeconds
@@ -448,7 +440,6 @@ function useRangeEdits({
   onPlayerTimestamp,
   getPlayerTime,
 }: RangeEditsOptions) {
-  /** Where the running drag stands. */
   const dragRef = React.useRef<{
     boundary: Boundary
     /** The pointer: where it was last, and the height it started at. */

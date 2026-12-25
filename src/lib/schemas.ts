@@ -22,7 +22,6 @@ export const JellyfinIdSchema = z
     ),
   )
 
-/** The `$itemId` path parameter every detail route takes. */
 export const ItemParamsSchema = z.object({ itemId: JellyfinIdSchema })
 
 const MediaSegmentTypeSchema = z.enum([

@@ -11,7 +11,6 @@ import { EPISODE_HOTKEYS } from '@/lib/player-shortcuts'
 
 const NEXT_HOTKEY_DISPLAY = formatForDisplay(EPISODE_HOTKEYS.nextEpisode)
 
-/** Leads to the next episode; stays visible but disabled at the last one of the series. */
 export function NextEpisodeButton({
   episode,
   isDirty,

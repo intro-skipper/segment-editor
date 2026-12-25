@@ -159,8 +159,8 @@ export class PlaybackTracks {
     return this.state.activeAudioIndex
   }
 
-  /** Starts a load's selection from the persisted preferences. */
-  load(load: TrackLoad): void {
+  /** Starts a load's selection from the persisted preferences, or keeps that of the load before. */
+  load(load: TrackLoad, keepsSelection = false): void {
     const { audioTracks, subtitleTracks } = extractTracks(load.item)
     const preferences = useAppStore.getState().trackPreferences
     this.current = load
@@ -169,15 +169,17 @@ export class PlaybackTracks {
     this.set({
       audioTracks,
       subtitleTracks,
-      activeAudioIndex: findPreferredAudioStreamIndex(
-        audioTracks,
-        preferences.preferredAudioLanguage,
-      ),
-      activeSubtitleIndex: findPreferredSubtitleIndex(
-        subtitleTracks,
-        preferences.preferredSubtitleLanguage,
-        preferences.subtitlesEnabled,
-      ),
+      ...(!keepsSelection && {
+        activeAudioIndex: findPreferredAudioStreamIndex(
+          audioTracks,
+          preferences.preferredAudioLanguage,
+        ),
+        activeSubtitleIndex: findPreferredSubtitleIndex(
+          subtitleTracks,
+          preferences.preferredSubtitleLanguage,
+          preferences.subtitlesEnabled,
+        ),
+      }),
       switching: false,
     })
   }

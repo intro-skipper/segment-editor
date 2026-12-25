@@ -32,10 +32,10 @@ export const EPISODE_HOTKEYS = {
 /** Toggles the shortcuts dialog, registered by PlayerSettingsMenu. */
 export const SHORTCUTS_DIALOG_HOTKEY = '?'
 
-/** The shortcuts dialog's content, grouped by task: a superset of PLAYER_HOTKEYS.
- *  Includes shortcuts registered in PlayerEditor (Mod+S, Mod+C, Mod+V, Mod+Z, Mod+Shift+Z, Mod+Y,
- *  Delete, [, ], Shift+E, Shift+F),
- *  EPISODE_HOTKEYS, SHORTCUTS_DIALOG_HOTKEY and the header's search. */
+/**
+ * The shortcuts dialog's content. The keys written out here are registered in
+ * PlayerEditor, and those of the search in Header.
+ */
 export const PLAYER_SHORTCUT_GROUPS = Object.freeze([
   {
     labelKey: 'shortcuts.groupPlayback',

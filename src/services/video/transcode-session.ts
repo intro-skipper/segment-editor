@@ -15,7 +15,6 @@ const ACTIVE_ENCODINGS_ENDPOINT = 'Videos/ActiveEncodings'
 const activeEncodingQuery = (playSessionId: string) =>
   new URLSearchParams({ deviceId: getDeviceId(), playSessionId })
 
-/** Stops the server-side transcode for a play session. */
 export async function stopActiveEncoding({
   playSessionId,
 }: ActiveEncodingOptions): Promise<void> {

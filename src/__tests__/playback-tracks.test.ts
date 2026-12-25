@@ -456,6 +456,23 @@ describe('selectAudio', () => {
     expect(backend.getPlaybackConfig).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the exact tracks on a retry', async () => {
+    const { engine, tracks } = await start({ strategy: 'hls' })
+    await tracks.selectAudio(ENGLISH_COMMENTARY)
+    await tracks.selectSubtitle(ENGLISH_ASS)
+    useAppStore.setState({
+      trackPreferences: { ...preferences(), subtitlesEnabled: false },
+    })
+
+    engine.retry()
+    await settle()
+
+    expect(tracks.getState()).toMatchObject({
+      activeAudioIndex: ENGLISH_COMMENTARY,
+      activeSubtitleIndex: ENGLISH_ASS,
+    })
+  })
+
   it('applies the persisted language to the next item', async () => {
     const { engine, backend, tracks } = await start()
     await tracks.selectAudio(JAPANESE)

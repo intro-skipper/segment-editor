@@ -13,11 +13,6 @@ interface PlayerKeyboardOptions {
   onToggleFullscreen: () => void
 }
 
-/**
- * Binds the player shortcuts to the provider's engine: Space=Play, W/S=Skip
- * size, A/D and the left and right arrows=Skip, ,/.=Frame step,
- * E/F=Timestamps, M=Mute, F11=Fullscreen, C=Subtitles, Alt+./Alt+,=Speed.
- */
 export function usePlayerKeyboard({
   skipTimeIndex,
   onCycleSkipTime,

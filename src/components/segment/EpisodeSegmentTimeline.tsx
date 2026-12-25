@@ -15,7 +15,6 @@ interface EpisodeSegmentTimelineProps {
  */
 const SEGMENT_PREFETCH_ROOT_MARGIN = '600px 0px'
 
-/** An episode's segments, read once it comes near the viewport. */
 export function EpisodeSegmentTimeline({
   episodeId,
   runtimeSeconds,

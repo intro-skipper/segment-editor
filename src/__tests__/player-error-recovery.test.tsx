@@ -123,11 +123,9 @@ describe('HLS error recovery', () => {
 
     video.currentTime = 42
     engine.retry()
-    // The error gives way to the loader immediately on retry...
     expect(engine.getSnapshot().status).toEqual({ kind: 'resolving' })
     expect(hls.destroyed).toBe(true)
 
-    // ...and a fresh instance resumes at the same position.
     await settle()
     expect(FakeHls.instances).toHaveLength(2)
     expect(engine.hlsRef.current).toBe(latestHls())
