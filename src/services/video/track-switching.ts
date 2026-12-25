@@ -7,6 +7,7 @@
 
 import type { AudioTrackInfo, SubtitleTrackInfo } from '@/services/video/tracks'
 import type { PlaybackStrategy } from '@/services/video/api'
+import type { MediaSourceInfo } from '@/services/video/compatibility'
 import { getContainerDefaultAudioTrack } from '@/services/video/tracks'
 import { getVideoStreamUrl } from '@/services/video/api'
 import { createPlaySessionId } from '@/services/video/session'
@@ -68,6 +69,8 @@ export interface TrackSwitchOptions {
   itemId: string
   /** Media source ID for URL generation */
   mediaSourceId?: string
+  /** The source's video stream, which decides the codecs a transcode may send */
+  video?: MediaSourceInfo['video']
   /** Callback to reload HLS stream with new URL (for audio track switching in HLS mode) */
   onReloadHls: (reload: HlsReloadRequest) => Promise<void>
   /** AbortSignal that cancels stale async operations (native audio wait, transcode reload) */
@@ -110,15 +113,14 @@ export type TrackSwitchResult =
  * An HLS request for audio stream `audioStreamIndex` under a new play session.
  * No StartTimeTicks: the playback engine carries the position across the reload.
  */
-function getHlsUrlWithAudioTrack(
-  itemId: string,
+async function getHlsUrlWithAudioTrack(
+  { itemId, mediaSourceId, video }: TrackSwitchOptions,
   audioStreamIndex: number,
-  mediaSourceId?: string,
-): HlsReloadRequest {
+): Promise<HlsReloadRequest> {
   const playSessionId = createPlaySessionId()
   return {
-    url: getVideoStreamUrl(
-      { itemId, mediaSourceId, playSessionId },
+    url: await getVideoStreamUrl(
+      { itemId, mediaSourceId, playSessionId, video },
       audioStreamIndex,
     ),
     playSessionId,
@@ -377,6 +379,7 @@ async function reloadHlsAudioTrack(
   options: TrackSwitchOptions,
   messages: HlsReloadMessages,
 ): Promise<TrackSwitchResult> {
+  const reload = await getHlsUrlWithAudioTrack(options, trackIndex)
   // A stale request (newer selection, item change, unmount) must not restart
   // the stream as a transcode for an outdated index. The no-op success is
   // discarded along with the rest of the aborted operation's result.
@@ -384,9 +387,6 @@ async function reloadHlsAudioTrack(
     return { success: true }
   }
 
-  const { itemId, mediaSourceId, onReloadHls } = options
-
-  const reload = getHlsUrlWithAudioTrack(itemId, trackIndex, mediaSourceId)
   if (!reload.url) {
     return createTrackSwitchError(
       'network_error',
@@ -396,7 +396,7 @@ async function reloadHlsAudioTrack(
   }
 
   try {
-    await onReloadHls(reload)
+    await options.onReloadHls(reload)
   } catch (err) {
     return createTrackSwitchError(
       'unknown_error',

@@ -1,5 +1,6 @@
 import type { ParseKeys } from 'i18next'
 import type { PlaybackStrategy } from '@/services/video/api'
+import { extractMediaSourceInfo } from '@/services/video/api'
 import type {
   HlsReloadRequest,
   HlsTrackController,
@@ -424,6 +425,7 @@ export class PlaybackTracks {
       hlsInstance: this.hls.current,
       itemId: load.itemId,
       mediaSourceId: load.mediaSourceId,
+      video: extractMediaSourceInfo(load.item)?.video,
       audioTracks: this.state.audioTracks,
       subtitleTracks: this.state.subtitleTracks,
       onReloadHls: this.reloadHls,
