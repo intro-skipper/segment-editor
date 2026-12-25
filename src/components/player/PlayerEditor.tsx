@@ -200,6 +200,7 @@ function useRenderPlayerEditor({
     segments: editingSegments,
     activeIndex,
     isLoading,
+    canSave,
     isDirty,
     isSaving,
     create,
@@ -547,6 +548,7 @@ function useRenderPlayerEditor({
 
       <UnsavedChangesDialog
         open={blocker.status === 'blocked' && isDirty}
+        canSave={canSave}
         isSaving={isSaving}
         onStay={() => blocker.reset?.()}
         onLeave={() => blocker.proceed?.()}
@@ -561,6 +563,7 @@ function useRenderPlayerEditor({
       />
 
       <EditorActionBar
+        canSave={canSave}
         isDirty={isDirty}
         isSaving={isSaving}
         segmentCount={editingSegments.length}
