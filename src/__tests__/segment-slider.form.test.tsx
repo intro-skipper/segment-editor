@@ -9,7 +9,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest'
 import { asElement } from './helpers/dom'
 import { lookup } from '@/lib/utils'
 import { resolveTranslation } from './helpers/i18n-mock'
@@ -339,6 +347,23 @@ describe('SegmentSlider editing', () => {
     expect(onPreview).toHaveBeenLastCalledWith(42)
   })
 
+  it('does not go back to the typed time after an arrow key moved on from it', () => {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const onPreview = vi.fn()
+    renderSlider(createSegment(), { onPreview })
+    const input = getStartInput()
+    fireEvent.change(input, { target: { value: '15' } })
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    onPreview.mockClear()
+
+    vi.advanceTimersByTime(1000)
+
+    expect(onPreview).not.toHaveBeenCalled()
+  })
+
   it('keeps an unusable time in its field on Enter', () => {
     renderSlider()
     const input = getStartInput()
@@ -445,6 +470,19 @@ describe('SegmentSlider editing', () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(getEndInput().value).toBe('00:20.000')
     expect(onUpdate).not.toHaveBeenCalled()
+  })
+
+  it('moves the start up to the end on End while the runtime is unknown', () => {
+    const { onUpdate } = renderSlider(createSegment(), { runtimeSeconds: 0 })
+
+    fireEvent.keyDown(screen.getByRole('slider', { name: /start handle/i }), {
+      key: 'End',
+    })
+
+    const { start, end } = onUpdate.mock.lastCall?.[0] ?? {}
+    expect(end).toBe(20)
+    expect(start).toBeGreaterThan(19)
+    expect(start).toBeLessThan(20)
   })
 
   it('exposes frame step precision on range handles', () => {

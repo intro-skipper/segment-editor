@@ -493,9 +493,14 @@ function useRangeEdits({
     })
   }
 
+  const dropPreview = () => {
+    clearTimeout(pendingPreviewRef.current?.timer)
+    pendingPreviewRef.current = null
+  }
+
   /** Seeks once the typing pauses, not to every position on the way. */
   const previewSoon = (seconds: number) => {
-    clearTimeout(pendingPreviewRef.current?.timer)
+    dropPreview()
     const run = () => {
       pendingPreviewRef.current = null
       onPreview?.(seconds)
@@ -532,8 +537,7 @@ function useRangeEdits({
   }
 
   const cancelTyping = () => {
-    clearTimeout(pendingPreviewRef.current?.timer)
-    pendingPreviewRef.current = null
+    dropPreview()
     if (typingBaseRef.current && isEditingRef.current) {
       const { range: before, playerTime } = typingBaseRef.current
       isEditingRef.current = false
@@ -549,7 +553,7 @@ function useRangeEdits({
       event.shiftKey,
       {
         min: 0,
-        max: maxEnd,
+        max: boundary === 'start' ? rangeRef.current.end : maxEnd,
         value: rangeRef.current[boundary],
         stepFine: frameStep(frameStepSeconds),
       },
@@ -557,6 +561,7 @@ function useRangeEdits({
     // The end has nowhere to go while the runtime is unknown.
     if (!handled || !Number.isFinite(newValue)) return
     event.preventDefault()
+    dropPreview()
     typingBaseRef.current = null
     setTyped(null)
     move(boundary, newValue, true)

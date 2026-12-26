@@ -324,6 +324,17 @@ function useScrubberInteraction({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (safeDuration <= 0) return
 
+    if (chapterMarkers.length > 0 && /^Page(Up|Down)$/.test(e.key)) {
+      e.preventDefault()
+      const chapter =
+        e.key === 'PageUp'
+          ? chapterMarkers.find(({ time }) => time > safeCurrentTime)
+          : // The second lets repeated presses go on back while it plays.
+            chapterMarkers.findLast(({ time }) => time < safeCurrentTime - 1)
+      if (chapter) onSeek(chapter.time)
+      return
+    }
+
     const result = handleRangeKeyboard(e.key, e.shiftKey, {
       min: 0,
       max: safeDuration,
@@ -410,6 +421,9 @@ export function PlayerScrubber({
     : 0
   const rangeMax = Math.round(safeDuration)
   const chapterMarkers = getChapterMarkers(chapters, safeDuration)
+  const chapterName = chapterMarkers.findLast(
+    ({ time }) => time <= safeCurrentTime,
+  )?.name
   const rangeValue = clamp(Math.round(safeCurrentTime), 0, rangeMax)
 
   const {
@@ -486,11 +500,19 @@ export function PlayerScrubber({
           onKeyDown={handleKeyDown}
           className="sr-only"
           aria-label={t('accessibility.player.progressLabel', 'Video progress')}
-          aria-valuetext={t('accessibility.player.videoProgress', {
-            current: formatTime(safeCurrentTime),
-            total: formatTime(safeDuration),
-            defaultValue: '{{current}} of {{total}}',
-          })}
+          aria-valuetext={[
+            t('accessibility.player.videoProgress', {
+              current: formatTime(safeCurrentTime),
+              total: formatTime(safeDuration),
+              defaultValue: '{{current}} of {{total}}',
+            }),
+            chapterName,
+          ]
+            .filter(Boolean)
+            .join(', ')}
+          aria-keyshortcuts={
+            chapterMarkers.length > 0 ? 'PageUp PageDown' : undefined
+          }
         />
         <ScrubberTrack
           bufferedStyle={bufferedStyle}

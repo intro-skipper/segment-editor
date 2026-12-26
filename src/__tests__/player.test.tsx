@@ -1045,8 +1045,13 @@ describe('PlayerEditor segment edits', () => {
     expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(true)
     expect(video.paused).toBe(false)
 
+    // M leaves the focus where Tab put it.
+    fireEvent.keyDown(stamp, { key: 'm' })
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(true)
+
     // The ? of the shortcuts dialog, which gives the focus back on closing.
     fireEvent.keyDown(stamp, { key: '?' })
+    fireEvent.focusIn(stamp)
     expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(false)
   })
 })
@@ -1300,6 +1305,24 @@ describe('Player keyboard shortcuts', () => {
     fireEvent.click(button('Fullscreen'))
 
     expect(requestFullscreen).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves fullscreen with the player', async () => {
+    const { container, unmount } = await renderPlayer()
+    container.id = 'segment-editor-root'
+    const exitFullscreen = vi.fn(async () => {})
+    Object.defineProperties(document, {
+      fullscreenElement: { configurable: true, get: () => container },
+      exitFullscreen: { configurable: true, value: exitFullscreen },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenElement')
+      Reflect.deleteProperty(document, 'exitFullscreen')
+    })
+
+    unmount()
+
+    expect(exitFullscreen).toHaveBeenCalledOnce()
   })
 
   it('switches between fit and fill from the fullscreen controls', async () => {

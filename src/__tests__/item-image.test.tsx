@@ -28,6 +28,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -48,4 +49,33 @@ it('keeps the blurhash under the photo once the photo has loaded', () => {
   expect(
     container.querySelector(`img[src="${BLURHASH_DATA_URL}"]`),
   ).toBeTruthy()
+})
+
+it('asks for whole pixels at a zoomed page', async () => {
+  vi.stubGlobal('devicePixelRatio', 1.1)
+  vi.resetModules()
+  const [{ ItemImage: ZoomedImage }, stores] = await Promise.all([
+    import('@/components/media/ItemImage'),
+    import('@/stores/api-store'),
+  ])
+  stores.useApiStore.setState({
+    serverAddress: 'https://jellyfin.example',
+    apiKey: 'api-key',
+  })
+  render(
+    <ZoomedImage
+      item={{
+        Id: '0123456789abcdef0123456789abcdef',
+        Name: 'Movie',
+        ImageTags: { Primary: 'tag' },
+      }}
+      maxWidth={205}
+      maxHeight={305}
+    />,
+  )
+
+  const { src } = screen.getByRole<HTMLImageElement>('img', { name: 'Movie' })
+  const { searchParams } = new URL(src)
+  expect(searchParams.get('maxWidth')).toBe('226')
+  expect(searchParams.get('maxHeight')).toBe('336')
 })

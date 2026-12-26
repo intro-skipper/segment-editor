@@ -252,7 +252,8 @@ export default function Header() {
         page: undefined,
         search: undefined,
       },
-      replace: true,
+      // From the library chooser, one step back returns to it.
+      replace: selectedCollection !== undefined,
     })
   }
 
@@ -294,11 +295,14 @@ export default function Header() {
   }, [pageTitle])
 
   const holdTyped = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key.length !== 1 || event.ctrlKey || event.metaKey) return
+    const { key } = event
+    const isBackspace = key === 'Backspace'
+    if ((key.length !== 1 && !isBackspace) || event.ctrlKey || event.metaKey)
+      return
     if (document.activeElement?.closest('[role=dialog]')) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    setTypedAhead((text) => text + event.key)
+    setTypedAhead((text) => (isBackspace ? text.slice(0, -1) : text + key))
   })
   useEffect(() => {
     if (!commandPaletteOpen) return

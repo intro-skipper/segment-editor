@@ -603,6 +603,60 @@ describe('segment edit session', () => {
     ])
   })
 
+  it.each(['undo', 'discard'] as const)(
+    'can put back what a partial save removed when %s came first',
+    async (command) => {
+      const server = fakeSegmentServer({
+        itemId: ITEM_ID,
+        bulk: false,
+        segments: [RECAP],
+      })
+      const { result } = await renderLoadedSession()
+      server.fail('POST', 400, { times: 1 })
+      const release = server.hold('POST')
+
+      act(() => result.current.importSegments([INTRO], 'replace'))
+      let saving: Promise<void> = Promise.resolve()
+      act(() => {
+        saving = result.current.save()
+      })
+      act(() => result.current[command]())
+      release()
+      await act(() => saving)
+      expect(server.stored()).toEqual([])
+
+      await waitFor(() => expect(result.current.isDirty).toBe(true))
+      expect(types(result.current.segments)).toEqual(['Recap'])
+      await act(() => result.current.save())
+      expect(types(server.stored())).toEqual(['Recap'])
+    },
+  )
+
+  it('follows the server when all edits were undone during a save that conflicts', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const { result } = await renderLoadedSession()
+    server.changeElsewhere([RECAP])
+    const release = server.hold('PUT')
+
+    act(() => result.current.remove({ id: INTRO.id }))
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.save()
+    })
+    act(() => result.current.undo())
+    release()
+    await act(() => saving)
+
+    await waitFor(() =>
+      expect(types(result.current.segments)).toEqual(['Recap']),
+    )
+    expect(result.current.isDirty).toBe(false)
+  })
+
   it('keeps edits made while a save is in flight', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

@@ -500,13 +500,23 @@ export function useSegmentEditSession(
         base: draft.base,
         segments: saving,
       })
-    } catch {
+    } catch (error) {
       // onError reported it; the draft stays for another try. A draft that
       // started before the server set loaded keeps only adding segments.
+      if (draft.base === UNREAD_SNAPSHOT) return
+      // Edits undone since may be written in part. A conflict wrote none.
+      const before =
+        AppError.from(error).code === ErrorCodes.CONFLICT
+          ? null
+          : serverSegments
       setDraft((previous) =>
-        previous.itemId !== itemId || previous.base === UNREAD_SNAPSHOT
+        previous.itemId !== itemId || isUntouched(previous)
           ? previous
-          : { ...previous, base: 'reread' },
+          : {
+              ...previous,
+              segments: previous.segments ?? before,
+              base: 'reread',
+            },
       )
       return
     }

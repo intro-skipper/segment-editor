@@ -57,6 +57,8 @@ interface PlayerProps {
  * The editor's player: connects the provider's engine to its `<video>` while
  * mounted, and adds layout, fullscreen, shortcuts and caption tracks.
  */
+const APP_ROOT_ID = 'segment-editor-root'
+
 export function Player({
   item,
   segments,
@@ -95,7 +97,7 @@ export function Player({
 
     // The app, not the player, so toasts, menus and dialogs show there too, and
     // not the page, which is Jellyfin's for the plugin.
-    const app = document.getElementById('segment-editor-root')
+    const app = document.getElementById(APP_ROOT_ID)
     if (typeof app?.requestFullscreen === 'function') {
       app.requestFullscreen().catch(() => {
         // Can fail due to permissions policy, missing user gesture, or
@@ -117,6 +119,17 @@ export function Player({
       }
     }
   }
+
+  // The app stays when the player goes, and cannot scroll in fullscreen.
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement?.id !== APP_ROOT_ID) return
+      document.exitFullscreen().catch(() => {
+        // It may have ended meanwhile.
+      })
+    },
+    [],
+  )
 
   const {
     isFullscreen,

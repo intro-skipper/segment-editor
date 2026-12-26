@@ -58,13 +58,14 @@ export function usePlayerKeyboard({
 function useSpaceUnlessTabbed(togglePlay: () => void): void {
   // :focus-visible cannot tell: the Space key itself already turns it on.
   const isTabbedRef = useRef(false)
+  /** Whether the last key was a shortcut or typed text, which may move the focus. */
+  const isCharacterRef = useRef(false)
   const isPageShown = useIsPageShown()
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const { key, target } = event
     if (key === 'Tab') isTabbedRef.current = true
-    // Any shortcut or typed text.
-    else if (key.length === 1 && key !== ' ') isTabbedRef.current = false
+    isCharacterRef.current = key.length === 1 && key !== ' '
     if (
       key === ' ' &&
       isPageShown &&
@@ -83,10 +84,15 @@ function useSpaceUnlessTabbed(togglePlay: () => void): void {
     const onPointerDown = () => {
       isTabbedRef.current = false
     }
+    const onFocusIn = () => {
+      if (isCharacterRef.current) isTabbedRef.current = false
+    }
     document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('focusin', onFocusIn)
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [])

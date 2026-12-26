@@ -114,7 +114,8 @@ export async function testConnectionWithCredentials(
       return DEFAULT_RESULT
     }
 
-    if (AppError.from(error).code === ErrorCodes.UNAUTHORIZED) {
+    const { code } = AppError.from(error)
+    if (code === ErrorCodes.UNAUTHORIZED || code === ErrorCodes.FORBIDDEN) {
       return { valid: true, authenticated: false, serverVersion: '' }
     }
 

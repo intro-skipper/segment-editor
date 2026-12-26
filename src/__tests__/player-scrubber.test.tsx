@@ -107,6 +107,24 @@ describe('PlayerScrubber', () => {
     expect(progressBar.style.width).toBe('100%')
   })
 
+  it('names the chapter and goes to the next and the previous one on Page Up and Page Down', () => {
+    const onSeek = vi.fn()
+    const chapters = [0, 10, 40].map((seconds) => ({
+      Name: `Chapter at ${seconds}`,
+      StartPositionTicks: seconds * 10_000_000,
+    }))
+    renderScrubber({ onSeek, chapters })
+    const range = screen.getByRole('slider', { name: 'Video progress' })
+    expect(range.getAttribute('aria-valuetext')).toBe(
+      '00:10.000 of 01:40.000, Chapter at 10',
+    )
+
+    fireEvent.keyDown(range, { key: 'PageUp' })
+    fireEvent.keyDown(range, { key: 'PageDown' })
+
+    expect(onSeek.mock.calls).toEqual([[40], [0]])
+  })
+
   it('falls back to zero bounds for non-finite media times', () => {
     render(
       <PlayerScrubber

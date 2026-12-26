@@ -83,8 +83,9 @@ function useItemImageSource(
   const rawImageUrl =
     getBestImageUrl(
       item,
-      maxWidth * PIXEL_RATIO,
-      maxHeight && maxHeight * PIXEL_RATIO,
+      // Jellyfin refuses a size that is not a whole number.
+      Math.round(maxWidth * PIXEL_RATIO),
+      maxHeight && Math.round(maxHeight * PIXEL_RATIO),
     ) ?? null
   const useBlobFallback =
     rawImageUrl !== null && blobFallbackSource === rawImageUrl
