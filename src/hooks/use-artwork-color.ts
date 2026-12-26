@@ -231,10 +231,11 @@ export function useArtworkColor(
 
 /**
  * Themes the whole page with the accent of the given artwork, by setting its
- * tokens on <html>, where every other token takes its hue from it and menus and
- * dialogs portalled to <body> inherit them too. The previous artwork's scheme stays while the next
- * artwork (undefined) or its seed color is not known yet; the base theme shows
- * without artwork (null), without a usable seed and in monochrome mode.
+ * tokens on <html>, where the surfaces take their hue from it and menus and
+ * dialogs portalled to <body> inherit them too. The previous artwork's accent
+ * stays while the next artwork (undefined) or its seed color is not known yet;
+ * the base theme shows without artwork (null), without a usable seed and in
+ * monochrome mode.
  */
 export function useArtworkTheme(imageUrl: string | null | undefined): void {
   const seedColor = useArtworkColor(imageUrl ?? null)

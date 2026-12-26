@@ -1,6 +1,6 @@
 /**
  * The accent color of item artwork, as a Material 3 scheme derives it. The
- * other theme tokens take their hue from the accent (see styles.css).
+ * surfaces, borders and secondary texts take their hue from it (see styles.css).
  * The only module that imports material-color-utilities; use-artwork-color
  * loads it lazily so the library stays out of the initial chunk.
  */
