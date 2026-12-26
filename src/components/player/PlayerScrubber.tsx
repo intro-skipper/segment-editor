@@ -478,8 +478,7 @@ export function PlayerScrubber({
   const segmentRegions = getSegmentRegions(segments, safeDuration)
 
   return (
-    // In line with the tracks of the segments where they are below.
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-(--spacing-track-inset) side:px-0 short:flex-nowrap">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 short:flex-nowrap">
       <span className="order-1 min-w-(--spacing-time-display) text-sm font-semibold tabular-nums">
         {formatTime(displayTime)}
       </span>

@@ -3,6 +3,7 @@
  */
 
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,6 +13,7 @@ import {
 import {
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -110,6 +112,9 @@ function renderSlider(
 const getEndHandle = () =>
   screen.getAllByRole('slider', { name: /end handle/i })[0]
 
+const getStartHandle = () =>
+  screen.getByRole('slider', { name: /start handle/i })
+
 const getStartInput = () =>
   asElement(
     document.getElementById('segment-segment-1-start'),
@@ -119,25 +124,19 @@ const getStartInput = () =>
 const getEndInput = () =>
   asElement(document.getElementById('segment-segment-1-end'), HTMLInputElement)
 
-/** The slider track laid out 100px wide, so clientX reads as seconds at a runtime of 100. */
-function trackOf100px() {
+/**
+ * Lays both tracks out 300px wide, so that one second is 10px and the middle of
+ * each, at 150, is its boundary.
+ */
+function tracksOf300px() {
   const group = screen.getByRole('group', { name: /segment slider group/i })
-  const track = asElement(group.lastElementChild, HTMLElement)
-  Object.defineProperty(track, 'getBoundingClientRect', {
-    configurable: true,
-    value: () => ({
-      bottom: 20,
-      height: 20,
-      left: 0,
-      right: 100,
-      toJSON: () => ({}),
-      top: 0,
-      width: 100,
-      x: 0,
-      y: 0,
-    }),
-  })
-  return track
+  const tracks = [...group.children]
+    .slice(-2)
+    .map((track) => asElement(track, HTMLElement))
+  for (const track of tracks)
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 300, 20)
+  const [start, end] = tracks
+  return { start, end }
 }
 
 describe('SegmentSlider type menu', () => {
@@ -210,35 +209,36 @@ describe('SegmentSlider editing', () => {
 
   it.each([
     [
-      'seeks the player to a click on the track of the active row',
+      'seeks the player to the clicked time of the active row',
       true,
-      [[70]],
+      [[15], [18]],
     ],
     ['leaves the player alone when the click selects the row', false, []],
   ])('%s', (_name, isActive, seeks) => {
     const onPlayerTimestamp = vi.fn()
     renderSlider(createSegment(), { isActive, onPlayerTimestamp })
-    const track = trackOf100px()
+    const { start, end } = tracksOf300px()
 
-    fireEvent.pointerDown(track, { clientX: 70, pointerId: 1 })
+    fireEvent.pointerDown(start, { clientX: 200, pointerId: 1 })
     // Until here it can still become a scroll.
     expect(onPlayerTimestamp).not.toHaveBeenCalled()
-    fireEvent.click(track, { clientX: 70 })
+    fireEvent.click(start, { clientX: 200 })
+    fireEvent.click(end, { clientX: 130 })
 
     expect(onPlayerTimestamp.mock.calls).toEqual(seeks)
   })
 
   it('moves a dragged boundary slower the farther the pointer is from the track', () => {
-    renderSlider(createSegment(), { runtimeSeconds: 100 })
-    const track = trackOf100px()
+    renderSlider()
+    const { end } = tracksOf300px()
 
-    fireEvent.pointerDown(getEndHandle(), { clientX: 20, clientY: 10 })
-    fireEvent.pointerMove(track, { clientX: 30, clientY: 20 })
-    expect(getEndInput().value).toBe('00:30.000')
-    fireEvent.pointerMove(track, { clientX: 30, clientY: 200 })
-    expect(getEndInput().value).toBe('00:30.000')
-    fireEvent.pointerMove(track, { clientX: 40, clientY: 200 })
-    expect(getEndInput().value).toBe('00:30.156')
+    fireEvent.pointerDown(getEndHandle(), { clientX: 150, clientY: 10 })
+    fireEvent.pointerMove(end, { clientX: 180, clientY: 20 })
+    expect(getEndInput().value).toBe('00:23.000')
+    fireEvent.pointerMove(end, { clientX: 180, clientY: 200 })
+    expect(getEndInput().value).toBe('00:23.000')
+    fireEvent.pointerMove(end, { clientX: 280, clientY: 200 })
+    expect(getEndInput().value).toBe('00:23.156')
   })
 
   it('moves the boundary of its field by a frame on ArrowUp', () => {
@@ -308,7 +308,7 @@ describe('SegmentSlider editing', () => {
       (input: HTMLInputElement) => fireEvent.keyDown(input, { key: 'Escape' }),
       {},
     ],
-  ])('%s the range from before typing', (_name, act, inProgress) => {
+  ])('%s the range from before typing', (_name, undo, inProgress) => {
     const { onUpdate, rerender } = renderSlider()
     const input = getStartInput()
     // Both strokes are usable times, and the second is measured from the
@@ -327,7 +327,7 @@ describe('SegmentSlider editing', () => {
       />,
     )
 
-    act(input)
+    undo(input)
 
     expect(onUpdate).toHaveBeenLastCalledWith({
       end: 20,
@@ -377,99 +377,139 @@ describe('SegmentSlider editing', () => {
 
   it('focuses a pressed handle, so the arrow keys carry on from the drag', () => {
     renderSlider()
-    trackOf100px()
+    tracksOf300px()
 
-    fireEvent.pointerDown(getEndHandle(), { clientX: 20, pointerId: 1 })
+    fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
 
     expect(document.activeElement).toBe(getEndHandle())
   })
 
-  it('commits exactly once on drag end', async () => {
+  it('commits exactly once on drag end', () => {
     const { onUpdate } = renderSlider()
+    const { end } = tracksOf300px()
 
-    const endHandle = getEndHandle()
-    const sliderTrack = trackOf100px()
-
-    fireEvent.pointerDown(endHandle, { clientX: 20, pointerId: 1 })
-    fireEvent.pointerMove(sliderTrack, { clientX: 35, pointerId: 1 })
-
-    const endInput = asElement(
-      document.getElementById('segment-segment-1-end'),
-      HTMLInputElement,
-    )
-    await waitFor(() => {
-      expect(endInput.value).toBe('00:35.000')
-    })
-
+    fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+    fireEvent.pointerMove(end, { clientX: 250, pointerId: 1 })
+    expect(getEndInput().value).toBe('00:30.000')
     expect(onUpdate).not.toHaveBeenCalled()
 
-    fireEvent.pointerUp(sliderTrack, { clientX: 35, pointerId: 1 })
-
-    await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledTimes(1)
-    })
-    expect(onUpdate).toHaveBeenCalledWith({
-      end: 35,
-      id: 'segment-1',
-      start: 10,
-    })
+    fireEvent.pointerUp(end, { clientX: 250, pointerId: 1 })
+    expect(onUpdate.mock.calls).toEqual([
+      [{ end: 30, id: 'segment-1', start: 10 }],
+    ])
   })
 
-  it('follows the pointer unsnapped and snaps to a frame on release', async () => {
+  it('follows the pointer unsnapped and snaps to a frame on release', () => {
     const { onUpdate } = renderSlider(createSegment(), {
       frameStepSeconds: 0.5,
     })
-    const sliderTrack = trackOf100px()
+    const { end } = tracksOf300px()
 
-    fireEvent.pointerDown(getEndHandle(), { clientX: 20, pointerId: 1 })
-    fireEvent.pointerMove(sliderTrack, { clientX: 35.3, pointerId: 1 })
-    await waitFor(() => {
-      expect(getEndInput().value).toBe('00:35.300')
-    })
+    fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+    fireEvent.pointerMove(end, { clientX: 203, pointerId: 1 })
+    expect(getEndInput().value).toBe('00:25.300')
 
-    fireEvent.pointerUp(sliderTrack, { clientX: 35.3, pointerId: 1 })
-    await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith({
-        end: 35.5,
-        id: 'segment-1',
-        start: 10,
-      })
-    })
+    fireEvent.pointerUp(end, { clientX: 203, pointerId: 1 })
+    expect(onUpdate.mock.lastCall?.[0]).toMatchObject({ start: 10, end: 25.5 })
   })
 
-  it('commits a start drag when the stored end runs past the runtime', async () => {
+  it('commits a start drag when the stored end runs past the runtime', () => {
     const { onUpdate } = renderSlider(
       createSegment({ startSeconds: 90, endSeconds: 100.4 }),
     )
-    const sliderTrack = trackOf100px()
-    const startHandle = screen.getByRole('slider', { name: /start handle/i })
+    const { start } = tracksOf300px()
 
-    fireEvent.pointerDown(startHandle, { clientX: 90, pointerId: 1 })
-    fireEvent.pointerMove(sliderTrack, { clientX: 80, pointerId: 1 })
-    fireEvent.pointerUp(sliderTrack, { clientX: 80, pointerId: 1 })
+    fireEvent.pointerDown(getStartHandle(), { clientX: 150, pointerId: 1 })
+    fireEvent.pointerMove(start, { clientX: 50, pointerId: 1 })
+    fireEvent.pointerUp(start, { clientX: 50, pointerId: 1 })
 
-    await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledWith({
-        end: 100.4,
-        id: 'segment-1',
-        start: 80,
+    expect(onUpdate.mock.lastCall?.[0]).toMatchObject({ start: 80, end: 100.4 })
+  })
+
+  describe('with the pointer held past the end of a track', () => {
+    /** Runs the next frame, `milliseconds` after the last. */
+    let nextFrame: (milliseconds: number) => void
+    beforeEach(() => {
+      let now = 0
+      let pending: FrameRequestCallback | null = null
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+        pending = run
+        return 1
       })
+      nextFrame = (milliseconds) => {
+        now += milliseconds
+        const run = pending
+        pending = null
+        act(() => run?.(now))
+      }
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('scrolls on until the pointer is back, without a jump', () => {
+      const onPreview = vi.fn()
+      renderSlider(createSegment({ startSeconds: 40, endSeconds: 90 }), {
+        onPreview,
+      })
+      const { start } = tracksOf300px()
+
+      fireEvent.pointerDown(getStartHandle(), { clientX: 150, pointerId: 1 })
+      // Ten pixels past the end scroll 8 seconds per second.
+      fireEvent.pointerMove(start, { clientX: 310, pointerId: 1 })
+      expect(getStartInput().value).toBe('00:55.000')
+      nextFrame(100)
+      nextFrame(100)
+      expect(getStartInput().value).toBe('00:56.600')
+
+      fireEvent.pointerMove(start, { clientX: 290, pointerId: 1 })
+      onPreview.mockClear()
+      nextFrame(100)
+      expect(getStartInput().value).toBe('00:55.600')
+      expect(onPreview).not.toHaveBeenCalled()
+    })
+
+    it('stops at the end of the media, where the handle stays put', () => {
+      renderSlider(createSegment({ startSeconds: 40, endSeconds: 84.8 }))
+      const { end } = tracksOf300px()
+      fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+      fireEvent.pointerMove(end, { clientX: 310, pointerId: 1 })
+      for (let frame = 0; frame < 5; frame++) nextFrame(100)
+      expect(getEndInput().value).toBe('01:40.000')
+
+      // The first second back shows at once, as nothing ran on past the end.
+      fireEvent.pointerMove(end, { clientX: 290, pointerId: 1 })
+      expect(getEndInput().value).toBe('01:39.000')
+    })
+
+    it('stops when the handle is released', () => {
+      const { onUpdate } = renderSlider(
+        createSegment({ startSeconds: 40, endSeconds: 60 }),
+      )
+      const { end } = tracksOf300px()
+      fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+      fireEvent.pointerMove(end, { clientX: 310, pointerId: 1 })
+      fireEvent.pointerUp(end, { clientX: 310, pointerId: 1 })
+      nextFrame(100)
+
+      expect(onUpdate).toHaveBeenCalledTimes(1)
+      expect(getEndInput().value).toBe('01:00.000')
     })
   })
 
-  it('leaves the end alone while the runtime is unknown', async () => {
+  it('drags the end, but does not send it to the end of the media, while the runtime is unknown', () => {
     const { onUpdate } = renderSlider(createSegment(), { runtimeSeconds: 0 })
-    const sliderTrack = trackOf100px()
+    const { end } = tracksOf300px()
 
     fireEvent.keyDown(getEndHandle(), { key: 'End' })
     fireEvent.blur(getEndHandle())
-    fireEvent.pointerDown(getEndHandle(), { clientX: 20, pointerId: 1 })
-    fireEvent.pointerMove(sliderTrack, { clientX: 35, pointerId: 1 })
-    fireEvent.pointerUp(sliderTrack, { clientX: 35, pointerId: 1 })
-
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(getEndInput().value).toBe('00:20.000')
     expect(onUpdate).not.toHaveBeenCalled()
+
+    fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+    fireEvent.pointerMove(end, { clientX: 250, pointerId: 1 })
+    fireEvent.pointerUp(end, { clientX: 250, pointerId: 1 })
+    expect(onUpdate.mock.lastCall?.[0]).toMatchObject({ start: 10, end: 30 })
   })
 
   it('moves the start up to the end on End while the runtime is unknown', () => {
