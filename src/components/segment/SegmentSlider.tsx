@@ -417,7 +417,11 @@ function BoundaryTrack({
   return (
     <div
       data-track
-      className="relative h-full min-w-0 flex-1 rounded-lg bg-muted/50"
+      className={cn(
+        'relative h-full min-w-0 flex-1 bg-muted/50',
+        // Square on the side where a longer segment is cut off.
+        isStart ? 'rounded-l-lg' : 'rounded-r-lg',
+      )}
       onClick={(event) => onSeek(from, event)}
     >
       <span
@@ -431,11 +435,17 @@ function BoundaryTrack({
       />
       {/* What lies before or after the media */}
       <span
-        className="absolute inset-y-0 left-0 rounded-l-lg bg-background"
+        className={cn(
+          'absolute inset-y-0 left-0 bg-background',
+          isStart && 'rounded-l-lg',
+        )}
         style={{ width: `${mediaStart}%` }}
       />
       <span
-        className="absolute inset-y-0 right-0 rounded-r-lg bg-background"
+        className={cn(
+          'absolute inset-y-0 right-0 bg-background',
+          !isStart && 'rounded-r-lg',
+        )}
         style={{ width: `${100 - mediaEnd}%` }}
       />
       {hasOuterTime && (
@@ -450,11 +460,7 @@ function BoundaryTrack({
         </span>
       )}
       <div
-        className={cn(
-          'absolute inset-y-1',
-          startPercent < 0 && 'mask-l-from-80%',
-          endPercent > 100 && 'mask-r-from-80%',
-        )}
+        className="absolute inset-y-1"
         style={{
           left: `${left}%`,
           width: `${Math.max(0, right - left)}%`,
