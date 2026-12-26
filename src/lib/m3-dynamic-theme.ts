@@ -1,7 +1,6 @@
 /**
- * Material 3 dynamic color scheme derived from item artwork.
- * Maps M3 dynamic color roles onto the app's shadcn theme tokens so any
- * component consuming the standard tokens picks up the dynamic scheme.
+ * The accent color of item artwork, as a Material 3 scheme derives it. The
+ * other theme tokens take their hue from the accent (see styles.css).
  * The only module that imports material-color-utilities; use-artwork-color
  * loads it lazily so the library stays out of the initial chunk.
  */
@@ -90,21 +89,8 @@ export function buildDynamicThemeVars(
   const M = MaterialDynamicColors
 
   const vars = {
-    '--background': color(M.surface),
-    '--foreground': color(M.onSurface),
-    '--card': color(M.surfaceContainerLow),
-    '--card-foreground': color(M.onSurface),
-    '--popover': color(M.surfaceContainerHigh),
-    '--popover-foreground': color(M.onSurface),
     '--primary': color(M.primary),
     '--primary-foreground': color(M.onPrimary),
-    '--secondary': color(M.secondaryContainer),
-    '--secondary-foreground': color(M.onSecondaryContainer),
-    '--muted': color(M.surfaceContainerHigh),
-    '--muted-foreground': color(M.onSurfaceVariant),
-    '--border': color(M.outlineVariant),
-    '--input': color(M.outlineVariant),
-    '--ring': color(M.primary),
   } satisfies DynamicThemeVars
 
   schemeCache.set(key, vars)

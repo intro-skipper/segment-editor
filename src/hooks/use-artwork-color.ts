@@ -2,7 +2,7 @@
  * Artwork seed color extraction.
  * Downscales item artwork and quantizes it (see quantizeSeed in
  * m3-dynamic-theme) to a single seed color, from which useArtworkTheme
- * derives every theme token.
+ * derives the accent.
  */
 
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
@@ -230,9 +230,9 @@ export function useArtworkColor(
 }
 
 /**
- * Themes the whole page with the Material 3 scheme of the given artwork, by
- * setting the theme tokens on <html>, where menus and dialogs portalled to
- * <body> inherit them too. The previous artwork's scheme stays while the next
+ * Themes the whole page with the accent of the given artwork, by setting its
+ * tokens on <html>, where every other token takes its hue from it and menus and
+ * dialogs portalled to <body> inherit them too. The previous artwork's scheme stays while the next
  * artwork (undefined) or its seed color is not known yet; the base theme shows
  * without artwork (null), without a usable seed and in monochrome mode.
  */
