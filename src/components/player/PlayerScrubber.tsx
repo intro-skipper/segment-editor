@@ -326,11 +326,16 @@ function useScrubberInteraction({
 
     if (chapterMarkers.length > 0 && /^Page(Up|Down)$/.test(e.key)) {
       e.preventDefault()
+      const current = chapterMarkers.findLast(
+        ({ time }) => time <= safeCurrentTime,
+      )
+      // The second lets repeated presses go on back while it plays.
+      const isAtStart = current && safeCurrentTime - current.time <= 1
+      const before = isAtStart ? current.time : safeCurrentTime
       const chapter =
         e.key === 'PageUp'
           ? chapterMarkers.find(({ time }) => time > safeCurrentTime)
-          : // The second lets repeated presses go on back while it plays.
-            chapterMarkers.findLast(({ time }) => time < safeCurrentTime - 1)
+          : chapterMarkers.findLast(({ time }) => time < before)
       if (chapter) onSeek(chapter.time)
       return
     }

@@ -29,14 +29,16 @@ function renderScrubber({
   onSeek,
   onPreview,
   chapters,
+  currentTime = 10,
 }: {
   onSeek: (time: number) => void
   onPreview?: (time: number) => void
   chapters?: Array<ChapterInfo>
+  currentTime?: number
 }) {
   render(
     <PlayerScrubber
-      currentTime={10}
+      currentTime={currentTime}
       duration={100}
       chapters={chapters}
       onSeek={onSeek}
@@ -123,6 +125,25 @@ describe('PlayerScrubber', () => {
     fireEvent.keyDown(range, { key: 'PageDown' })
 
     expect(onSeek.mock.calls).toEqual([[40], [0]])
+  })
+
+  it.each([
+    ['the previous one, however close, from the start of a chapter', 40.5, 40],
+    ['the previous one just after the start of a chapter', 10.9, 0],
+    ['the start of the chapter from further into it', 60, 40.5],
+  ])('goes on Page Down to %s', (_name, currentTime, target) => {
+    const onSeek = vi.fn()
+    const chapters = [0, 10, 40, 40.5].map((seconds) => ({
+      Name: `Chapter at ${seconds}`,
+      StartPositionTicks: seconds * 10_000_000,
+    }))
+    renderScrubber({ onSeek, chapters, currentTime })
+
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Video progress' }), {
+      key: 'PageDown',
+    })
+
+    expect(onSeek.mock.calls).toEqual([[target]])
   })
 
   it('falls back to zero bounds for non-finite media times', () => {

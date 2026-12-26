@@ -264,7 +264,7 @@ export default function Header() {
 
   const { data: collections } = useCollections({ enabled: !isDetailPage })
 
-  const { data: queriedItem } = useItem(itemId ?? '', {
+  const { data: queriedItem, isPending } = useItem(itemId ?? '', {
     enabled: isDetailPage && !!itemId,
   })
   const currentItem = queriedItem ?? undefined
@@ -275,8 +275,7 @@ export default function Header() {
     (isPlayerPage
       ? getPosterUrl(currentItem)
       : getBestImageUrl(currentItem, 300))
-  const isItemPending = !!itemId && queriedItem === undefined
-  useArtworkTheme(isItemPending ? undefined : (artworkUrl ?? null))
+  useArtworkTheme(itemId && isPending ? undefined : (artworkUrl ?? null))
 
   const detailInfo = getHeaderDetailInfo(currentItem)
   const { pageTitle } = detailInfo

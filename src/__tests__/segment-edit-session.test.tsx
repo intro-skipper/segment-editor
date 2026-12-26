@@ -632,6 +632,33 @@ describe('segment edit session', () => {
     },
   )
 
+  it('follows the server when all edits were undone during a save that wrote nothing', async () => {
+    const server = fakeSegmentServer({
+      itemId: ITEM_ID,
+      bulk: true,
+      segments: [INTRO],
+    })
+    const { result, queryClient } = await renderLoadedSession()
+    server.fail('PUT', 400, { times: 1 })
+    const release = server.hold('PUT')
+
+    act(() => result.current.remove({ id: INTRO.id }))
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.save()
+    })
+    act(() => result.current.undo())
+    release()
+    await act(() => saving)
+    server.changeElsewhere([RECAP])
+    await refetch(queryClient)
+
+    await waitFor(() =>
+      expect(types(result.current.segments)).toEqual(['Recap']),
+    )
+    expect(result.current.isDirty).toBe(false)
+  })
+
   it('follows the server when all edits were undone during a save that conflicts', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,

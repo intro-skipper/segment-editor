@@ -504,11 +504,11 @@ export function useSegmentEditSession(
       // onError reported it; the draft stays for another try. A draft that
       // started before the server set loaded keeps only adding segments.
       if (draft.base === UNREAD_SNAPSHOT) return
-      // Edits undone since may be written in part. A conflict wrote none.
+      // After a partial save the server may hold edits undone since.
       const before =
-        AppError.from(error).code === ErrorCodes.CONFLICT
-          ? null
-          : serverSegments
+        AppError.from(error).code === ErrorCodes.PARTIAL_SAVE
+          ? serverSegments
+          : null
       setDraft((previous) =>
         previous.itemId !== itemId || isUntouched(previous)
           ? previous

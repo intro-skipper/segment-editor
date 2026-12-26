@@ -24,6 +24,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { BaseItemKind } from '@/types/jellyfin'
 import Header from '@/components/Header'
+import { useArtworkTheme } from '@/hooks/use-artwork-color'
 import { lookup } from '@/lib/utils'
 
 const itemsById = {
@@ -83,8 +84,11 @@ vi.mock('@/services/items/queries', () => ({
   useCollections: () => ({ data: collectionsRef.current }),
   useItem: (itemId: string, opts?: { enabled?: boolean }) => ({
     data: (opts?.enabled ?? true) ? lookup(itemsById, itemId) : undefined,
+    isPending: false,
   }),
 }))
+
+vi.mock('@/hooks/use-artwork-color', () => ({ useArtworkTheme: vi.fn() }))
 
 vi.mock('@/services/items/images', () => ({
   getBestImageUrl: () => null,
@@ -245,5 +249,7 @@ describe('Header on detail routes', () => {
     const heading = screen.getByRole('heading', { level: 1 })
     expect(heading.textContent).toBe('')
     expect(screen.queryByTestId('episode-switcher')).toBeNull()
+    // Not undefined, which keeps the colors of the item before.
+    expect(useArtworkTheme).toHaveBeenLastCalledWith(null)
   })
 })
