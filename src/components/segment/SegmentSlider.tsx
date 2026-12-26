@@ -405,7 +405,8 @@ function BoundaryTrack({
     outerTime <= maxEnd &&
     (isStart ? startPercent > 35 : endPercent < 65)
   const mediaStart = Math.max(0, toTrackPercent(0, from))
-  const mediaEnd = Math.min(100, toTrackPercent(maxEnd, from))
+  // Below 0 when the segment ends far past the media.
+  const mediaEnd = Math.max(0, Math.min(100, toTrackPercent(maxEnd, from)))
   const left = Math.max(0, startPercent)
   const right = Math.min(100, endPercent)
   /** How far the first tick lies from the left end, as a part of the track. */
@@ -441,7 +442,7 @@ function BoundaryTrack({
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-y-0 flex items-center px-2 text-xs text-muted-foreground tabular-nums',
+            'absolute inset-y-0 flex items-center px-1.5 text-xs text-muted-foreground tabular-nums',
             isStart ? 'left-0' : 'right-0',
           )}
         >
@@ -554,6 +555,8 @@ function useRangeEdits({
   getPlayerTime,
 }: RangeEditsOptions) {
   const dragRef = React.useRef<{
+    /** A second finger must not move or end the drag. */
+    pointerId: number
     boundary: Boundary
     /** The ends of the track. */
     left: number
@@ -591,8 +594,10 @@ function useRangeEdits({
     timer: ReturnType<typeof setTimeout>
   } | null>(null)
   const rangeRef = React.useRef(range)
+  const runtimeRef = React.useRef(runtimeSeconds)
   React.useLayoutEffect(() => {
     rangeRef.current = range
+    runtimeRef.current = runtimeSeconds
   })
   const rules: RangeRules = { runtimeSeconds, frameStepSeconds }
   const maxEnd = maxEndSeconds({ runtimeSeconds })
@@ -694,6 +699,7 @@ function useRangeEdits({
 
   const startDrag = (boundary: Boundary, event: React.PointerEvent) => {
     event.preventDefault()
+    if (dragRef.current) return
     const track = event.currentTarget
       .closest('[data-track]')
       ?.getBoundingClientRect()
@@ -703,6 +709,7 @@ function useRangeEdits({
     if (event.currentTarget instanceof HTMLElement)
       event.currentTarget.focus({ preventScroll: true })
     dragRef.current = {
+      pointerId: event.pointerId,
       boundary,
       left: track.left,
       right: track.right,
@@ -716,14 +723,21 @@ function useRangeEdits({
     }
   }
 
-  const showDrag = (drag: NonNullable<typeof dragRef.current>) => {
-    const { boundary, seconds, range: before, scrolled } = drag
-    // Follows the pointer unsnapped and snaps to a frame when released.
-    drag.range = placeRange(
+  // Follows the pointer unsnapped and snaps to a frame when released. The
+  // runtime comes from a ref, as it can load while the track scrolls.
+  const placeDragged = (
+    { boundary, range: before }: { boundary: Boundary; range: SegmentRange },
+    seconds: number,
+  ) =>
+    placeRange(
       { ...before, [boundary]: seconds },
-      { runtimeSeconds },
+      { runtimeSeconds: runtimeRef.current },
       boundary,
     )
+
+  const showDrag = (drag: NonNullable<typeof dragRef.current>) => {
+    const { boundary, seconds, scrolled } = drag
+    drag.range = placeDragged(drag, seconds)
     drag.hasMoved = true
     setDragged({ ...drag.range, boundary, scrolled })
     onPreview?.(drag.range[boundary])
@@ -737,18 +751,15 @@ function useRangeEdits({
       scrollFrameRef.current = null
       const drag = dragRef.current
       if (!drag?.scrollSpeed) return
-      const { boundary, range: before } = drag
+      const time = drag.range[drag.boundary]
       const elapsed = Math.min(now - last, 100) / 1000
       last = now
-      const asked = before[boundary] + drag.scrollSpeed * elapsed
+      const asked = time + drag.scrollSpeed * elapsed
+      const moved = placeDragged(drag, asked)[drag.boundary] - time
       // The track stops where the boundary has to.
-      const reached = placeRange(
-        { ...before, [boundary]: asked },
-        { runtimeSeconds },
-        boundary,
-      )[boundary]
-      drag.scrolled += reached - before[boundary]
-      drag.seconds += reached - before[boundary]
+      if (elapsed > 0 && moved === 0) return
+      drag.scrolled += moved
+      drag.seconds += moved
       showDrag(drag)
       scrollFrameRef.current = requestAnimationFrame(scroll)
     }
@@ -757,7 +768,7 @@ function useRangeEdits({
 
   const dragTo = (event: React.PointerEvent) => {
     const drag = dragRef.current
-    if (!drag) return
+    if (drag?.pointerId !== event.pointerId) return
     const x = Math.min(Math.max(event.clientX, drag.left), drag.right)
     const fineness = dragFineness(Math.abs(event.clientY - drag.startY))
     const secondsPerPixel = TRACK_SECONDS / (drag.right - drag.left)
@@ -768,11 +779,12 @@ function useRangeEdits({
     if (drag.scrollSpeed) scrollTrack()
   }
 
-  const endDrag = () => {
+  const endDrag = (event: React.PointerEvent) => {
     const drag = dragRef.current
+    if (drag?.pointerId !== event.pointerId) return
     dragRef.current = null
     setDragged(null)
-    if (drag?.hasMoved) move(drag.boundary, drag.range[drag.boundary])
+    if (drag.hasMoved) move(drag.boundary, drag.range[drag.boundary])
   }
 
   const seekOnTrack = (from: number, event: React.MouseEvent) => {

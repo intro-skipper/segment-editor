@@ -399,6 +399,24 @@ describe('SegmentSlider editing', () => {
     ])
   })
 
+  it('leaves a drag alone when a second finger touches the other handle', () => {
+    const { onUpdate } = renderSlider()
+    const { start, end } = tracksOf300px()
+
+    fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+    fireEvent.pointerDown(getStartHandle(), { clientX: 150, pointerId: 2 })
+    fireEvent.pointerMove(start, { clientX: 130, pointerId: 2 })
+    expect(getEndInput().value).toBe('00:20.000')
+    fireEvent.pointerUp(start, { clientX: 130, pointerId: 2 })
+    expect(onUpdate).not.toHaveBeenCalled()
+
+    fireEvent.pointerMove(end, { clientX: 250, pointerId: 1 })
+    fireEvent.pointerUp(end, { clientX: 250, pointerId: 1 })
+    expect(onUpdate.mock.calls).toEqual([
+      [{ end: 30, id: 'segment-1', start: 10 }],
+    ])
+  })
+
   it('follows the pointer unsnapped and snaps to a frame on release', () => {
     const { onUpdate } = renderSlider(createSegment(), {
       frameStepSeconds: 0.5,
@@ -462,6 +480,9 @@ describe('SegmentSlider editing', () => {
       nextFrame(100)
       nextFrame(100)
       expect(getStartInput().value).toBe('00:56.600')
+      // The time went on under the handle, which stays at the end.
+      const { left } = getStartHandle().parentElement?.style ?? {}
+      expect(Number.parseFloat(left ?? '')).toBeCloseTo(100)
 
       fireEvent.pointerMove(start, { clientX: 290, pointerId: 1 })
       onPreview.mockClear()
@@ -471,12 +492,17 @@ describe('SegmentSlider editing', () => {
     })
 
     it('stops at the end of the media, where the handle stays put', () => {
-      renderSlider(createSegment({ startSeconds: 40, endSeconds: 84.8 }))
+      const onPreview = vi.fn()
+      renderSlider(createSegment({ startSeconds: 40, endSeconds: 84.8 }), {
+        onPreview,
+      })
       const { end } = tracksOf300px()
       fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
       fireEvent.pointerMove(end, { clientX: 310, pointerId: 1 })
       for (let frame = 0; frame < 5; frame++) nextFrame(100)
       expect(getEndInput().value).toBe('01:40.000')
+      // One for the move and one for the way to the end, then no more.
+      expect(onPreview.mock.calls).toEqual([[99.8], [100]])
 
       // The first second back shows at once, as nothing ran on past the end.
       fireEvent.pointerMove(end, { clientX: 290, pointerId: 1 })
@@ -484,17 +510,43 @@ describe('SegmentSlider editing', () => {
     })
 
     it('stops when the handle is released', () => {
+      const onPreview = vi.fn()
       const { onUpdate } = renderSlider(
         createSegment({ startSeconds: 40, endSeconds: 60 }),
+        { onPreview },
       )
       const { end } = tracksOf300px()
       fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
       fireEvent.pointerMove(end, { clientX: 310, pointerId: 1 })
       fireEvent.pointerUp(end, { clientX: 310, pointerId: 1 })
+      onPreview.mockClear()
       nextFrame(100)
 
-      expect(onUpdate).toHaveBeenCalledTimes(1)
-      expect(getEndInput().value).toBe('01:00.000')
+      expect(onUpdate.mock.calls).toEqual([
+        [{ end: 75, id: 'segment-1', start: 40 }],
+      ])
+      expect(onPreview).not.toHaveBeenCalled()
+    })
+
+    it('stops at a runtime that loads meanwhile', () => {
+      const segment = createSegment({ startSeconds: 40, endSeconds: 84.8 })
+      const props = { index: 0, isActive: true, segment }
+      const callbacks = {
+        onDelete: vi.fn(),
+        onPlayerTimestamp: vi.fn(),
+        onSetActive: vi.fn(),
+        onUpdate: vi.fn(),
+      }
+      const { rerender } = render(
+        <SegmentSlider {...props} {...callbacks} runtimeSeconds={0} />,
+      )
+      const { end } = tracksOf300px()
+      fireEvent.pointerDown(getEndHandle(), { clientX: 150, pointerId: 1 })
+      fireEvent.pointerMove(end, { clientX: 310, pointerId: 1 })
+      rerender(<SegmentSlider {...props} {...callbacks} runtimeSeconds={100} />)
+      for (let frame = 0; frame < 5; frame++) nextFrame(100)
+
+      expect(getEndInput().value).toBe('01:40.000')
     })
   })
 
