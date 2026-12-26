@@ -37,41 +37,54 @@
    var(--foreground) resolve against the active theme. */
 :root {
   color-scheme: light dark;
-  /* Base theme generated from brand seed #d87943 using the same Material 3
-     pipeline as the artwork-derived dynamic schemes. */
-  --background: light-dark(
-    oklch(0.984 0.008 36.55),
-    oklch(0.1911 0.0156 47.89)
-  );
-  --foreground: light-dark(
-    oklch(0.2257 0.0159 53.71),
-    oklch(0.9154 0.021 43.84)
-  );
-  --card: light-dark(oklch(0.9675 0.0172 44.81), oklch(0.2257 0.0159 53.71));
-  --card-foreground: var(--foreground);
-  --popover: light-dark(oklch(0.9333 0.0216 46.98), oklch(0.2865 0.0175 48.09));
-  --popover-foreground: var(--foreground);
+  /* The accent, from the brand seed #d87943 with the same Material 3 pipeline
+     as the artwork's, which replaces both on <html>. */
   --primary: light-dark(oklch(0.4845 0.1219 48.05), oklch(0.8361 0.0994 48.43));
   --primary-foreground: light-dark(oklch(1 0 none), oklch(0.318 0.0867 47.9));
+  /* Greys with a trace of the accent's hue */
+  --background: light-dark(
+    oklch(from var(--primary) 0.985 0.003 h),
+    oklch(from var(--primary) 0.17 0.006 h)
+  );
+  --foreground: light-dark(oklch(0.22 0 none), oklch(0.93 0 none));
+  --card: light-dark(
+    oklch(from var(--primary) 0.997 0.002 h),
+    oklch(from var(--primary) 0.21 0.008 h)
+  );
+  --card-foreground: var(--foreground);
+  --popover: light-dark(
+    oklch(from var(--primary) 0.997 0.002 h),
+    oklch(from var(--primary) 0.25 0.01 h)
+  );
+  --popover-foreground: var(--foreground);
   --secondary: light-dark(
-    oklch(0.8682 0.0773 47.81),
-    oklch(0.4025 0.0659 48.94)
+    oklch(from var(--primary) 0.92 0.022 h),
+    oklch(from var(--primary) 0.32 0.025 h)
   );
   --secondary-foreground: light-dark(
-    oklch(0.4723 0.0666 49.28),
-    oklch(0.779 0.0757 48.15)
+    oklch(from var(--primary) 0.3 0.03 h),
+    oklch(from var(--primary) 0.9 0.02 h)
   );
-  --muted: var(--popover);
+  --muted: light-dark(
+    oklch(from var(--primary) 0.95 0.006 h),
+    oklch(from var(--primary) 0.25 0.01 h)
+  );
   --muted-foreground: light-dark(
-    oklch(0.3992 0.0291 47.97),
-    oklch(0.8299 0.0334 44.32)
+    oklch(from var(--primary) 0.45 0.018 h),
+    oklch(from var(--primary) 0.77 0.012 h)
   );
   --destructive: light-dark(
     oklch(0.506 0.1927 27.7),
     oklch(0.8383 0.0891 26.76)
   );
-  --border: light-dark(oklch(0.8299 0.0334 44.32), oklch(0.3992 0.0291 47.97));
-  --input: var(--border);
+  --border: light-dark(
+    oklch(from var(--primary) 0.87 0.012 h),
+    oklch(from var(--primary) 0.35 0.014 h)
+  );
+  --input: light-dark(
+    oklch(from var(--primary) 0.72 0.018 h),
+    oklch(from var(--primary) 0.43 0.018 h)
+  );
   --ring: var(--primary);
   /* Status colors, fixed across brand, artwork, and monochrome themes (Tailwind 400 in dark; in light green and yellow 800 and blue 700, readable as text on their own tint) */
   --success: light-dark(oklch(44.8% 0.119 151.328), oklch(79.2% 0.209 151.711));
@@ -239,6 +252,7 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
 @media (prefers-contrast: more) {
   :root {
     --border: light-dark(oklch(0.3 0 none), oklch(0.8 0 none));
+    --input: var(--border);
   }
 }
 
