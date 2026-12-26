@@ -14,7 +14,12 @@ import type { Segment, SegmentUpdate } from '@/types/segment'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { maxEndSeconds, placeRange, setBoundary } from '@/lib/segment-range'
 import { afterPress } from '@/lib/after-press'
-import { formatReadableTime, formatTime, snapToFrame } from '@/lib/time-utils'
+import {
+  formatCompactTime,
+  formatReadableTime,
+  formatTime,
+  snapToFrame,
+} from '@/lib/time-utils'
 import type { TimeTextError } from '@/lib/segment-time-text'
 import { readTimeText } from '@/lib/segment-time-text'
 import { getSegmentChipClass, getSegmentCssVar } from '@/lib/segment-utils'
@@ -38,6 +43,14 @@ import { handleRangeKeyboard } from '@/lib/range-keyboard'
 const { MIN_SEGMENT_GAP } = SEGMENT_CONFIG
 
 type Boundary = keyof SegmentRange
+
+/** How much time a track shows around its boundary. */
+const TRACK_SECONDS = 30
+const TICK_SECONDS = 5
+
+/** Where `seconds` lies on a track that begins at `from`. */
+const toTrackPercent = (seconds: number, from: number) =>
+  ((seconds - from) / TRACK_SECONDS) * 100
 
 function SegmentTypeChip({
   type,
@@ -275,9 +288,8 @@ interface BoundaryHandleProps {
   min: number
   max: number
   step: number
-  /** Where the handle stands and how far the middle of the segment is, in percent of the track. */
+  /** Where the handle stands, in percent of the track. */
   position: number
-  toMiddle: number
   typeLabel: string
   color: string
   onPointerDown: (boundary: Boundary, event: React.PointerEvent) => void
@@ -292,7 +304,6 @@ function BoundaryHandle({
   max,
   step,
   position,
-  toMiddle,
   typeLabel,
   color,
   onPointerDown,
@@ -310,8 +321,6 @@ function BoundaryHandle({
           'segment-handle absolute z-10 cursor-ew-resize touch-none appearance-none border-0 bg-transparent p-0',
           isStart ? 'segment-handle-start' : 'segment-handle-end',
         )}
-        // SAFETY: CSSProperties declares no index signature for custom properties.
-        style={{ '--to-middle': `${toMiddle}cqi` } as React.CSSProperties}
         aria-label={t(isStart ? 'segment.startHandle' : 'segment.endHandle', {
           type: typeLabel,
         })}
@@ -343,21 +352,123 @@ function BoundaryHandle({
 /** Where the player stands on the track, its own component as it moves all the time. */
 function TrackPlayhead({
   playhead,
-  runtimeSeconds,
+  from,
 }: {
   playhead: Pick<Playhead, 'subscribe' | 'getTimeline'>
-  runtimeSeconds: number
+  from: number
 }) {
-  const seconds = React.useSyncExternalStore(
-    playhead.subscribe,
-    () => playhead.getTimeline().currentTime,
-  )
+  const position = React.useSyncExternalStore(playhead.subscribe, () => {
+    const percent = toTrackPercent(playhead.getTimeline().currentTime, from)
+    return percent >= 0 && percent <= 100 ? percent : null
+  })
+  if (position === null) return null
   return (
     <span
       aria-hidden="true"
       className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-      style={{ left: `${(seconds / runtimeSeconds) * 100}%` }}
+      style={{ left: `${position}%` }}
     />
+  )
+}
+
+interface BoundaryTrackProps {
+  boundary: Boundary
+  /** The time at the left end of the track. */
+  from: number
+  /** Where the segment starts and ends on the track, in percent, possibly outside it. */
+  startPercent: number
+  endPercent: number
+  /** The last time of the media, or Infinity while it is unknown. */
+  maxEnd: number
+  color: string
+  onSeek: (from: number, event: React.MouseEvent) => void
+  /** The handle and the player's position. */
+  children: React.ReactNode
+}
+
+/** The time around one boundary, with the part of the segment that lies in it. */
+function BoundaryTrack({
+  boundary,
+  from,
+  startPercent,
+  endPercent,
+  maxEnd,
+  color,
+  onSeek,
+  children,
+}: BoundaryTrackProps) {
+  const isStart = boundary === 'start'
+  const outerTime = isStart ? from : from + TRACK_SECONDS
+  /** Not while a drag has the handle on it. */
+  const hasOuterTime =
+    outerTime >= 0 &&
+    outerTime <= maxEnd &&
+    (isStart ? startPercent > 35 : endPercent < 65)
+  const mediaStart = Math.max(0, toTrackPercent(0, from))
+  // Below 0 when the segment ends far past the media.
+  const mediaEnd = Math.max(0, Math.min(100, toTrackPercent(maxEnd, from)))
+  const left = Math.max(0, startPercent)
+  const right = Math.min(100, endPercent)
+  /** How far the first tick lies from the left end, as a part of the track. */
+  const tickOffset =
+    (((-from % TICK_SECONDS) + TICK_SECONDS) % TICK_SECONDS) / TRACK_SECONDS
+  const tickWidth = TICK_SECONDS / TRACK_SECONDS
+
+  return (
+    <div
+      data-track
+      className={cn(
+        'relative h-full min-w-0 flex-1 bg-muted/50',
+        // Square on the side where a longer segment is cut off.
+        isStart ? 'rounded-l-lg' : 'rounded-r-lg',
+      )}
+      onClick={(event) => onSeek(from, event)}
+    >
+      <span
+        aria-hidden="true"
+        className="segment-ticks absolute inset-x-0 inset-be-0 h-1"
+        style={{
+          backgroundSize: `${tickWidth * 100}% 100%`,
+          // A percentage is one of the track's width without one tick's.
+          backgroundPosition: `${(tickOffset / (1 - tickWidth)) * 100}% 0`,
+        }}
+      />
+      {/* What lies before or after the media */}
+      <span
+        className={cn(
+          'absolute inset-y-0 left-0 bg-background',
+          isStart && 'rounded-l-lg',
+        )}
+        style={{ width: `${mediaStart}%` }}
+      />
+      <span
+        className={cn(
+          'absolute inset-y-0 right-0 bg-background',
+          !isStart && 'rounded-r-lg',
+        )}
+        style={{ width: `${100 - mediaEnd}%` }}
+      />
+      {hasOuterTime && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            'absolute inset-y-0 flex items-center px-1.5 text-xs text-muted-foreground tabular-nums',
+            isStart ? 'left-0' : 'right-0',
+          )}
+        >
+          {formatCompactTime(outerTime)}
+        </span>
+      )}
+      <div
+        className="absolute inset-y-1"
+        style={{
+          left: `${left}%`,
+          width: `${Math.max(0, right - left)}%`,
+          backgroundColor: color,
+        }}
+      />
+      {children}
+    </div>
   )
 }
 
@@ -401,11 +512,22 @@ const frameStep = (frameStepSeconds: number | undefined) =>
 
 /**
  * How much slower than the pointer a boundary moves. On the track they move
- * together, where one pixel of a long episode is seconds; away from it, up or
- * down, the boundary slows down to half every 25 pixels.
+ * together, where one pixel is a few frames; away from it, up or down, the
+ * boundary slows down to half every 25 pixels.
  */
 const dragFineness = (distanceFromTrack: number) =>
   2 ** (Math.max(0, distanceFromTrack - 40) / 25)
+
+/** How many seconds a track scrolls per second for a pointer this far past its end. */
+const scrollSpeed = (pixelsPastEnd: number) =>
+  Math.sign(pixelsPastEnd) * 5 + pixelsPastEnd * 0.3
+
+/** A drag in progress, which the draft does not know of yet. */
+interface DraggedRange extends SegmentRange {
+  /** How many seconds the track of the dragged boundary has scrolled. */
+  scrolled: number
+  boundary: Boundary
+}
 
 type RangeEditsOptions = Pick<
   SegmentSliderProps,
@@ -418,8 +540,7 @@ type RangeEditsOptions = Pick<
 > & {
   segmentId: string
   range: SegmentRange
-  trackRef: React.RefObject<HTMLDivElement | null>
-  setDraggedRange: (range: SegmentRange | null) => void
+  setDragged: (dragged: DraggedRange | null) => void
   setTyped: (typed: { boundary: Boundary; text: string } | null) => void
 }
 
@@ -430,10 +551,9 @@ type RangeEditsOptions = Pick<
 function useRangeEdits({
   segmentId,
   range,
-  trackRef,
   runtimeSeconds,
   frameStepSeconds,
-  setDraggedRange,
+  setDragged,
   setTyped,
   onUpdate,
   onPreview,
@@ -441,16 +561,30 @@ function useRangeEdits({
   getPlayerTime,
 }: RangeEditsOptions) {
   const dragRef = React.useRef<{
+    /** A second finger must not move or end the drag. */
+    pointerId: number
     boundary: Boundary
-    /** The pointer: where it was last, and the height it started at. */
+    /** The ends of the track. */
+    left: number
+    right: number
+    /** The pointer: where on the track it was last, and the height it started at. */
     x: number
     startY: number
+    /** How many seconds the track scrolls per second, 0 while the pointer is on it. */
+    scrollSpeed: number
     /** The time the pointer asks for, which can lie outside the allowed range. */
     seconds: number
-    secondsPerPixel: number
     range: SegmentRange
+    scrolled: number
     hasMoved: boolean
   } | null>(null)
+  const scrollFrameRef = React.useRef<number | null>(null)
+  React.useEffect(
+    () => () => {
+      dragRef.current = null
+    },
+    [],
+  )
   /** An edit is in progress until its field or handle loses focus. */
   const isEditingRef = React.useRef(false)
   /**
@@ -466,8 +600,10 @@ function useRangeEdits({
     timer: ReturnType<typeof setTimeout>
   } | null>(null)
   const rangeRef = React.useRef(range)
+  const runtimeRef = React.useRef(runtimeSeconds)
   React.useLayoutEffect(() => {
     rangeRef.current = range
+    runtimeRef.current = runtimeSeconds
   })
   const rules: RangeRules = { runtimeSeconds, frameStepSeconds }
   const maxEnd = maxEndSeconds({ runtimeSeconds })
@@ -567,61 +703,100 @@ function useRangeEdits({
     move(boundary, newValue, true)
   }
 
-  const secondsPerPixel = () => {
-    const width = trackRef.current?.getBoundingClientRect().width
-    return width && Number.isFinite(maxEnd) ? runtimeSeconds / width : null
-  }
-
   const startDrag = (boundary: Boundary, event: React.PointerEvent) => {
     event.preventDefault()
-    const scale = secondsPerPixel()
-    if (scale === null) return
+    if (dragRef.current) return
+    const track = event.currentTarget
+      .closest('[data-track]')
+      ?.getBoundingClientRect()
+    if (!track?.width) return
     event.currentTarget.setPointerCapture(event.pointerId)
     // preventDefault kept the press from focusing the handle for the arrow keys.
     if (event.currentTarget instanceof HTMLElement)
       event.currentTarget.focus({ preventScroll: true })
     dragRef.current = {
+      pointerId: event.pointerId,
       boundary,
+      left: track.left,
+      right: track.right,
       x: event.clientX,
       startY: event.clientY,
+      scrollSpeed: 0,
       seconds: rangeRef.current[boundary],
-      secondsPerPixel: scale,
       range: rangeRef.current,
+      scrolled: 0,
       hasMoved: false,
     }
   }
 
+  // Follows the pointer unsnapped and snaps to a frame when released. The
+  // runtime comes from a ref, as it can load while the track scrolls.
+  const placeDragged = (
+    { boundary, range: before }: { boundary: Boundary; range: SegmentRange },
+    seconds: number,
+  ) =>
+    placeRange(
+      { ...before, [boundary]: seconds },
+      { runtimeSeconds: runtimeRef.current },
+      boundary,
+    )
+
+  const showDrag = (drag: NonNullable<typeof dragRef.current>) => {
+    const { boundary, seconds, scrolled } = drag
+    drag.range = placeDragged(drag, seconds)
+    drag.hasMoved = true
+    setDragged({ ...drag.range, boundary, scrolled })
+    onPreview?.(drag.range[boundary])
+  }
+
+  /** Moves the track and the boundary on while the pointer is past an end. */
+  const scrollTrack = () => {
+    if (scrollFrameRef.current !== null) return
+    let last = performance.now()
+    const scroll = (now: number) => {
+      scrollFrameRef.current = null
+      const drag = dragRef.current
+      if (!drag?.scrollSpeed) return
+      const time = drag.range[drag.boundary]
+      const elapsed = Math.min(now - last, 100) / 1000
+      last = now
+      const asked = time + drag.scrollSpeed * elapsed
+      const moved = placeDragged(drag, asked)[drag.boundary] - time
+      // The track stops where the boundary has to.
+      if (elapsed > 0 && moved === 0) return
+      drag.scrolled += moved
+      drag.seconds += moved
+      showDrag(drag)
+      scrollFrameRef.current = requestAnimationFrame(scroll)
+    }
+    scrollFrameRef.current = requestAnimationFrame(scroll)
+  }
+
   const dragTo = (event: React.PointerEvent) => {
     const drag = dragRef.current
-    if (!drag) return
-    const distance = Math.abs(event.clientY - drag.startY)
-    drag.seconds +=
-      ((event.clientX - drag.x) * drag.secondsPerPixel) / dragFineness(distance)
-    drag.x = event.clientX
-    // Follows the pointer unsnapped and snaps to a frame when released.
-    drag.range = placeRange(
-      { ...drag.range, [drag.boundary]: drag.seconds },
-      { runtimeSeconds },
-      drag.boundary,
-    )
-    drag.hasMoved = true
-    setDraggedRange(drag.range)
-    onPreview?.(drag.range[drag.boundary])
+    if (drag?.pointerId !== event.pointerId) return
+    const x = Math.min(Math.max(event.clientX, drag.left), drag.right)
+    const fineness = dragFineness(Math.abs(event.clientY - drag.startY))
+    const secondsPerPixel = TRACK_SECONDS / (drag.right - drag.left)
+    drag.seconds += ((x - drag.x) * secondsPerPixel) / fineness
+    drag.x = x
+    drag.scrollSpeed = scrollSpeed(event.clientX - x) / fineness
+    showDrag(drag)
+    if (drag.scrollSpeed) scrollTrack()
   }
 
-  const endDrag = () => {
+  const endDrag = (event: React.PointerEvent) => {
     const drag = dragRef.current
+    if (drag?.pointerId !== event.pointerId) return
     dragRef.current = null
-    setDraggedRange(null)
-    if (drag?.hasMoved) move(drag.boundary, drag.range[drag.boundary])
+    setDragged(null)
+    if (drag.hasMoved) move(drag.boundary, drag.range[drag.boundary])
   }
 
-  const seekOnTrack = (event: React.MouseEvent) => {
-    const track = trackRef.current
-    const scale = secondsPerPixel()
-    if (!track || scale === null) return
-    const time = (event.clientX - track.getBoundingClientRect().left) * scale
-    // The track has room for the handles outside its ends.
+  const seekOnTrack = (from: number, event: React.MouseEvent) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect()
+    if (!width) return
+    const time = from + ((event.clientX - left) / width) * TRACK_SECONDS
     const onMedia = Math.min(Math.max(time, 0), maxEnd)
     onPlayerTimestamp(snapToFrame(onMedia, frameStepSeconds))
   }
@@ -676,25 +851,21 @@ export function SegmentSlider({
   onChangeType,
 }: SegmentSliderProps) {
   const { t } = useTranslation()
-  const trackRef = React.useRef<HTMLDivElement>(null)
-  const [draggedRange, setDraggedRange] = React.useState<SegmentRange | null>(
-    null,
-  )
+  const [dragged, setDragged] = React.useState<DraggedRange | null>(null)
   const [typed, setTyped] = React.useState<{
     boundary: Boundary
     text: string
   } | null>(null)
 
   const stored = { start: segment.startSeconds, end: segment.endSeconds }
-  const range = draggedRange ?? stored
-  const isRuntimeKnown = Number.isFinite(maxEndSeconds({ runtimeSeconds }))
+  const range = dragged ?? stored
+  const maxEnd = maxEndSeconds({ runtimeSeconds })
   const edits = useRangeEdits({
     segmentId: segment.id,
     range,
-    trackRef,
     runtimeSeconds,
     frameStepSeconds,
-    setDraggedRange,
+    setDragged,
     setTyped,
     onUpdate,
     onPreview,
@@ -725,14 +896,6 @@ export function SegmentSlider({
   const typeLabel = t(`segmentType.${type}`, type)
   const color = getSegmentCssVar(type)
 
-  const percent = (seconds: number) =>
-    isRuntimeKnown ? (seconds / runtimeSeconds) * 100 : 0
-  const startPercent = percent(range.start)
-  const endPercent = isRuntimeKnown ? percent(range.end) : 100
-  // From the stored range, which rests during a drag, like the other handle's
-  // limits and the description: a moving boundary then updates only its own parts.
-  const toMiddle = isRuntimeKnown ? percent(stored.end - stored.start) / 2 : 50
-
   const handleProps = {
     typeLabel,
     color,
@@ -759,6 +922,40 @@ export function SegmentSlider({
   /** The press that selects the row leaves the player where it is. */
   const wasActiveRef = React.useRef(false)
   const setActive = () => onSetActive(index)
+  const seekOnTrack = (from: number, event: React.MouseEvent) => {
+    const isHandle = event.target instanceof HTMLInputElement
+    if (wasActiveRef.current && !isHandle) edits.seekOnTrack(from, event)
+  }
+
+  const boundaryTrack = (boundary: Boundary) => {
+    // Around the stored time, so it rests during a drag until the drag scrolls it.
+    const scrolled = dragged?.boundary === boundary ? dragged.scrolled : 0
+    const from = stored[boundary] + scrolled - TRACK_SECONDS / 2
+    const isStart = boundary === 'start'
+    return (
+      <BoundaryTrack
+        boundary={boundary}
+        from={from}
+        startPercent={toTrackPercent(range.start, from)}
+        endPercent={toTrackPercent(range.end, from)}
+        maxEnd={maxEnd}
+        color={color}
+        onSeek={seekOnTrack}
+      >
+        <BoundaryHandle
+          {...handleProps}
+          boundary={boundary}
+          seconds={range[boundary]}
+          min={isStart ? 0 : stored.start + MIN_SEGMENT_GAP}
+          max={isStart ? stored.end - MIN_SEGMENT_GAP : runtimeSeconds}
+          position={toTrackPercent(range[boundary], from)}
+        />
+        {isActive && playhead && !dragged && (
+          <TrackPlayhead playhead={playhead} from={from} />
+        )}
+      </BoundaryTrack>
+    )
+  }
 
   return (
     <div className="@container">
@@ -783,7 +980,7 @@ export function SegmentSlider({
         <div
           className={cn(
             'order-1 flex min-w-0 flex-1 items-center gap-3',
-            overlapsType && !draggedRange && '@4xl:flex-none',
+            overlapsType && !dragged && '@4xl:flex-none',
           )}
         >
           <SegmentTypeChip
@@ -801,7 +998,7 @@ export function SegmentSlider({
           <span
             className={cn(
               'drag-hint',
-              !draggedRange && 'hidden',
+              !dragged && 'hidden',
               'absolute inset-e-3 inset-bs-3 z-15 max-w-44 rounded-lg bg-popover px-2.5 py-1.5 text-xs text-muted-foreground shadow-2xl @4xl:static @4xl:max-w-none @4xl:truncate @4xl:p-0 @4xl:bg-transparent @4xl:shadow-none',
             )}
           >
@@ -813,7 +1010,7 @@ export function SegmentSlider({
           <span
             className={cn(
               'order-5 flex basis-full items-center gap-1.5 text-xs text-muted-foreground @4xl:order-1 @4xl:min-w-0 @4xl:flex-1',
-              draggedRange && '@4xl:hidden',
+              dragged && '@4xl:hidden',
             )}
           >
             <AlertTriangle
@@ -846,21 +1043,17 @@ export function SegmentSlider({
         <SegmentActions
           onCopy={() => void handleCopy()}
           onCopyAllAsJson={onCopyAllAsJson}
-          isRuntimeKnown={isRuntimeKnown}
+          isRuntimeKnown={Number.isFinite(maxEnd)}
           onMoveToLimit={edits.moveToLimit}
           onDelete={() => onDelete(index)}
         />
 
         <fieldset
           className={cn(
-            'order-3 h-10 min-w-0 basis-full touch-pan-y rounded-lg border-0 bg-muted/50 px-3.5 forced-color-adjust-none @4xl:order-5 @4xl:h-8',
+            'order-3 flex h-10 min-w-0 basis-full touch-pan-y gap-2.5 border-0 p-0 forced-color-adjust-none @4xl:order-5 @4xl:h-8',
             isActive && 'cursor-pointer',
           )}
           aria-label={t('segment.sliderGroup', { type: typeLabel })}
-          onClick={(event) => {
-            const isHandle = event.target instanceof HTMLInputElement
-            if (wasActiveRef.current && !isHandle) edits.seekOnTrack(event)
-          }}
           onPointerMove={edits.dragTo}
           onPointerUp={edits.endDrag}
           onPointerCancel={edits.endDrag}
@@ -873,40 +1066,8 @@ export function SegmentSlider({
               duration: formatTime(stored.end - stored.start),
             })}
           </span>
-          <div ref={trackRef} className="@container relative h-full">
-            <div
-              className="absolute inset-y-1"
-              style={{
-                left: `${startPercent}%`,
-                width: `${endPercent - startPercent}%`,
-                backgroundColor: color,
-              }}
-            />
-            <BoundaryHandle
-              {...handleProps}
-              boundary="start"
-              seconds={range.start}
-              min={0}
-              max={stored.end - MIN_SEGMENT_GAP}
-              position={startPercent}
-              toMiddle={toMiddle}
-            />
-            <BoundaryHandle
-              {...handleProps}
-              boundary="end"
-              seconds={range.end}
-              min={stored.start + MIN_SEGMENT_GAP}
-              max={runtimeSeconds}
-              position={endPercent}
-              toMiddle={toMiddle}
-            />
-            {isActive && playhead && isRuntimeKnown && !draggedRange && (
-              <TrackPlayhead
-                playhead={playhead}
-                runtimeSeconds={runtimeSeconds}
-              />
-            )}
-          </div>
+          {boundaryTrack('start')}
+          {boundaryTrack('end')}
         </fieldset>
       </div>
     </div>

@@ -128,8 +128,6 @@
   );
   --spacing-toast-offset: 5rem;
   --spacing-header: 4.8125rem;
-  /* From the edge of a segment row to the zero of its track */
-  --spacing-track-inset: 1.6875rem;
   /* Scroll areas inside menus and dialogs */
   --spacing-popup-max-height: min(30rem, 60dvh);
   /* Between the header and the footer of a dialog as tall as the page allows */
@@ -142,10 +140,6 @@
    of the content, not a scroll-padding, which would also scroll the page when a
    control of such a bar gets the focus. */
 :root {
-  @media (width >= 40rem) {
-    --spacing-track-inset: 1.9375rem;
-  }
-
   --cover-start: calc(var(--spacing-header) + 1rem);
   --cover-end: 4.5rem;
 
@@ -621,29 +615,36 @@ main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
   background: transparent;
 }
 
-/* Each handle lies outside its boundary and reaches at most to the middle of
-   the segment (--to-middle), so the two never cover each other. */
+.segment-ticks {
+  background-image: linear-gradient(
+    to right,
+    var(--input) 1px,
+    transparent 1px
+  );
+}
+
+/* Each handle lies outside its boundary and reaches a little into the segment. */
 .segment-handle {
   outline-color: transparent; /* The pill shows the focus. */
   --reach: 0.625rem;
   inset-block: 0;
   block-size: 100%;
-  inline-size: calc(0.875rem + min(var(--reach), var(--to-middle)));
+  inline-size: calc(0.875rem + var(--reach));
 
   @media (pointer: coarse) {
     inset-block: -0.375rem;
     block-size: calc(100% + 0.75rem);
     --reach: 0.75rem;
-    inline-size: calc(2rem + min(var(--reach), var(--to-middle)));
+    inline-size: calc(2rem + var(--reach));
   }
 }
 
 .segment-handle-start {
-  inset-inline-end: calc(-1 * min(var(--reach), var(--to-middle)));
+  inset-inline-end: calc(-1 * var(--reach));
 }
 
 .segment-handle-end {
-  inset-inline-start: calc(-1 * min(var(--reach), var(--to-middle)));
+  inset-inline-start: calc(-1 * var(--reach));
 }
 
 /* Deliberately no will-change here: these transitions only run for
