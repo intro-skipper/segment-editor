@@ -632,6 +632,28 @@ describe('segment edit session', () => {
     },
   )
 
+  it('can take back an undone edit that was saved without a reply', async () => {
+    const server = fakeSegmentServer({ itemId: ITEM_ID, bulk: false })
+    const { result } = await renderLoadedSession()
+    server.loseReply('POST')
+    const release = server.hold('POST')
+
+    act(() => result.current.importSegments([INTRO], 'replace'))
+    let saving: Promise<void> = Promise.resolve()
+    act(() => {
+      saving = result.current.save()
+    })
+    act(() => result.current.undo())
+    release()
+    await act(() => saving)
+    expect(types(server.stored())).toEqual(['Intro'])
+
+    await waitFor(() => expect(result.current.isDirty).toBe(true))
+    expect(result.current.segments).toEqual([])
+    await act(() => result.current.save())
+    expect(server.stored()).toEqual([])
+  })
+
   it('follows the server when all edits were undone during a save that wrote nothing', async () => {
     const server = fakeSegmentServer({
       itemId: ITEM_ID,
