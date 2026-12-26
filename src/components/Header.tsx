@@ -1,16 +1,17 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, useEffect, useEffectEvent, useState } from 'react'
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import {
   Link,
   getRouteApi,
   useCanGoBack,
   useLocation,
+  useMatch,
   useNavigate,
   useParams,
   useRouter,
 } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, Home, Search, Settings } from 'lucide-react'
+import { ArrowLeft, Home, Search, Settings } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -22,35 +23,29 @@ import {
 import { TitleMenuTrigger } from '@/components/header/TitleMenuTrigger'
 import { useSessionStore } from '@/stores/session-store'
 import { useCollections, useItem } from '@/services/items/queries'
-import { getBestImageUrl } from '@/services/video/api'
-import { useArtworkColor } from '@/hooks/use-artwork-color'
-import { DynamicThemeScope } from '@/components/ui/dynamic-theme-scope'
+import { getBestImageUrl, getPosterUrl } from '@/services/items/images'
+import { isPluginMode } from '@/services/jellyfin'
+import { useArtworkTheme } from '@/hooks/use-artwork-color'
 import { formatEpisodeLabel } from '@/lib/header-utils'
 import { getSeriesNavigationRoute } from '@/lib/navigation-utils'
 import { cn } from '@/lib/utils'
 import { useMountedUntilClosed } from '@/hooks/use-mounted-until-closed'
+import {
+  CommandPalette,
+  EpisodeNavigation,
+  SettingsDialog,
+} from '@/components/lazy-components'
 import type { BaseItemDto } from '@/types/jellyfin'
 
-// React.lazy and hover/focus preloading require dynamic imports to preserve code splitting.
-const loadCommandPalette = () => import('@/components/header/CommandPalette')
 const rootRouteApi = getRouteApi('__root__')
-const loadEpisodeNavigation = () =>
-  import('@/components/header/EpisodeNavigation')
-const loadSettingsDialog = () => import('@/components/settings')
-
-const ignorePreloadError = () => undefined
 
 const preloadCommandPalette = () => {
-  void loadCommandPalette().catch(ignorePreloadError)
+  void CommandPalette.preload?.()
 }
 
 const preloadSettingsDialog = () => {
-  void loadSettingsDialog().catch(ignorePreloadError)
+  void SettingsDialog.preload?.()
 }
-
-const CommandPalette = lazy(loadCommandPalette)
-
-const EpisodeNavigation = lazy(loadEpisodeNavigation)
 
 interface CollectionSelectorProps {
   collections: Array<{ ItemId?: string | null; Name?: string | null }>
@@ -152,28 +147,20 @@ function DetailHeaderContent({
         className="size-11"
         aria-label={t('navigation.back', 'Go back')}
       >
-        <ChevronLeft className="size-5" aria-hidden />
+        <ArrowLeft className="size-5" aria-hidden />
       </Button>
       {isPlayerPage && isEpisode && currentItem ? (
         <>
           <h1 className="sr-only">{pageTitle}</h1>
-          <Suspense
-            fallback={
-              <span className="font-display text-fluid-title font-semibold tracking-tight truncate">
-                {pageTitle}
-              </span>
-            }
-          >
+          <Suspense fallback={<span className="page-title">{pageTitle}</span>}>
             <EpisodeNavigation
               currentEpisode={currentItem}
-              className="flex-1 min-w-0"
+              className="min-w-0"
             />
           </Suspense>
         </>
       ) : (
-        <h1 className="font-display text-fluid-title font-semibold tracking-tight truncate">
-          {pageTitle}
-        </h1>
+        <h1 className="page-title">{pageTitle}</h1>
       )}
     </>
   )
@@ -189,20 +176,18 @@ function HeaderActions({
 
   return (
     <div className="flex items-center gap-2 shrink-0">
-      {selectedCollection && (
-        <Button
-          variant="subtle"
-          size="icon"
-          onClick={onOpenSearch}
-          onPointerEnter={preloadCommandPalette}
-          onFocus={preloadCommandPalette}
-          className="size-11"
-          aria-label={t('search.open', 'Open search')}
-          title={`${t('search.open', 'Open search')} (${MOD_K_DISPLAY})`}
-        >
-          <Search className="size-5" aria-hidden />
-        </Button>
-      )}
+      <Button
+        variant="subtle"
+        size="icon"
+        onClick={onOpenSearch}
+        onPointerEnter={preloadCommandPalette}
+        onFocus={preloadCommandPalette}
+        className="size-11"
+        aria-label={t('search.open', 'Open search')}
+        title={`${t('search.open', 'Open search')} (${MOD_K_DISPLAY})`}
+      >
+        <Search className="size-5" aria-hidden />
+      </Button>
       {isDetailPage && (
         <Link
           to="/"
@@ -212,7 +197,8 @@ function HeaderActions({
           data-interactive-transition="true"
           className={cn(
             buttonVariants({ variant: 'subtle', size: 'icon' }),
-            'size-11',
+            // On a phone the back button leads here and the title needs the room.
+            'size-11 max-sm:hidden',
           )}
           aria-label={t('navigation.home', 'Go to library')}
         >
@@ -248,6 +234,9 @@ export default function Header() {
   const [commandPaletteMounted, onCommandPaletteOpenChangeComplete] =
     useMountedUntilClosed(commandPaletteOpen)
 
+  /** What was typed after opening the search, before its field had the focus. */
+  const [typedAhead, setTypedAhead] = useState('')
+
   const toggleSettings = useSessionStore((s) => s.toggleSettings)
 
   const handleSettingsClick = () => {
@@ -263,36 +252,71 @@ export default function Header() {
         page: undefined,
         search: undefined,
       },
-      replace: true,
+      // From the library chooser, one step back returns to it.
+      replace: selectedCollection !== undefined,
     })
   }
 
-  const { data: collections } = useCollections()
-
   const isDetailPage = location.pathname !== '/'
-  const isPlayerPage = location.pathname.startsWith('/player/')
+  // From the match, as itemId is: the location changes before the page does.
+  const isPlayerPage =
+    useMatch({ from: '/player/$itemId', shouldThrow: false }) !== undefined
 
-  const { data: queriedItem } = useItem(itemId ?? '', {
+  const { data: collections } = useCollections({ enabled: !isDetailPage })
+
+  const { data: queriedItem, isPending } = useItem(itemId ?? '', {
     enabled: isDetailPage && !!itemId,
   })
   const currentItem = queriedItem ?? undefined
 
-  // Same artwork URL as the detail routes, so the header shares the cached
-  // seed and renders the same M3 dynamic scheme as the page below it.
-  const imageUrl = currentItem ? getBestImageUrl(currentItem, 300) : null
-  const seedColor = useArtworkColor(imageUrl || null, {
-    enabled: !!imageUrl,
-  })
+  // The player shows its poster anyway; the other pages show small covers.
+  const artworkUrl =
+    currentItem &&
+    (isPlayerPage
+      ? getPosterUrl(currentItem)
+      : getBestImageUrl(currentItem, 300))
+  useArtworkTheme(itemId && isPending ? undefined : (artworkUrl ?? null))
 
   const detailInfo = getHeaderDetailInfo(currentItem)
+  const { pageTitle } = detailInfo
+  // Later than the first page, which needs the network first.
+  useEffect(() => {
+    const timer = setTimeout(preloadCommandPalette, 3000)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    // As a plugin, the page and its title are Jellyfin's.
+    if (isPluginMode()) return
+    document.title = pageTitle
+      ? `${pageTitle} · Segment Editor`
+      : 'Segment Editor'
+  }, [pageTitle])
+
+  const holdTyped = useEffectEvent((event: KeyboardEvent) => {
+    const { key } = event
+    const isBackspace = key === 'Backspace'
+    if ((key.length !== 1 && !isBackspace) || event.ctrlKey || event.metaKey)
+      return
+    if (document.activeElement?.closest('[role=dialog]')) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    setTypedAhead((text) => (isBackspace ? text.slice(0, -1) : text + key))
+  })
+  useEffect(() => {
+    if (!commandPaletteOpen) return
+    window.addEventListener('keydown', holdTyped, true)
+    return () => window.removeEventListener('keydown', holdTyped, true)
+  }, [commandPaletteOpen])
 
   const openCommandPalette = () => {
     preloadCommandPalette()
+    setTypedAhead('')
     setCommandPaletteOpen(true)
   }
 
   // Mod+K fires in inputs by default (modifier shortcut smart default)
-  useHotkey('Mod+K', openCommandPalette)
+  useHotkey('Mod+K', openCommandPalette, { enabled: true })
   // "/" key — ignored in inputs by default (single-key smart default)
   useHotkey('/', openCommandPalette)
 
@@ -324,51 +348,53 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky inset-bs-0 z-40">
-        <DynamicThemeScope
-          seedColor={seedColor}
-          className="border-be border-border/40"
+      <header
+        className={cn(
+          'sticky inset-bs-0 z-40 short:static border-be border-border/40 bg-background',
+          // Below the pinned player, a whole segment has to fit.
+          isPlayerPage && 'max-sm:static',
+        )}
+      >
+        <nav
+          className="px-fluid-md py-4 short:py-2"
+          aria-label={t('accessibility.navigation', 'Main navigation')}
         >
-          <nav
-            className="px-fluid-md py-4"
-            aria-label={t('accessibility.navigation', 'Main navigation')}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                {isDetailPage ? (
-                  <DetailHeaderContent
-                    {...detailInfo}
-                    currentItem={currentItem}
-                    isPlayerPage={isPlayerPage}
-                    onBack={handleBack}
+          <div className="flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              {isDetailPage ? (
+                <DetailHeaderContent
+                  {...detailInfo}
+                  currentItem={currentItem}
+                  isPlayerPage={isPlayerPage}
+                  onBack={handleBack}
+                />
+              ) : (
+                collections &&
+                collections.length > 0 && (
+                  <CollectionSelector
+                    collections={collections}
+                    selectedId={selectedCollection ?? null}
+                    onSelect={handleCollectionSelect}
                   />
-                ) : (
-                  collections &&
-                  collections.length > 0 && (
-                    <CollectionSelector
-                      collections={collections}
-                      selectedId={selectedCollection ?? null}
-                      onSelect={handleCollectionSelect}
-                    />
-                  )
-                )}
-              </div>
-
-              <HeaderActions
-                selectedCollection={selectedCollection}
-                isDetailPage={isDetailPage}
-                onOpenSearch={openCommandPalette}
-                onOpenSettings={handleSettingsClick}
-              />
+                )
+              )}
             </div>
-          </nav>
-        </DynamicThemeScope>
+
+            <HeaderActions
+              selectedCollection={selectedCollection}
+              isDetailPage={isDetailPage}
+              onOpenSearch={openCommandPalette}
+              onOpenSettings={handleSettingsClick}
+            />
+          </div>
+        </nav>
       </header>
 
       {commandPaletteMounted ? (
         <Suspense fallback={null}>
           <CommandPalette
             open={commandPaletteOpen}
+            typedAhead={typedAhead}
             onOpenChange={setCommandPaletteOpen}
             onOpenChangeComplete={onCommandPaletteOpenChangeComplete}
           />

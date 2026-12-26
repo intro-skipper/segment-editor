@@ -10,7 +10,13 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
-import { cleanup, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { resolveTranslation } from './helpers/i18n-mock'
 import type { TranslationArg } from './helpers/i18n-mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +24,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BaseItemDto } from '@/types/jellyfin'
 import { BaseItemKind } from '@/types/jellyfin'
 import Header from '@/components/Header'
+import { useArtworkTheme } from '@/hooks/use-artwork-color'
 import { lookup } from '@/lib/utils'
 
 const itemsById = {
@@ -77,16 +84,26 @@ vi.mock('@/services/items/queries', () => ({
   useCollections: () => ({ data: collectionsRef.current }),
   useItem: (itemId: string, opts?: { enabled?: boolean }) => ({
     data: (opts?.enabled ?? true) ? lookup(itemsById, itemId) : undefined,
+    isPending: false,
   }),
 }))
 
-vi.mock('@/services/video/api', () => ({
+vi.mock('@/hooks/use-artwork-color', () => ({ useArtworkTheme: vi.fn() }))
+
+vi.mock('@/services/items/images', () => ({
   getBestImageUrl: () => null,
+  getPosterUrl: () => null,
 }))
 
 vi.mock('@/components/header/EpisodeNavigation', () => ({
   default: ({ currentEpisode }: { currentEpisode: BaseItemDto }) => (
     <div data-testid="episode-switcher">{currentEpisode.Name}</div>
+  ),
+}))
+
+vi.mock('@/components/header/CommandPalette', () => ({
+  default: ({ typedAhead }: { typedAhead: string }) => (
+    <input aria-label="search field" defaultValue={typedAhead} />
   ),
 }))
 
@@ -133,6 +150,7 @@ function renderHeaderAt(initialPath: string) {
   // SAFETY: the generated app route tree owns the registered router type;
   // this harness intentionally mounts a minimal local tree instead.
   render(<RouterProvider router={router as never} />)
+  return router
 }
 
 describe('Header on detail routes', () => {
@@ -156,6 +174,22 @@ describe('Header on detail routes', () => {
 
     const heading = await screen.findByRole('heading', { level: 1 })
     expect(heading.textContent).toBe('S1E2 Pilot')
+  })
+
+  it('puts what is typed before the search shows into its field', async () => {
+    renderHeaderAt('/series/series-1')
+    const shortcut = vi.fn()
+    document.addEventListener('keydown', shortcut)
+    fireEvent.click(await screen.findByRole('button', { name: 'Open search' }))
+    fireEvent.keyDown(document.body, { key: 'f' })
+    fireEvent.keyDown(document.body, { key: 'r' })
+    fireEvent.keyDown(document.body, { key: 'Backspace' })
+    fireEvent.keyDown(document.body, { key: 'e' })
+
+    const field = await screen.findByLabelText('search field')
+    expect(field).toHaveProperty('value', 'fe')
+    expect(shortcut).not.toHaveBeenCalled()
+    document.removeEventListener('keydown', shortcut)
   })
 
   it('renders the series name as the title on a series route', async () => {
@@ -184,6 +218,28 @@ describe('Header on detail routes', () => {
     expect(screen.getByLabelText('Open settings')).toBeTruthy()
   })
 
+  it('goes back to the library chooser from the library picked first', async () => {
+    collectionsRef.current = [
+      { ItemId: 'lib-1', Name: 'TV Shows' },
+      { ItemId: 'lib-2', Name: 'Movies' },
+    ]
+    const { history } = renderHeaderAt('/')
+    const pick = async (name: string) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Select collection' }),
+      )
+      fireEvent.click(await screen.findByRole('menuitem', { name }))
+    }
+
+    await pick('TV Shows')
+    await waitFor(() => expect(history.location.search).toContain('lib-1'))
+    await pick('Movies')
+    await waitFor(() => expect(history.location.search).toContain('lib-2'))
+
+    history.back()
+    expect(history.location.search).toBe('')
+  })
+
   it('fails gracefully when the item is unknown on a detail route', async () => {
     renderHeaderAt('/player/unknown-item')
 
@@ -193,5 +249,7 @@ describe('Header on detail routes', () => {
     const heading = screen.getByRole('heading', { level: 1 })
     expect(heading.textContent).toBe('')
     expect(screen.queryByTestId('episode-switcher')).toBeNull()
+    // Not undefined, which keeps the colors of the item before.
+    expect(useArtworkTheme).toHaveBeenLastCalledWith(null)
   })
 })

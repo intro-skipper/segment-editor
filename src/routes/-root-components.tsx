@@ -1,16 +1,18 @@
 import { Suspense, lazy, useState } from 'react'
-import { Link, Outlet, useNavigate, useRouter } from '@tanstack/react-router'
+import { Link, Outlet, useCanGoBack, useRouter } from '@tanstack/react-router'
 
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Home, RefreshCw, SearchX } from 'lucide-react'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 
 import Header from '../components/Header'
+import { SettingsDialog } from '../components/lazy-components'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Toaster } from '../components/ui/sonner'
 import { Button } from '../components/ui/button'
 import { buttonVariants } from '../components/ui/button-variants'
 import { ErrorCard } from '../components/ui/error-card'
+import { isPopupFocused } from '../lib/popup-focus'
 import { cn } from '../lib/utils'
 
 import { useConnectionInit } from '../hooks/use-connection-init'
@@ -20,13 +22,10 @@ import { isPluginMode } from '../services/jellyfin/core'
 import { useSessionStore } from '../stores/session-store'
 
 const loadDevTools = () => import('../components/DevTools')
-const loadSettingsDialog = () => import('../components/settings')
 const loadConnectionWizard = () =>
   import('../components/connection/ConnectionWizard')
 
 const DevTools = import.meta.env.DEV ? lazy(loadDevTools) : null
-
-const SettingsDialog = lazy(loadSettingsDialog)
 
 const ConnectionWizard = lazy(() =>
   loadConnectionWizard().then((module) => ({
@@ -39,6 +38,9 @@ const selectSettingsOpen = (
 ) => state.settingsOpen
 
 const pluginMode = isPluginMode()
+
+/** A key pressed in a dialog or a menu is not meant for the page behind it. */
+const PAGE_HOTKEY_DEFAULTS = { hotkey: { enabled: () => !isPopupFocused() } }
 
 function HeaderFallback() {
   const { t } = useTranslation()
@@ -75,11 +77,8 @@ function HeaderFallback() {
 
 export function NotFoundComponent() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
-
-  const handleGoBack = () => {
-    void navigate({ to: '/' })
-  }
+  const router = useRouter()
+  const canGoBack = useCanGoBack()
 
   return (
     <ErrorCard
@@ -92,10 +91,12 @@ export function NotFoundComponent() {
       )}
       actions={
         <>
-          <Button variant="outline" onClick={handleGoBack}>
-            <ArrowLeft className="size-4" />
-            {t('common.go_back', 'Go Back')}
-          </Button>
+          {canGoBack && (
+            <Button variant="outline" onClick={() => router.history.back()}>
+              <ArrowLeft className="size-4" />
+              {t('common.go_back', 'Go Back')}
+            </Button>
+          )}
           <Link
             to="/"
             className={buttonVariants()}
@@ -141,7 +142,11 @@ export function RootComponent() {
 
   return (
     // `enabled` has no effect without a scope name.
-    <HotkeysProvider scope="editor" enabled={isPageShown}>
+    <HotkeysProvider
+      scope="editor"
+      enabled={isPageShown}
+      defaultOptions={PAGE_HOTKEY_DEFAULTS}
+    >
       <div className="flex min-h-dvh flex-col">
         {showSkipToMain ? (
           <a

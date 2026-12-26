@@ -43,6 +43,7 @@ interface UseEntityOptions {
 }
 
 export interface UseItemsOptions {
+  /** The library or folder; empty searches every library for `nameFilter`. */
   parentId: string
   nameFilter?: string
   includeMediaStreams?: boolean
@@ -53,6 +54,18 @@ export interface UseItemsOptions {
 }
 
 type ItemsQueryOptionsInput = Omit<UseItemsOptions, 'enabled'>
+
+/** One page of a library, as the library view shows it. */
+export const libraryPage = (
+  { collection = '', search }: { collection?: string; search?: string },
+  page: number,
+  pageSize: number,
+): ItemsQueryOptionsInput => ({
+  parentId: collection,
+  nameFilter: search,
+  limit: pageSize,
+  startIndex: (Math.max(1, page) - 1) * pageSize,
+})
 
 export const itemsQueryOptions = {
   list: (
@@ -98,26 +111,28 @@ export const itemsQueryOptions = {
   detail: (identity: QueryIdentity, itemId: string) =>
     createStandardQueryOptions({
       queryKey: itemsKeys.detail(identity, itemId),
-      queryFn: (context) => getItemById(itemId, context),
+      // Not cancellable: the header can let go of it while a loader waits.
+      queryFn: () => getItemById(itemId),
       cacheDuration: 'LONG',
       operation: 'Fetch item',
     }),
 } as const
 
 export const seriesQueryOptions = {
+  // Seasons and episodes are not cancellable: the episode menu can let go of
+  // them while `adjacentEpisodes` waits.
   /** The series' seasons in Series Order. */
   seasons: (identity: QueryIdentity, seriesId: string) =>
     createStandardQueryOptions({
       queryKey: seriesKeys.seasons(identity, seriesId),
-      queryFn: async (context) =>
-        inSeriesOrder(await getSeasons(seriesId, context)),
+      queryFn: async () => inSeriesOrder(await getSeasons(seriesId)),
       cacheDuration: 'LONG',
       operation: 'Fetch seasons',
     }),
   episodes: (identity: QueryIdentity, seriesId: string, seasonId: string) =>
     createStandardQueryOptions({
       queryKey: seriesKeys.episodes(identity, seriesId, seasonId),
-      queryFn: (context) => getEpisodes(seriesId, seasonId, undefined, context),
+      queryFn: () => getEpisodes(seriesId, seasonId),
       cacheDuration: 'LONG',
       operation: 'Fetch episodes',
     }),
@@ -172,7 +187,7 @@ export const artistQueryOptions = {
     }),
 } as const
 
-const collectionsQueryOptions = {
+export const collectionsQueryOptions = {
   list: (identity: QueryIdentity) =>
     createStandardQueryOptions<Array<VirtualFolderInfo>>({
       queryKey: collectionsKeys.list(identity),
@@ -201,7 +216,7 @@ export function useItems({
         limit,
         startIndex,
       }),
-    enabled && !!parentId,
+    enabled && !!(parentId || nameFilter?.trim()),
   )
 }
 
@@ -238,6 +253,9 @@ export const useEpisodes = (
     !!seriesId && !!seasonId && (opts?.enabled ?? true),
   )
 
-export function useCollections() {
-  return useServerQuery((identity) => collectionsQueryOptions.list(identity))
+export function useCollections(opts?: UseEntityOptions) {
+  return useServerQuery(
+    (identity) => collectionsQueryOptions.list(identity),
+    opts?.enabled,
+  )
 }

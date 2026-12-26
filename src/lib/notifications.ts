@@ -8,6 +8,9 @@ interface NotificationOptions {
   message: string
   description?: string
   duration?: number
+  action?: { label: string; onClick: () => void }
+  /** Replaces the toast shown under the same id. */
+  id?: string
 }
 
 /** Map notification types to sonner toast methods */
@@ -25,14 +28,16 @@ export const showNotification = ({
   type,
   message,
   description,
-  duration = 4000,
+  action,
+  duration = type === 'negative' ? 10_000 : action ? 8000 : 4000,
+  id,
 }: NotificationOptions): void => {
-  toastMethods[type](message, { description, duration })
+  toastMethods[type](message, { description, duration, action, id })
 }
 
-/** Convenience wrappers */
-export const showSuccess = (message: string, description?: string): void =>
-  showNotification({ type: 'positive', message, description })
+export const dismissNotification = (id: string): void => {
+  toast.dismiss(id)
+}
 
 export const showError = (message: string, description?: string): void =>
   showNotification({ type: 'negative', message, description })

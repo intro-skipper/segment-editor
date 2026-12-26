@@ -29,7 +29,7 @@ export interface HlsPlayer<M> {
 
 /** The hls.js class surface playback uses. */
 export interface HlsPlayerClass<H> {
-  new (config: typeof HLS_CONFIG & { startPosition: number }): H
+  new (config: typeof HLS_CONFIG): H
   isSupported: () => boolean
   readonly Events: {
     readonly ERROR: string
@@ -42,11 +42,11 @@ export interface HlsPlayerClass<H> {
   }
 }
 
-/** What an hls.js session reports: healthy, recovering from a fatal error, or failed until Retry. */
+/** What an hls.js session reports: healthy, recovering from a fatal error, or failed until Retry or a later success. */
 export type HlsHealth =
   | { kind: 'ready' }
   | { kind: 'recovering'; error: 'network_error' | 'media_error' }
-  | { kind: 'failed' }
+  | { kind: 'failed'; error?: 'network_error' | 'media_error' }
 
 /** A playing HLS source: the hls.js instance (null for native HLS) and its teardown. */
 export interface HlsAttachment<H> {
@@ -75,7 +75,6 @@ export function attachHls<
   HlsClass: HlsPlayerClass<H>,
   media: M,
   url: string,
-  startPosition: number,
   report: (health: HlsHealth) => void,
 ): HlsAttachment<H> {
   report({ kind: 'ready' })
@@ -96,7 +95,7 @@ export function attachHls<
     }
   }
 
-  const hls = new HlsClass({ ...HLS_CONFIG, startPosition })
+  const hls = new HlsClass(HLS_CONFIG)
   hls.attachMedia(media)
 
   let recoveryTimer: ReturnType<typeof setTimeout> | undefined
@@ -112,13 +111,11 @@ export function attachHls<
     report({ kind: 'recovering', error })
     recoveryFn()
 
-    // FRAG_BUFFERED / MANIFEST_PARSED normally clear the error as soon as
-    // playback makes progress again; this timer clears it blindly if neither
-    // arrives in time. It is not a success signal, so hasPendingError stays
-    // set and a later FRAG_BUFFERED still resets the media swap window.
+    // Without progress in time, Retry must be on offer: hls.js stays silent
+    // after a manifest that fails to load. FRAG_BUFFERED still clears it.
     clearTimeout(recoveryTimer)
     recoveryTimer = setTimeout(() => {
-      report({ kind: 'ready' })
+      report({ kind: 'failed', error })
     }, RECOVERY_TIMEOUT_MS)
   }
 

@@ -1,30 +1,20 @@
 // @refresh reset
 import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
 
+import { ItemParamsSchema } from '@/lib/schemas'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { albumQueryOptions, itemsQueryOptions } from '@/services/items/queries'
-import { AlbumPage, AlbumSkeleton } from '@/components/routes/AlbumItemRoute'
+import { AlbumPage } from '@/components/routes/AlbumItemRoute'
+import { AlbumSkeleton } from '@/components/routes/AlbumSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
 import {
   assertItemFound,
   assertJellyfinCredentials,
 } from '../-detail-route-loader-utils'
 
-const jellyfinIdSchema = z
-  .string()
-  .regex(
-    /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i,
-    'Invalid album ID format',
-  )
-
-const albumParamsSchema = z.object({
-  itemId: jellyfinIdSchema,
-})
-
 export const Route = createFileRoute('/album/$itemId')({
   params: {
-    parse: (params) => albumParamsSchema.parse(params),
+    parse: (params) => ItemParamsSchema.parse(params),
     stringify: (params) => params,
   },
   loader: async ({ params, context, abortController }) => {
@@ -37,7 +27,6 @@ export const Route = createFileRoute('/album/$itemId')({
     const [album] = await Promise.all([
       queryClient.ensureQueryData(itemsQueryOptions.detail(identity, itemId)),
       queryClient.ensureQueryData(albumQueryOptions.tracks(identity, itemId)),
-      import('@/components/views/AlbumView'),
     ])
     assertItemFound(album, abortController.signal)
   },

@@ -49,7 +49,7 @@ export function RouteErrorFallback({
             </Button>
           )}
           {showRetry && (
-            <Button variant="outline" onClick={retry}>
+            <Button onClick={retry}>
               <RefreshCw className="size-4" aria-hidden="true" />
               {t('common.retry', 'Retry')}
             </Button>
@@ -57,7 +57,9 @@ export function RouteErrorFallback({
           {showNavigation && (
             <Link
               to="/"
-              className={buttonVariants()}
+              className={buttonVariants({
+                variant: showRetry ? 'outline' : 'default',
+              })}
               data-interactive-transition="true"
             >
               <Home className="size-4" aria-hidden="true" />

@@ -1,35 +1,21 @@
 /**
  * Artwork seed color extraction.
  * Downscales item artwork and quantizes it (see quantizeSeed in
- * m3-dynamic-theme) to a single seed color. The seed feeds the M3 dynamic
- * scheme in DynamicThemeScope; all role colors derive from it there.
+ * m3-dynamic-theme) to a single seed color, from which useArtworkTheme
+ * derives every theme token.
  */
 
-import { useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 
 import type * as M3Theme from '@/lib/m3-dynamic-theme'
-import type { Theme } from '@/stores/app-store'
 import { LRUCache, blobCache, fetchBlobUrl } from '@/lib/cache-manager'
 import { CACHE_CONFIG } from '@/lib/constants'
-import { selectMonochrome, selectTheme, useAppStore } from '@/stores/app-store'
-
-type ResolvedTheme = 'light' | 'dark'
-
-// Cache the MediaQueryList and its result at module level so resolveTheme
-// never calls window.matchMedia() on every invocation.
-const darkModeQuery =
-  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null
-
-let prefersDark = darkModeQuery?.matches ?? false
-
-darkModeQuery?.addEventListener('change', (e) => {
-  prefersDark = e.matches
-})
-
-const resolveTheme = (theme: Theme): ResolvedTheme =>
-  theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme
+import {
+  isDarkTheme,
+  selectMonochrome,
+  useAppStore,
+  useIsDark,
+} from '@/stores/app-store'
 
 const seedListeners = new Map<string, Set<() => void>>()
 
@@ -102,6 +88,8 @@ const getCanvas = () => {
   }
   return sharedCanvas
 }
+
+const nextTask = () => new Promise((resolve) => setTimeout(resolve))
 
 const EXTRACTION_TIMEOUT_MS = 5000
 const MAX_SAMPLE_DIMENSION = 50
@@ -199,7 +187,16 @@ export async function getSeedColor(url: string): Promise<string | null> {
       if (!blobUrl) return null
 
       const seed = await extractSeed(blobUrl, theme.quantizeSeed)
-      if (seed) seedCache.set(url, seed)
+      if (!seed) return null
+      // Builds the scheme ahead of the render that shows it, each in a task of
+      // its own, as together they block a phone for over 100 ms.
+      await nextTask()
+      theme.buildDynamicThemeVars(
+        seed,
+        isDarkTheme(useAppStore.getState().theme),
+      )
+      await nextTask()
+      seedCache.set(url, seed)
       return seed
     })().catch(() => null)
     pendingSeeds.set(url, promise)
@@ -232,8 +229,45 @@ export function useArtworkColor(
   return cachedSeed
 }
 
-/** Kept for callers that need the resolved light/dark theme reactively. */
-export function useResolvedTheme(): ResolvedTheme {
-  const theme = useAppStore(selectTheme)
-  return resolveTheme(theme)
+/**
+ * Themes the whole page with the Material 3 scheme of the given artwork, by
+ * setting the theme tokens on <html>, where menus and dialogs portalled to
+ * <body> inherit them too. The previous artwork's scheme stays while the next
+ * artwork (undefined) or its seed color is not known yet; the base theme shows
+ * without artwork (null), without a usable seed and in monochrome mode.
+ */
+export function useArtworkTheme(imageUrl: string | null | undefined): void {
+  const seedColor = useArtworkColor(imageUrl ?? null)
+  const monochrome = useAppStore(selectMonochrome)
+  const shownVarsRef = useRef<Array<string>>([])
+  const isDark = useIsDark()
+  const vars = seedColor ? getDynamicThemeVars(seedColor, isDark) : null
+
+  useLayoutEffect(() => {
+    const { style } = document.documentElement
+    if (vars) {
+      for (const [name, value] of Object.entries(vars)) {
+        style.setProperty(name, value)
+      }
+      shownVarsRef.current = Object.keys(vars)
+      return
+    }
+    if (imageUrl === undefined && !monochrome) return
+    let isCurrent = true
+    const showBaseTheme = () => {
+      if (!isCurrent) return
+      for (const name of shownVarsRef.current) style.removeProperty(name)
+      shownVarsRef.current = []
+    }
+    if (imageUrl && !monochrome) {
+      void getSeedColor(imageUrl).then((seed) => {
+        if (!seed) showBaseTheme()
+      })
+    } else {
+      showBaseTheme()
+    }
+    return () => {
+      isCurrent = false
+    }
+  }, [vars, imageUrl, monochrome])
 }

@@ -1,7 +1,9 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { XIcon } from 'lucide-react'
 
+import { usePortalContainer } from '@/hooks/use-portal-container'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
@@ -10,7 +12,14 @@ function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 }
 
 function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
+  const container = usePortalContainer()
+  return (
+    <DialogPrimitive.Portal
+      data-slot="dialog-portal"
+      container={container}
+      {...props}
+    />
+  )
 }
 
 function DialogOverlay({
@@ -30,14 +39,12 @@ function DialogOverlay({
 }
 
 function DialogContent({
-  container,
   className,
   children,
   ...props
-}: DialogPrimitive.Popup.Props &
-  Pick<DialogPrimitive.Portal.Props, 'container'>) {
+}: DialogPrimitive.Popup.Props) {
   return (
-    <DialogPortal container={container}>
+    <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
@@ -57,6 +64,7 @@ function DialogCloseButton({
   className,
   ...props
 }: React.ComponentProps<typeof Button>) {
+  const { t } = useTranslation()
   return (
     <DialogPrimitive.Close
       data-slot="dialog-close"
@@ -65,43 +73,13 @@ function DialogCloseButton({
           variant="ghost"
           className={cn('absolute inset-bs-4 inset-e-4', className)}
           size="icon-sm"
-          aria-label="Close dialog"
+          aria-label={t('close')}
           {...props}
         />
       }
     >
       <XIcon aria-hidden="true" />
-      <span className="sr-only">Close</span>
     </DialogPrimitive.Close>
-  )
-}
-
-function DialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-header"
-      className={cn('gap-2 flex flex-col', className)}
-      {...props}
-    />
-  )
-}
-
-function DialogFooter({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn(
-        'gap-2 flex flex-col-reverse sm:flex-row sm:justify-end',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </div>
   )
 }
 
@@ -136,7 +114,5 @@ export {
   DialogCloseButton,
   DialogContent,
   DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 }

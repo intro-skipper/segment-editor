@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useTranslation } from 'react-i18next'
 
 import {
   ChevronLeftIcon,
@@ -135,15 +136,16 @@ function PaginationPrevious({
   className,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+  const { t } = useTranslation()
   return (
     <PaginationLink
-      aria-label="Go to previous page"
+      aria-label={t('accessibility.pagination.previous')}
       size="default"
       className={className}
       {...props}
     >
       <ChevronLeftIcon data-icon="inline-start" />
-      <span className="hidden sm:block">Previous</span>
+      <span className="hidden sm:block">{t('items.previousPage')}</span>
     </PaginationLink>
   )
 }
@@ -152,14 +154,15 @@ function PaginationNext({
   className,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+  const { t } = useTranslation()
   return (
     <PaginationLink
-      aria-label="Go to next page"
+      aria-label={t('accessibility.pagination.next')}
       size="default"
       className={className}
       {...props}
     >
-      <span className="hidden sm:block">Next</span>
+      <span className="hidden sm:block">{t('items.nextPage')}</span>
       <ChevronRightIcon data-icon="inline-end" />
     </PaginationLink>
   )
@@ -180,7 +183,6 @@ function PaginationEllipsis({
       {...props}
     >
       <MoreHorizontalIcon aria-hidden="true" />
-      <span className="sr-only">More pages</span>
     </span>
   )
 }

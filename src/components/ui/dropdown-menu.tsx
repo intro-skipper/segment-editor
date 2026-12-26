@@ -1,4 +1,5 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
+import { usePortalContainer } from '@/hooks/use-portal-container'
 import { cn } from '@/lib/utils'
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
@@ -14,7 +15,6 @@ function DropdownMenuContent({
   alignOffset = 0,
   side = 'bottom',
   sideOffset = 4,
-  container,
   className,
   children,
   ...props
@@ -22,12 +22,12 @@ function DropdownMenuContent({
   Pick<
     MenuPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
-  > &
-  Pick<MenuPrimitive.Portal.Props, 'container'>) {
+  >) {
+  const container = usePortalContainer()
   return (
     <MenuPrimitive.Portal container={container}>
       <MenuPrimitive.Positioner
-        className="isolate z-50 outline-hidden"
+        className="isolate z-60 outline-hidden"
         align={align}
         alignOffset={alignOffset}
         side={side}

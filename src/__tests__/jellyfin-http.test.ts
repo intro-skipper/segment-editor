@@ -34,7 +34,9 @@ describe('jellyfin http helper', () => {
     )
     expect(String(url)).not.toContain('ApiKey')
     expect(init?.headers).toMatchObject({
-      Authorization: 'MediaBrowser Token="secret-token"',
+      Authorization: expect.stringMatching(
+        /^MediaBrowser Client="Segment%20Editor", Device="[^"]+", DeviceId="[^"]+", Version="1\.0\.0", Token="secret-token"$/,
+      ),
       'Content-Type': 'application/json',
     })
     expect(init?.body).toBe(JSON.stringify({ Name: 'Intro' }))

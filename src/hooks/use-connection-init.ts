@@ -43,7 +43,7 @@ interface ConnectionState {
   isValidating: boolean
   /** Whether validation has completed (success or failure) */
   hasValidated: boolean
-  /** Whether to show the connection wizard */
+  /** Whether to show the connection wizard: no credentials, or the server refused them */
   showWizard: boolean
 }
 
@@ -62,7 +62,7 @@ function applyConnectionValidationResult(
     })
     return
   }
-  useApiStore.getState().setConnectionStatus(false, false)
+  useApiStore.getState().setConnectionStatus(result.valid, false)
 }
 
 function trySetInvalidConnectionStatus(): void {
@@ -84,8 +84,9 @@ export function useConnectionInit(): ConnectionState {
   const validationStatus = useConnectionValidationStore((s) => s.status)
   const lastAttemptKeyRef = useRef<string | null>(null)
 
-  const { validAuth, serverAddress, apiKey } = useApiStore(
+  const { validConnection, validAuth, serverAddress, apiKey } = useApiStore(
     useShallow((s: ReturnType<typeof useApiStore.getState>) => ({
+      validConnection: s.validConnection,
       validAuth: s.validAuth,
       serverAddress: s.serverAddress,
       apiKey: s.apiKey,
@@ -180,13 +181,17 @@ export function useConnectionInit(): ConnectionState {
     isConnected: validAuth,
     isValidating,
     hasValidated,
-    showWizard: !isPlugin && !validAuth && (hasValidated || !hasCredentials),
+    showWizard:
+      !isPlugin &&
+      !validAuth &&
+      (!hasCredentials || (hasValidated && validConnection)),
   }
 }
 
 export function usePluginMode() {
-  const { validAuth, serverAddress, apiKey } = useApiStore(
+  const { validConnection, validAuth, serverAddress, apiKey } = useApiStore(
     useShallow((s: ReturnType<typeof useApiStore.getState>) => ({
+      validConnection: s.validConnection,
       validAuth: s.validAuth,
       serverAddress: s.serverAddress,
       apiKey: s.apiKey,
@@ -200,6 +205,8 @@ export function usePluginMode() {
     isPlugin,
     hasCredentials: resolveHasCredentials(isPlugin, serverAddress, apiKey),
     isConnected: validAuth,
+    /** Whether the server answered, even if it refused the credentials */
+    isReachable: validConnection,
     isValidating: validationStatus === 'validating',
     hasValidated: validationStatus === 'validated' || validAuth,
   }

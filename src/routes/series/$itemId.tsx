@@ -1,31 +1,22 @@
 // @refresh reset
 import { createFileRoute } from '@tanstack/react-router'
 import { onlineManager } from '@tanstack/react-query'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
+import { ItemParamsSchema, JellyfinIdSchema } from '@/lib/schemas'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { itemsQueryOptions, seriesQueryOptions } from '@/services/items/queries'
 import { resolveSelectedSeasonId } from '@/lib/series-utils'
-import { getBestImageUrl } from '@/services/video/api'
+import { getBestImageUrl } from '@/services/items/images'
 import { getSeedColor } from '@/hooks/use-artwork-color'
 import { selectMonochrome, useAppStore } from '@/stores/app-store'
-import { SeriesPage, SeriesSkeleton } from '@/components/routes/SeriesItemRoute'
+import { SeriesPage } from '@/components/routes/SeriesItemRoute'
+import { SeriesSkeleton } from '@/components/routes/SeriesSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
 import {
   assertItemFound,
   assertJellyfinCredentials,
 } from '../-detail-route-loader-utils'
-
-const jellyfinIdSchema = z
-  .string()
-  .regex(
-    /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i,
-    'Invalid series ID format',
-  )
-
-const seriesParamsSchema = z.object({
-  itemId: jellyfinIdSchema,
-})
 
 /** How long entering a series waits for the artwork tint before showing the page untinted. */
 const TINT_WAIT_MS = 300
@@ -50,12 +41,12 @@ async function unlessOffline(work: Promise<unknown>): Promise<void> {
 }
 
 const seriesSearchSchema = z.object({
-  seasonId: jellyfinIdSchema.optional().catch(undefined),
+  seasonId: z.catch(z.optional(JellyfinIdSchema), undefined),
 })
 
 export const Route = createFileRoute('/series/$itemId')({
   params: {
-    parse: (params) => seriesParamsSchema.parse(params),
+    parse: (params) => ItemParamsSchema.parse(params),
     stringify: (params) => params,
   },
   validateSearch: seriesSearchSchema,
@@ -92,7 +83,6 @@ export const Route = createFileRoute('/series/$itemId')({
         queryClient.ensureQueryData(
           seriesQueryOptions.seasons(identity, itemId),
         ),
-        import('@/components/views/SeriesView'),
       ])
       assertItemFound(series, abortController.signal)
 

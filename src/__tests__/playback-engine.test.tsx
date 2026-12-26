@@ -9,7 +9,6 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { PlaybackStrategy } from '@/services/video/api'
-import { PLAYER_CONFIG } from '@/lib/constants'
 import {
   FakeHls,
   configCall,
@@ -606,6 +605,9 @@ describe('PlaybackEngine HLS audio reload', () => {
       }),
     )
     expect(engine.getSnapshot().strategy).toBe('hls')
+    // The stream can still fail; it counts as switched once it can play.
+    expect(onSwitchedToTranscode).not.toHaveBeenCalled()
+    emit(video, 'canplay')
     expect(onSwitchedToTranscode).toHaveBeenCalledTimes(1)
   })
 
@@ -707,7 +709,6 @@ describe('PlaybackEngine sources', () => {
       ),
       status: { kind: 'ready' },
     })
-    expect(onSwitchedToTranscode).toHaveBeenCalledTimes(1)
     expect(engine.hlsRef.current).toBe(latestHls())
     expect(latestHls().media).toBe(video)
   })
@@ -804,19 +805,27 @@ describe('PlaybackEngine sources', () => {
     expect(configCall(backend, 1).forceHls).toBe(true)
   })
 
-  it('reloads the direct source on retry, with the network retry available again', async () => {
+  it('tries direct play again on retry after the fallback failed too, at the same position', async () => {
     const { engine, video, backend } = createPlayback({ strategy: 'direct' })
     engine.load(createItem())
     await settle()
-
-    failMedia(video, MediaError.MEDIA_ERR_NETWORK)
-    engine.retry()
-    expect(video.load).toHaveBeenCalledTimes(2)
-
-    failMedia(video, MediaError.MEDIA_ERR_NETWORK)
+    video.currentTime = 42
+    failMedia(video)
     await settle()
-    expect(video.load).toHaveBeenCalledTimes(3)
-    expect(backend.getPlaybackConfig).toHaveBeenCalledTimes(1)
+    expect(engine.getSnapshot().strategy).toBe('hls')
+    latestHls().emit(FakeHls.Events.ERROR, { fatal: true, type: 'otherError' })
+    expect(engine.getSnapshot().status.kind).toBe('failed')
+
+    engine.retry()
+    await settle()
+
+    expect(configCall(backend, 2).forceHls).toBe(false)
+    expect(engine.getSnapshot()).toMatchObject({
+      strategy: 'direct',
+      status: { kind: 'ready' },
+    })
+    emit(video, 'canplay')
+    expect(video.currentTime).toBeCloseTo(42, 2)
   })
 
   it('restores position and play state once the fallback stream can play', async () => {
@@ -1293,28 +1302,22 @@ describe('PlaybackEngine connection', () => {
     expect(shown.currentTime).toBeCloseTo(42, 2)
   })
 
-  it('keeps the speed for another media source, but not for another item or a reconnect', async () => {
+  it('keeps the speed for another item and a reconnect', async () => {
     const { engine, video, media, disconnect } = createPlayback()
     engine.load(createItem())
     await settle()
 
     engine.setSpeedIndex(5)
-    engine.load({ ...createItem(), MediaSources: [{ Id: 'other-source' }] })
-    expect(video.defaultPlaybackRate).toBe(1.5)
     engine.load(createItem('item-2'))
-    expect(video.defaultPlaybackRate).toBe(1)
+    expect(video.defaultPlaybackRate).toBe(1.5)
 
-    engine.setSpeedIndex(5)
     media.current = null
     disconnect()
     const shown = createVideo()
     media.current = shown
     onTestFinished(engine.connect())
 
-    expect(shown.defaultPlaybackRate).toBe(1)
-    expect(engine.getSnapshot().speedIndex).toBe(
-      PLAYER_CONFIG.DEFAULT_PLAYBACK_SPEED_INDEX,
-    )
+    expect(shown.defaultPlaybackRate).toBe(1.5)
   })
 
   it('starts one playback when connected, cleaned up and connected again, as StrictMode mounts', async () => {

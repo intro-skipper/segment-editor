@@ -14,12 +14,9 @@ import {
   buildCredentialsFromForm,
 } from '@/lib/forms/connection-form'
 import { useAbortController } from '@/hooks/use-abort-controller'
-import {
-  authenticate,
-  discoverServers,
-  findBestServer,
-  storeAuthResult,
-} from '@/services/jellyfin'
+import { storeAuthResult } from '@/services/jellyfin'
+import { authenticate } from '@/services/jellyfin/auth'
+import { discoverServers, findBestServer } from '@/services/jellyfin/discovery'
 
 function useConnectionWizardForm(
   step: WizardStep,

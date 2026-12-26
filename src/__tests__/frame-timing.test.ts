@@ -56,7 +56,7 @@ describe('player timing utilities', () => {
       getFrameStepTargetTime(frameAlignedTime, 1, frameStep, 120),
     ).toBeCloseTo(frameAlignedTime + frameStep, 9)
     expect(getFrameStepTargetTime(0.01, -1, frameStep, 120)).toBe(0)
-    expect(getFrameStepTargetTime(119.99, 1, frameStep, 120)).toBe(120)
+    expect(getFrameStepTargetTime(119.998, 1, frameStep, 120)).toBe(120)
   })
 
   it('computes finite seek targets when media duration is unavailable', () => {
@@ -84,9 +84,9 @@ describe('player timing utilities', () => {
     expect(getFrameStepTargetTime(frameAlignedTime, 1, frameStep, -1)).toBe(0)
   })
 
-  it('snaps one-frame seek targets back to frame boundaries', () => {
+  it('steps from the frame on screen, however late in it the video is', () => {
     const frameStep = 1001 / 24000
-    const offFrameTime = frameStep * 1.2
+    const offFrameTime = frameStep * 1.7
 
     expect(getFrameStepTargetTime(offFrameTime, -1, frameStep, 120)).toBe(0)
     expect(getFrameStepTargetTime(offFrameTime, 1, frameStep, 120)).toBeCloseTo(

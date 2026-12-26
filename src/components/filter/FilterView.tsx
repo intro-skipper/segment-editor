@@ -1,7 +1,7 @@
 import { useEffect, startTransition } from 'react'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import type { BaseItemDto } from '@/types/jellyfin'
-import { useCollections, useItems } from '@/services/items/queries'
+import { libraryPage, useCollections, useItems } from '@/services/items/queries'
 import { usePluginMode } from '@/hooks/use-connection-init'
 import { useGridKeyboardNavigation } from '@/hooks/use-grid-keyboard-navigation'
 import { LibraryPicker } from '@/components/filter/LibraryPicker'
@@ -45,23 +45,20 @@ function navigateToPage(navigate: RootNavigate, pageNum: number) {
   })
 }
 
-/**
- * Standalone sessions with stored credentials show "Connecting…" only while
- * validation is pending; once validation completes without a connection the
- * credentials are bad, so fall through to the actionable not-connected state
- * instead of spinning forever with no attempt in flight.
- */
+/** Stored credentials show "Connecting…" only while their check is running. */
 function getConnectionStatus({
   isPlugin,
   hasCredentials,
   isConnected,
+  isReachable,
   isValidating,
   hasValidated,
 }: ReturnType<typeof usePluginMode>): ConnectionStatus {
   if (isConnected) return 'connected'
   if (isPlugin) return 'connecting'
   if (!hasCredentials) return 'not-connected'
-  return hasValidated && !isValidating ? 'not-connected' : 'connecting'
+  if (!hasValidated || isValidating) return 'connecting'
+  return isReachable ? 'not-connected' : 'unreachable'
 }
 
 type ItemsPage = ReturnType<typeof useItems>['data']
@@ -98,28 +95,22 @@ function getMediaViewFlags(
   collections: QueryStatus<ReturnType<typeof useCollections>>,
   items: QueryStatus<ReturnType<typeof useItems>>,
 ) {
-  const totalItems = items.data?.totalCount ?? 0
+  const isConnecting = connectionStatus === 'connecting'
+  const hasFailed =
+    connectionStatus === 'not-connected' || connectionStatus === 'unreachable'
   return {
+    showConnectionNotice: hasFailed || (isConnecting && !selectedCollection),
     showLibraryPicker:
       connectionStatus === 'connected' &&
       !selectedCollection &&
       !collections.isLoading &&
       !collections.error,
-    showLoading:
-      collections.isLoading ||
-      Boolean(
-        selectedCollection &&
-        !items.error &&
-        items.isLoading &&
-        items.data === undefined,
-      ),
-    loadError: collections.error || items.error,
-    showEmpty: Boolean(
-      selectedCollection &&
-      !items.isLoading &&
-      !items.error &&
-      totalItems === 0,
-    ),
+    showLoading: selectedCollection
+      ? !hasFailed && !items.error && items.data === undefined
+      : connectionStatus === 'connected' && collections.isLoading,
+    loadError:
+      connectionStatus === 'connected' && (collections.error || items.error),
+    showEmpty: Boolean(selectedCollection) && items.data?.totalCount === 0,
   }
 }
 
@@ -139,19 +130,17 @@ function useRenderFilterView() {
 
   const pageSize = useSessionStore(selectPageSize)
   const viewMode = useSessionStore(selectViewMode)
-  const requestedPage = Math.max(1, currentPage)
-  const startIndex = (requestedPage - 1) * pageSize
 
   const connectionStatus = getConnectionStatus(usePluginMode())
   const setSettingsOpen = useSessionStore(selectSetSettingsOpen)
 
   const collectionsQuery = useCollections()
   const itemsQuery = useItems({
-    parentId: selectedCollection ?? '',
-    nameFilter: searchFilter,
-    limit: pageSize,
-    startIndex,
-    includeMediaStreams: false,
+    ...libraryPage(
+      { collection: selectedCollection, search: searchFilter },
+      currentPage,
+      pageSize,
+    ),
     enabled: !!selectedCollection,
   })
 
@@ -190,7 +179,8 @@ function useRenderFilterView() {
           page: undefined,
           search: undefined,
         },
-        replace: true,
+        // From the library chooser, one step back returns to it.
+        replace: selectedCollection !== undefined,
       })
     })
   }
@@ -217,18 +207,23 @@ function useRenderFilterView() {
     else void itemsQuery.refetch()
   }
 
-  const { showLibraryPicker, showLoading, loadError, showEmpty } =
-    getMediaViewFlags(
-      connectionStatus,
-      selectedCollection,
-      collectionsQuery,
-      itemsQuery,
-    )
+  const {
+    showConnectionNotice,
+    showLibraryPicker,
+    showLoading,
+    loadError,
+    showEmpty,
+  } = getMediaViewFlags(
+    connectionStatus,
+    selectedCollection,
+    collectionsQuery,
+    itemsQuery,
+  )
 
   return (
     <div className="relative px-fluid-md pbe-8">
       <div className="max-w-7xl mx-auto">
-        {connectionStatus !== 'connected' && (
+        {showConnectionNotice && connectionStatus !== 'connected' && (
           <ConnectionStatusNotice
             status={connectionStatus}
             onOpenSettings={() => setSettingsOpen(true)}
@@ -250,7 +245,14 @@ function useRenderFilterView() {
           <MediaLoadErrorState error={loadError} onRetry={handleRetry} />
         )}
 
-        {showEmpty && <MediaEmptyState />}
+        {showEmpty && (
+          <MediaEmptyState
+            search={searchFilter}
+            onClearSearch={() =>
+              handleCollectionChange(selectedCollection ?? null)
+            }
+          />
+        )}
 
         {paginatedItems.length > 0 && (
           <>

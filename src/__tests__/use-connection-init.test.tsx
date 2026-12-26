@@ -67,9 +67,12 @@ describe('useConnectionInit (standalone)', () => {
     expect(testConnectionWithCredentials).toHaveBeenCalled()
   })
 
-  it('reports a completed failed validation so the wizard can take over', async () => {
+  it.each([
+    ['opens the wizard when the server refuses the credentials', true],
+    ['keeps the wizard away when the server does not answer', false],
+  ])('%s', async (_name, valid) => {
     testConnectionWithCredentials.mockResolvedValue({
-      valid: false,
+      valid,
       authenticated: false,
       serverVersion: '',
     })
@@ -83,7 +86,7 @@ describe('useConnectionInit (standalone)', () => {
     })
 
     expect(useApiStore.getState().validAuth).toBe(false)
-    expect(result.current.showWizard).toBe(true)
+    expect(result.current.showWizard).toBe(valid)
   })
 
   it('exposes a completed failed validation through usePluginMode', async () => {

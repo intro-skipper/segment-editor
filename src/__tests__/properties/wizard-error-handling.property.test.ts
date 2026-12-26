@@ -6,21 +6,21 @@
  */
 
 import { describe, expect, it, vi } from 'vitest'
+import { DiscoveryService } from '@jellyfin/sdk/lib/discovery'
 import * as fc from 'fast-check'
 
 import {
   ConnectionAuthSchema,
   ConnectionDiscoverSchema,
 } from '@/lib/forms/connection-form'
-import { authenticate, discoverServers } from '@/services/jellyfin'
-import { getJellyfinClient } from '@/services/jellyfin/core'
+import { authenticate } from '@/services/jellyfin/auth'
+import { discoverServers } from '@/services/jellyfin/discovery'
 import { AppError, ErrorCodes } from '@/lib/unified-error'
 
 describe('Network Error Handling', () => {
   it('returns error indication for unreachable servers', async () => {
-    const jellyfin = getJellyfinClient()
     const discoverySpy = vi
-      .spyOn(jellyfin.discovery, 'getRecommendedServerCandidates')
+      .spyOn(DiscoveryService.prototype, 'getRecommendedServerCandidates')
       .mockRejectedValueOnce(new Error('Network connection failed'))
 
     try {
@@ -28,10 +28,10 @@ describe('Network Error Handling', () => {
         signal: AbortSignal.timeout(5000),
       })
 
-      expect(result.servers).toHaveLength(0)
-      expect(result.servers.length === 0 || result.error !== undefined).toBe(
-        true,
-      )
+      expect(result).toEqual({
+        servers: [],
+        error: 'Network connection failed',
+      })
     } finally {
       discoverySpy.mockRestore()
     }

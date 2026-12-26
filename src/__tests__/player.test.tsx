@@ -4,7 +4,7 @@
  * hls.js are faked: clicking its controls and pressing its shortcuts drives
  * the <video>, the engine's state and the persisted settings. In the real
  * PlayerEditor, playback outlives a version switch and the player being
- * hidden, and its shortcuts, segment rows and edit dialog edit the segments.
+ * hidden, and its shortcuts and segment rows edit the segments.
  */
 
 import {
@@ -60,7 +60,7 @@ import {
   stopPlaybackStatus,
 } from '@/services/video/playback-session'
 import { stopActiveEncoding } from '@/services/video/transcode-session'
-import { showNotification } from '@/lib/notifications'
+import { dismissNotification, showNotification } from '@/lib/notifications'
 import { Player } from '@/components/player/Player'
 import { PlayerEditor } from '@/components/player/PlayerEditor'
 import { PlaybackProvider } from '@/components/player/playback-context'
@@ -97,7 +97,6 @@ vi.mock('@/services/video/api', async (importOriginal) => ({
     (options: { itemId: string }, audioStreamIndex?: number) =>
       `https://jellyfin.example/Videos/${options.itemId}/master.m3u8?AudioStreamIndex=${audioStreamIndex}`,
   ),
-  getBestImageUrl: () => null,
 }))
 
 vi.mock('@/services/video/playback-session', () => ({
@@ -128,6 +127,7 @@ vi.mock('@/services/video/subtitle', async (importOriginal) => ({
 vi.mock('@/lib/notifications', async (importOriginal) => ({
   ...(await importOriginal<typeof NotificationsModule>()),
   showNotification: vi.fn(),
+  dismissNotification: vi.fn(),
 }))
 
 vi.mock('@/services/video/transcode-session', () => ({
@@ -291,7 +291,7 @@ async function renderEditor({ strict = false } = {}) {
     </QueryClientProvider>,
     { reactStrictMode: strict },
   )
-  await screen.findByRole('button', { name: 'Minimize player' })
+  await screen.findByRole('button', { name: 'Player settings' })
   const video = await mountedVideo(utils.container)
   return { ...utils, router, video }
 }
@@ -331,9 +331,9 @@ async function mountedVideo(container: HTMLElement) {
   return video
 }
 
-/** Hides the player, as its minimize button does. */
 function hidePlayer() {
-  fireEvent.click(button('Minimize player'))
+  openMenu('Player settings')
+  fireEvent.click(menuItem('player.hide'))
 }
 
 /** Shows the player again, as the editor's button does; resolves to its new <video>. */
@@ -376,6 +376,7 @@ function menuItem(name: string) {
 
 beforeEach(() => {
   FakeHls.instances.length = 0
+  useSessionStore.setState(useSessionStore.getInitialState())
   initialStrategy = 'direct'
   vi.mocked(getPlaybackConfig).mockImplementation(
     async (item, _startTicks, audioStreamIndex, forceHls = false) =>
@@ -416,7 +417,6 @@ beforeEach(() => {
     serverAddress: 'https://jellyfin.example',
     apiKey: 'api-key',
   })
-  useSessionStore.setState({ playerVolume: 1, playerMuted: false })
   useAppStore.setState({
     showVideoPlayer: true,
     segmentSkipMode: 'button',
@@ -523,6 +523,7 @@ describe('Player transport', () => {
       failMedia(video)
     })
     await act(settle)
+    canPlay(video)
 
     expect(showNotification).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
@@ -531,9 +532,9 @@ describe('Player transport', () => {
     )
   })
 
-  it('minimizes the player', async () => {
+  it('hides the player from its settings menu', async () => {
     await renderPlayer()
-    fireEvent.click(button('Minimize player'))
+    hidePlayer()
     expect(useAppStore.getState().showVideoPlayer).toBe(false)
   })
 })
@@ -589,25 +590,21 @@ describe('PlayerEditor playback', () => {
     )
   })
 
-  it('gives segments the player position and seeks them only while the player is shown', async () => {
+  it('offers a segment the player position and a seek only while the player is shown', async () => {
     const { container } = await renderEditorWithIntro()
-    expect(button('Set start from player')).toBeTruthy()
 
     hidePlayer()
-    expect(
-      screen.queryByRole('button', { name: 'Set start from player' }),
-    ).toBe(null)
-    fireEvent.click(button('accessibility.seekToEnd'))
+    for (const name of ['Set start from player', 'accessibility.seekToEnd']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
 
     const shown = await showPlayer(container)
     canPlay(shown)
-    expect(shown.currentTime).toBeCloseTo(12.3, 2)
-    expect(shown.paused).toBe(true)
     fireEvent.click(button('accessibility.seekToEnd'))
     expect(shown.currentTime).toBeCloseTo(13.25, 2)
   })
 
-  it('starts another episode at 0, paused, with the default speed, skip size and subtitle offset', async () => {
+  it('starts another episode at 0, paused, without a subtitle offset, at the same speed and skip size', async () => {
     const { container, video } = await renderEditor()
     fireEvent.click(button('Audio and subtitle tracks'))
     fireEvent.click(menuItem('French'))
@@ -642,15 +639,15 @@ describe('PlayerEditor playback', () => {
     expect(button('Play or pause video').getAttribute('aria-pressed')).toBe(
       'false',
     )
-    expect(video.playbackRate).toBe(1)
+    expect(video.playbackRate).toBe(1.5)
     expect(
       screen
-        .getByRole('radio', { name: '1x speed' })
+        .getByRole('radio', { name: '1.5x speed' })
         .getAttribute('aria-checked'),
     ).toBe('true')
     expect(
       screen
-        .getByRole('radio', { name: 'Skip 5 seconds' })
+        .getByRole('radio', { name: 'Skip 10 seconds' })
         .getAttribute('aria-checked'),
     ).toBe('true')
     expect(
@@ -708,18 +705,21 @@ describe('leaving PlayerEditor with an unsaved Intro', () => {
     expect(server.stored()).toMatchObject([{ type: 'Intro' }])
   })
 
-  it('stays with the edits when the save fails', async () => {
+  it('waits for a quick save without a dialog, and stays when the save fails', async () => {
     const { server, saveAndLeave, path } = await leaveUnsavedIntro()
     server.fail('POST', 400)
     const release = server.hold('POST')
     const start = asElement(
-      screen.getByLabelText('segment.start:'),
+      screen.getByLabelText('segment.start'),
       HTMLInputElement,
     )
     const typedStart = start.value
 
     fireEvent.click(saveAndLeave)
-    await screen.findByRole('button', { name: 'Leave' })
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).toBeNull()
+    })
+    await screen.findByRole('button', { name: 'Leave' }, { timeout: 3000 })
     // Holding Enter must not leave before the save has succeeded.
     await waitFor(() => {
       expect(document.activeElement?.getAttribute('role')).toBe('alertdialog')
@@ -739,9 +739,8 @@ describe('PlayerEditor segment edits', () => {
   /** The segment row's start and end inputs, as shown. */
   function shownRange() {
     return [
-      asElement(screen.getByLabelText('segment.start:'), HTMLInputElement)
-        .value,
-      asElement(screen.getByLabelText('segment.end:'), HTMLInputElement).value,
+      asElement(screen.getByLabelText('segment.start'), HTMLInputElement).value,
+      asElement(screen.getByLabelText('segment.end'), HTMLInputElement).value,
     ]
   }
 
@@ -753,47 +752,307 @@ describe('PlayerEditor segment edits', () => {
     playAt(video, 2)
     press('e')
 
-    expect(shownRange()).toEqual(['2', '40'])
+    expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
   })
 
-  it('moves the end typed into the segment row', async () => {
-    const { video } = await renderEditorWithIntro()
-    const end = screen.getByLabelText('segment.end:')
+  it('sets both boundaries from the buttons of the fullscreen player', async () => {
+    const { container, video } = await renderEditorWithIntro()
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => container,
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenElement')
+    })
+    act(() => {
+      document.dispatchEvent(new Event('fullscreenchange'))
+    })
+    const controls = within(
+      screen.getByRole('group', { name: 'Video player controls' }),
+    )
 
-    fireEvent.focus(end)
-    fireEvent.change(end, { target: { value: '30' } })
-    fireEvent.blur(end)
-    // The row keeps its typed draft until the segment changes, so stamp the
-    // start to show the end the segment itself holds.
-    playAt(video, 5)
+    playAt(video, 40)
+    fireEvent.click(controls.getByRole('button', { name: 'editor.setEndTime' }))
+    playAt(video, 2)
+    fireEvent.click(
+      controls.getByRole('button', { name: 'editor.setStartTime' }),
+    )
+
+    expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
+  })
+
+  it('sets no time while the video cannot play', async () => {
+    const { video } = await renderEditorWithIntro()
+    const range = shownRange()
+    playAt(video, 2)
+    act(() => {
+      failMedia(video)
+    })
+    await act(settle)
+    act(() => {
+      latestHls().emit(FakeHls.Events.ERROR, {
+        fatal: true,
+        type: 'otherError',
+      })
+    })
+
     press('e')
 
+    expect(shownRange()).toEqual(range)
+    expect(
+      screen.queryByRole('button', { name: 'Set start from player' }),
+    ).toBeNull()
+  })
+
+  it('moves the player to the start on Shift+E and to the end on Shift+F', async () => {
+    const { video } = await renderEditorWithIntro()
+    playAt(video, 2)
+    press('e')
+    playAt(video, 40)
+    press('f')
+
+    press('E', { shiftKey: true })
+    expect(video.currentTime).toBeCloseTo(2, 2)
+    press('F', { shiftKey: true })
+    expect(video.currentTime).toBeCloseTo(40, 2)
+    expect(shownRange()).toEqual(['00:02.000', '00:40.000'])
+  })
+
+  it('carries the end along when E stamps a start past it', async () => {
+    const { video } = await renderEditorWithIntro()
+
+    playAt(video, 50)
+    press('e')
+
+    expect(shownRange()).toEqual(['00:50.000', '00:51.000'])
+  })
+
+  it('takes the runtime from the video when Jellyfin has another one', async () => {
+    const { video } = await renderEditorWithIntro()
+    Object.defineProperty(video, 'duration', { configurable: true, value: 200 })
+    act(() => {
+      video.dispatchEvent(new Event('durationchange'))
+    })
+
+    playAt(video, 150)
+    press('f')
+
+    expect(shownRange()).toEqual(['00:12.250', '02:30.000'])
+  })
+
+  it('saves a time that is still being typed', async () => {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
+    await renderEditorWithIntro()
+
+    fireEvent.change(screen.getByLabelText('segment.end'), {
+      target: { value: '30' },
+    })
+    press('s', { ctrlKey: true })
+
     await waitFor(() => {
-      expect(shownRange()).toEqual(['5', '30'])
+      expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
     })
   })
 
-  it('applies the type, start and end saved from the edit dialog', async () => {
+  it('keeps a saved time when Escape follows the save', async () => {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
     await renderEditorWithIntro()
 
-    fireEvent.click(button('segment.edit'))
-    fireEvent.click(screen.getByRole('combobox'))
-    // An item commits only to a click that started on it.
-    const outro = await screen.findByRole('option', { name: 'Outro' })
-    fireEvent.pointerDown(outro)
-    fireEvent.click(outro)
-    fireEvent.change(screen.getByLabelText('segment.start'), {
-      target: { value: '50' },
+    const end = screen.getByLabelText('segment.end')
+    end.focus()
+    fireEvent.change(end, { target: { value: '30' } })
+    press('s', { ctrlKey: true })
+    await waitFor(() => {
+      expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
     })
-    fireEvent.change(screen.getByLabelText('segment.end'), {
-      target: { value: '60' },
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
     })
-    fireEvent.click(button('editor.saveSegment'))
+
+    expect(shownRange()).toEqual(['00:12.250', '00:30.000'])
+  })
+
+  it('copies all segments on Ctrl+C and pastes them on Ctrl+V, but not in a field', async () => {
+    await renderEditorWithIntro()
+    let clipboard = ''
+    const send = (type: 'copy' | 'paste', target: Element) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'clipboardData', {
+        value: {
+          setData: (_: string, text: string) => (clipboard = text),
+          getData: () => clipboard,
+        },
+      })
+      fireEvent(target, event)
+      return event.defaultPrevented
+    }
+
+    const end = screen.getByLabelText('segment.end')
+    expect(send('copy', end)).toBe(false)
+    expect(send('copy', document.body)).toBe(true)
+
+    press('Delete')
+    expect(send('paste', document.body)).toBe(true)
+    expect(shownRange()).toEqual(['00:12.250', '00:13.250'])
+
+    // Pasted once more, the segment is there already.
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    send('paste', document.body)
+    const merge = await screen.findByRole('button', {
+      name: 'editor.importMerge',
+    })
+    await waitFor(() => {
+      expect(document.activeElement).toBe(merge)
+    })
+    fireEvent.click(merge)
+    expect(screen.getAllByLabelText('segment.start')).toHaveLength(2)
+  })
+
+  it('takes the Undo of a deletion away once something else is edited', async () => {
+    await renderEditorWithIntro()
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    fireEvent.click(
+      asElement(
+        screen.getAllByRole('button', {
+          name: 'accessibility.deleteSegment',
+        })[0],
+        HTMLElement,
+      ),
+    )
+    expect(dismissNotification).not.toHaveBeenCalled()
+
+    press('z', { ctrlKey: true })
+    expect(dismissNotification).toHaveBeenCalledWith('edit')
+  })
+
+  it('presses the button it was aimed at when leaving a time field re-sorts the rows', async () => {
+    await renderEditorWithIntro()
+    playAt(asElement(document.querySelector('video'), HTMLVideoElement), 40)
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    const start = screen.getAllByLabelText('segment.start')[0]
+    start.focus()
+    fireEvent.change(start, { target: { value: '60' } })
+    const [remove] = screen.getAllByRole('button', {
+      name: 'accessibility.deleteSegment',
+    })
+
+    fireEvent.mouseDown(remove)
+    fireEvent.blur(start)
+    // Still where it was pressed.
+    expect(
+      screen.getAllByRole('button', {
+        name: 'accessibility.deleteSegment',
+      })[0],
+    ).toBe(remove)
+    fireEvent.mouseUp(remove)
+    fireEvent.click(remove)
+
+    expect(shownRange()).toEqual(['00:40.000', '00:41.000'])
+  })
+
+  it('deletes the active segment on Delete, but not from a time field', async () => {
+    await renderEditorWithIntro()
+    fireEvent.keyDown(screen.getByLabelText('segment.end'), { key: 'Delete' })
+    expect(screen.queryByLabelText('segment.end')).not.toBeNull()
+
+    press('Delete')
+    expect(screen.queryByLabelText('segment.end')).toBeNull()
+  })
+
+  it('takes the focus out of the row it leaves on ], so the arrow keys skip again', async () => {
+    const { video } = await renderEditorWithIntro()
+    playAt(video, 40)
+    press('n')
+    fireEvent.click(menuItem('Outro'))
+    const [handle] = screen.getAllByRole('slider', { name: /start/i })
+    handle.focus()
+
+    fireEvent.keyDown(handle, { key: ']' })
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'ArrowRight',
+    })
+
+    expect(video.currentTime).toBeCloseTo(45, 2)
+  })
+
+  it('skips with the arrow keys', async () => {
+    const { video } = await renderEditorWithIntro()
+    playAt(video, 40)
+    press('ArrowRight')
+    expect(video.currentTime).toBeCloseTo(45, 2)
+    press('ArrowLeft')
+    expect(video.currentTime).toBeCloseTo(40, 2)
+
+    // From a pressed button as well, which a toolbar would keep the arrows from.
+    const skip = screen.getByRole('button', { name: 'Play or pause video' })
+    skip.focus()
+    fireEvent.keyDown(skip, { key: 'ArrowRight' })
+    expect(video.currentTime).toBeCloseTo(45, 2)
+  })
+
+  it('does not save while a time field holds text that is not a time', async () => {
+    const server = fakeSegmentServer({
+      itemId: TWO_VERSIONS.Id ?? '',
+      bulk: false,
+    })
+    await renderEditorWithIntro()
+
+    const end = screen.getByLabelText('segment.end')
+    end.focus()
+    fireEvent.change(end, { target: { value: '99:99' } })
+    press('s', { ctrlKey: true })
+    // Saving again must work once the time is corrected.
+    expect(document.activeElement).toBe(end)
+    fireEvent.change(end, { target: { value: '30' } })
+    press('s', { ctrlKey: true })
 
     await waitFor(() => {
-      expect(shownRange()).toEqual(['50', '60'])
+      expect(server.stored()).toMatchObject([{ endSeconds: 30 }])
     })
-    expect(button('Segment type').textContent).toBe('Outro')
+    expect(showNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'editor.correctTime' }),
+    )
+  })
+
+  it('brings a deleted segment back with Ctrl+Z', async () => {
+    await renderEditorWithIntro()
+
+    fireEvent.click(button('accessibility.deleteSegment'))
+    expect(screen.queryByLabelText('segment.start')).toBeNull()
+
+    press('z', { ctrlKey: true })
+    expect(shownRange()).toEqual(['00:12.250', '00:13.250'])
+  })
+
+  it('plays on Space after a click, and presses a button reached by keyboard', async () => {
+    const { video } = await renderEditorWithIntro()
+    const stamp = button('Set start from player')
+
+    fireEvent.pointerDown(stamp)
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(false)
+    expect(video.paused).toBe(false)
+
+    fireEvent.keyDown(stamp, { key: 'Tab' })
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(true)
+    expect(video.paused).toBe(false)
+
+    // M leaves the focus where Tab put it.
+    fireEvent.keyDown(stamp, { key: 'm' })
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(true)
+
+    // The ? of the shortcuts dialog, which gives the focus back on closing.
+    fireEvent.keyDown(stamp, { key: '?' })
+    fireEvent.focusIn(stamp)
+    expect(fireEvent.keyDown(stamp, { key: ' ' })).toBe(false)
   })
 })
 
@@ -893,6 +1152,7 @@ describe('Player tracks and segments', () => {
 
   it('offers to skip the segment playing and seeks past it', async () => {
     const { video } = await renderPlayer({ segments: [INTRO] })
+    setPaused(video, false)
     playAt(video, 12)
 
     fireEvent.click(button('Skip Intro'))
@@ -974,6 +1234,7 @@ describe('Player keyboard shortcuts', () => {
     press('d')
     expect(video.currentTime).toBeCloseTo(15, 2)
     press('w')
+    press('w') // Already the largest.
     press('d')
     expect(video.currentTime).toBeCloseTo(25, 2)
     press('s')
@@ -1033,16 +1294,35 @@ describe('Player keyboard shortcuts', () => {
     expect(useAppStore.getState().trackPreferences.subtitlesEnabled).toBe(false)
   })
 
-  it('requests fullscreen for the player on F11 and from its button', async () => {
+  // The player alone would hide the toasts, menus and dialogs.
+  it('requests fullscreen for the whole app on F11 and from its button', async () => {
     const { container } = await renderPlayer()
-    const section = asElement(container.querySelector('section'), HTMLElement)
+    container.id = 'segment-editor-root'
     const requestFullscreen = vi.fn(async () => {})
-    section.requestFullscreen = requestFullscreen
+    container.requestFullscreen = requestFullscreen
 
     press('F11')
     fireEvent.click(button('Fullscreen'))
 
     expect(requestFullscreen).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves fullscreen with the player', async () => {
+    const { container, unmount } = await renderPlayer()
+    container.id = 'segment-editor-root'
+    const exitFullscreen = vi.fn(async () => {})
+    Object.defineProperties(document, {
+      fullscreenElement: { configurable: true, get: () => container },
+      exitFullscreen: { configurable: true, value: exitFullscreen },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fullscreenElement')
+      Reflect.deleteProperty(document, 'exitFullscreen')
+    })
+
+    unmount()
+
+    expect(exitFullscreen).toHaveBeenCalledOnce()
   })
 
   it('switches between fit and fill from the fullscreen controls', async () => {

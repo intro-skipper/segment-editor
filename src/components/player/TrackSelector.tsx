@@ -207,11 +207,7 @@ function SubtitleTrackGroup({
 }
 
 /** The audio and subtitle menu, with the playback strategy and the transcode hints. */
-export function TrackSelector({
-  portalContainer,
-}: {
-  portalContainer: React.RefObject<HTMLElement | null>
-}) {
+export function TrackSelector() {
   const { t } = useTranslation()
   const { tracks } = usePlaybackEngine()
   const strategy = usePlayback((s) => s.strategy)
@@ -260,7 +256,6 @@ export function TrackSelector({
       <DropdownMenuContent
         align="start"
         className="min-w-60 max-h-(--spacing-popup-max-height) overflow-y-auto"
-        container={portalContainer}
         aria-describedby={menuDescriptionIds}
       >
         <StrategyBadge strategy={strategy} />

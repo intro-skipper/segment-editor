@@ -9,13 +9,13 @@
  * }
  */
 
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 import { lookup } from '@/lib/utils'
 
 import type { MediaSegmentType } from '@/types/jellyfin'
 import type { Segment } from '@/types/segment'
-import { rangeError } from '@/lib/segment-range'
+import { isUsableRange } from '@/lib/segment-range'
 import { generateUUID, sortSegmentsByStart } from '@/lib/segment-utils'
 
 /** An undecoded node of the clipboard JSON tree. */
@@ -41,27 +41,33 @@ const isJsonRecord = (value: JsonValue): value is JsonRecord =>
  * how exporters emit partial records.
  */
 const IntroSkipperEventSchema = z.object({
-  startTimeMs: z.number().finite().optional().catch(undefined),
-  endTimeMs: z.number().finite().optional().catch(undefined),
-  eventType: z.string().optional().catch(undefined),
+  startTimeMs: z.catch(z.optional(z.number()), undefined),
+  endTimeMs: z.catch(z.optional(z.number()), undefined),
+  eventType: z.catch(z.optional(z.string()), undefined),
 })
 
 type IntroSkipperEvent = z.infer<typeof IntroSkipperEventSchema>
 
 const SecondsBasedMarkerSchema = z.object({
-  start: z.number().finite().optional().catch(undefined),
-  end: z.number().finite().optional().catch(undefined),
+  start: z.catch(z.optional(z.number()), undefined),
+  end: z.catch(z.optional(z.number()), undefined),
 })
 
+const OptionalMarkerSchema = z.catch(
+  z.optional(SecondsBasedMarkerSchema),
+  undefined,
+)
+
 /** The alternative payload keyed by marker name rather than an event list. */
-const SecondsBasedMarkersSchema = z
-  .object({
-    intro: SecondsBasedMarkerSchema.optional().catch(undefined),
-    recap: SecondsBasedMarkerSchema.optional().catch(undefined),
-    credits: SecondsBasedMarkerSchema.optional().catch(undefined),
-    preview: SecondsBasedMarkerSchema.optional().catch(undefined),
-  })
-  .catch({})
+const SecondsBasedMarkersSchema = z.catch(
+  z.object({
+    intro: OptionalMarkerSchema,
+    recap: OptionalMarkerSchema,
+    credits: OptionalMarkerSchema,
+    preview: OptionalMarkerSchema,
+  }),
+  {},
+)
 
 type SecondsBasedMarker = z.infer<typeof SecondsBasedMarkerSchema>
 
@@ -328,11 +334,9 @@ function isValidImportedSegment(
   const runtimeSeconds = isUsableDuration(maxDurationSeconds)
     ? maxDurationSeconds + msToSeconds(1)
     : 0
-  return (
-    rangeError(
-      { start: segment.startSeconds, end: segment.endSeconds },
-      { runtimeSeconds },
-    ) === null
+  return isUsableRange(
+    { start: segment.startSeconds, end: segment.endSeconds },
+    { runtimeSeconds },
   )
 }
 

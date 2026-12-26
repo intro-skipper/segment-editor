@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MoreVertical } from 'lucide-react'
+import { EyeOff, MoreVertical } from 'lucide-react'
 
 import {
   usePlayback,
@@ -29,6 +29,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { PLAYER_CONFIG } from '@/lib/constants'
+import { useAppStore } from '@/stores/app-store'
 
 const { SKIP_TIMES, PLAYBACK_SPEEDS } = PLAYER_CONFIG
 
@@ -41,20 +42,20 @@ export interface PlayerSettingsMenuProps {
 export function PlayerSettingsMenu({
   skipTimeIndex,
   onSkipTimeChange,
-  portalContainer,
   isFullscreen,
 }: PlayerSettingsMenuProps & {
-  portalContainer: React.RefObject<HTMLElement | null>
   isFullscreen: boolean
 }) {
   const { t } = useTranslation()
   const idPrefix = useId()
   const engine = usePlaybackEngine()
   const playbackSpeedIndex = usePlayback((s) => s.speedIndex)
+  const currentSpeed = PLAYBACK_SPEEDS[playbackSpeedIndex]
   const hasActiveSubtitle = usePlaybackTracks(
     (s) => s.activeSubtitleIndex !== null,
   )
   const subtitleOffset = useSubtitleOffset()
+  const setShowVideoPlayer = useAppStore((s) => s.setShowVideoPlayer)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
   // The menu's list navigation would move focus from these controls to the shortcuts item.
@@ -64,7 +65,12 @@ export function PlayerSettingsMenu({
     }
   }
 
-  useHotkey(SHORTCUTS_DIALOG_HOTKEY, () => setShortcutsOpen((open) => !open))
+  useHotkey(
+    SHORTCUTS_DIALOG_HOTKEY,
+    () => setShortcutsOpen((open) => !open),
+    // Closes the dialog from inside it.
+    shortcutsOpen ? { enabled: true } : undefined,
+  )
 
   const handleSubtitleOffsetChange = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -88,13 +94,13 @@ export function PlayerSettingsMenu({
             />
           }
         >
-          <MoreVertical strokeWidth={3} aria-hidden="true" />
+          {currentSpeed === 1 ? (
+            <MoreVertical strokeWidth={3} aria-hidden="true" />
+          ) : (
+            <span className="text-xs tabular-nums">{currentSpeed}x</span>
+          )}
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="min-w-70"
-          container={portalContainer}
-        >
+        <DropdownMenuContent align="end" className="min-w-70">
           <DropdownMenuGroup>
             <DropdownMenuLabel id={`${idPrefix}-skip-duration`}>
               {t('player.skipDuration', 'Skip Duration')}
@@ -211,6 +217,12 @@ export function PlayerSettingsMenu({
             </>
           )}
 
+          {!isFullscreen && (
+            <DropdownMenuItem onClick={() => setShowVideoPlayer(false)}>
+              {t('player.hide')}
+              <EyeOff className="ms-auto size-4" aria-hidden="true" />
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
             {t('player.keyboardShortcuts')}
             <kbd className="ms-auto">{SHORTCUTS_DIALOG_HOTKEY}</kbd>
@@ -220,7 +232,6 @@ export function PlayerSettingsMenu({
       <PlayerShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
-        container={isFullscreen ? portalContainer : undefined}
       />
     </>
   )

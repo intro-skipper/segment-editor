@@ -34,6 +34,8 @@ export interface SegmentUpdate {
   start: number
   /** New end time in seconds */
   end: number
+  /** More edits of this segment will follow, from typing or a held arrow key. */
+  inProgress?: boolean
 }
 
 /**

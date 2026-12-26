@@ -1,9 +1,8 @@
 {
   "accessibility": {
-    "copySegment": "Segment in Zwischenablage kopieren",
     "deleteSegment": "Segment löschen",
-    "seekToStart": "Zur Startzeit springen",
-    "seekToEnd": "Zur Endzeit springen",
+    "seekToStart": "Start im Player zeigen",
+    "seekToEnd": "Ende im Player zeigen",
     "playPause": "Video abspielen oder pausieren",
     "skipToMain": "Zum Hauptinhalt springen",
     "mainContent": "Hauptinhalt",
@@ -46,10 +45,11 @@
       "system": "System",
       "dark": "Dunkel",
       "light": "Hell",
-      "colorMode": "Farbmodus",
+      "colorMode": "Farben",
       "monochrome": "Monochrom",
       "color": "Farbe",
-      "monochromeDescription": "Artwork- und Akzentfarben deaktivieren"
+      "monochromeDescription": "Monochrom schaltet Artwork- und Akzentfarben ab",
+      "appearance": "Darstellung"
     },
     "locale": {
       "auto": "Auto",
@@ -76,9 +76,22 @@
       "authenticationFailed": "Authentifizierung fehlgeschlagen",
       "discoveryFailed": "Serversuche fehlgeschlagen",
       "noServersFound": "Unter dieser Adresse wurden keine Server gefunden. Prüfe die Adresse und versuche es erneut."
-    }
+    },
+    "unreachable": "Server nicht erreichbar",
+    "unreachableDescription": "{{address}} hat nicht geantwortet. Prüfe, ob der Server läuft."
+  },
+  "itemType": {
+    "Movie": "Film",
+    "Series": "Serie",
+    "MusicArtist": "Interpret",
+    "MusicAlbum": "Album",
+    "Audio": "Titel",
+    "Episode": "Folge",
+    "Video": "Video"
   },
   "items": {
+    "previousPage": "Zurück",
+    "nextPage": "Weiter",
     "filter": {
       "collection": "Sammlung",
       "selectCollection": "Sammlung auswählen"
@@ -95,25 +108,23 @@
     "selectLibraryButton": "{{name}}-Bibliothek durchsuchen",
     "showing": "Zeige {{start}}–{{end}} von {{total}}",
     "noItems": "Keine Elemente gefunden",
+    "noMatches": "Keine Ergebnisse für „{{search}}“",
     "perPage": "Elemente pro Seite",
-    "loadError": "Medienelemente konnten nicht geladen werden"
+    "loadError": "Medienelemente konnten nicht geladen werden",
+    "notFound": "Element nicht gefunden"
   },
   "editor": {
     "videoVersion": "Videoversion",
     "saveSegment": "Speichern",
-    "deleteSure": "Möchtest du dieses '{{Type}}' Segment wirklich löschen?",
-    "deleteSureTitle": "Segment entfernen",
     "newSegment": "Neues Segment",
     "actions": "Segmentaktionen",
     "paste": "Einfügen",
-    "slider": {
-      "title": "Slider Editor"
-    },
     "noSegments": "Keine Segmente gefunden, erstelle eines mit '+'",
     "noSegmentsTitle": "Noch keine Segmente",
     "noSegmentsHint": "Erstelle ein Segment oder füge eines aus der Zwischenablage ein.",
     "unsavedChanges": "Ungespeicherte Änderungen",
     "cannotSave": "Dieser Server kann für dieses Element keine Segmente speichern.",
+    "segmentsNotLoaded": "Die Segmente konnten nicht geladen werden.",
     "unsavedTitle": "Änderungen vor dem Verlassen speichern?",
     "unsavedDescription": "Du hast ungespeicherte Segmentänderungen.",
     "saveAndLeave": "Speichern & verlassen",
@@ -123,6 +134,10 @@
     "stay": "Bleiben",
     "leave": "Verlassen",
     "discard": "Verwerfen",
+    "discarded": "Änderungen verworfen",
+    "segmentDeleted": "{{type}} gelöscht",
+    "undo": "Rückgängig",
+    "pasteFailed": "Der Browser lässt die Seite nicht auf die Zwischenablage zugreifen. Drücke stattdessen {{keys}}.",
     "noSegmentInClipboard": "Kein Segment in der Zwischenablage",
     "segmentCopiedToClipboard": "Segment in die Zwischenablage kopiert",
     "setStartToBeginning": "Start auf Anfang setzen",
@@ -131,7 +146,7 @@
     "segmentCount_other": "{{count}} Segmente",
     "saved": "Alle Segmente gespeichert",
     "saveFailed": "Segmente konnten nicht gespeichert werden",
-    "saveRetry": "Bitte versuche es erneut",
+    "saveServerError": "Der Server hat einen Fehler gemeldet ({{status}}). Bitte versuche es erneut.",
     "saveConflict": "Die Segmente wurden auf dem Server geändert, seit sie geladen wurden. Deine Änderungen bleiben erhalten. Speichere erneut, um sie zu ersetzen.",
     "savePartial": "Nur ein Teil der Änderungen wurde gespeichert. Deine Änderungen bleiben erhalten. Speichere erneut, um den Rest zu speichern.",
     "clipboardEmpty": "Die Zwischenablage ist leer",
@@ -143,6 +158,7 @@
     "importReplaced_other": "Durch {{count}} Segmente ersetzt",
     "importAdded_one": "{{count}} Segment hinzugefügt",
     "importAdded_other": "{{count}} Segmente hinzugefügt",
+    "importAlreadyThere": "{{count}} bereits vorhanden",
     "importSkipped": "{{count}} übersprungen",
     "importUnknownTypes": "unbekannt: {{types}}",
     "importTitle": "Segmente importieren",
@@ -156,15 +172,15 @@
     "copyFailed": "Zugriff auf die Zwischenablage verweigert",
     "setStartTime": "Start vom Player übernehmen",
     "setEndTime": "Ende vom Player übernehmen",
-    "delete": "Löschen"
+    "delete": "Löschen",
+    "moreActions": "Weitere Aktionen",
+    "noSegmentToSet": "Zuerst mit N ein Segment erstellen",
+    "correctTime": "Vor dem Speichern die markierte Zeit korrigieren"
   },
-  "yes": "Ja",
-  "no": "Nein",
   "segment": {
     "start": "Start",
     "end": "Ende",
     "type": "Segment Typ",
-    "edit": "Segment bearbeiten",
     "duration": "Dauer",
     "sliderGroup": "{{type}} Segment Bereichsregler",
     "sliderDescription": "{{type}} Segment von {{start}} bis {{end}}, Dauer {{duration}}. Verwende Pfeiltasten zum Anpassen.",
@@ -173,15 +189,16 @@
     "timeline": {
       "label": "Segmente: {{list}}",
       "empty": "Keine Segmente"
-    }
+    },
+    "setHere": "Setzen",
+    "show": "Zeigen",
+    "dragHint": "Für feinere Schritte von der Leiste wegziehen",
+    "overlaps": "Überschneidet {{type}}"
   },
   "validation": {
-    "startNotNumber": "Die Startzeit muss eine gültige Zahl sein",
-    "endNotNumber": "Die Endzeit muss eine gültige Zahl sein",
-    "startNegative": "Die Startzeit darf nicht negativ sein",
-    "endNegative": "Die Endzeit darf nicht negativ sein",
-    "startNotBeforeEnd": "Die Startzeit muss vor der Endzeit liegen",
-    "endAfterMedia": "Die Endzeit liegt nach dem Ende des Mediums"
+    "notATime": "Zeit wie 1:23.5 eingeben",
+    "negative": "Eine Zeit darf nicht negativ sein",
+    "afterMedia": "Nach dem Ende des Mediums"
   },
   "close": "Schließen",
   "back": "Zurück",
@@ -228,7 +245,7 @@
       "switchedToTranscode": "Zu transkodierter Wiedergabe gewechselt"
     },
     "error": {
-      "network": "Netzwerkfehler. Überprüfe deine Verbindung.",
+      "network": "Der Server hat das Video nicht gesendet. Prüfe, ob er läuft.",
       "media": "Wiedergabefehler. Wiederherstellung wird versucht...",
       "unknown": "Video kann nicht abgespielt werden.",
       "directPlayFailed": "Direktwiedergabe fehlgeschlagen. Wechsle zu transkodiertem Stream..."
@@ -258,6 +275,8 @@
     "skipDuration": "Sprungdauer",
     "skipSeconds": "{{time}} Sekunden überspringen",
     "skipOneFrame": "1 Frame überspringen",
+    "skipBack": "{{size}} zurück",
+    "skipForward": "{{size}} vor",
     "subtitleOffset": "Untertitel-Versatz",
     "subtitleOffsetValue": "{{offset}}s",
     "subtitleEarlier": "Früher",
@@ -266,7 +285,7 @@
     "keyboardShortcuts": "Tastaturkürzel",
     "playbackSpeed": "Wiedergabegeschwindigkeit",
     "speedValue": "{{speed}}x Geschwindigkeit",
-    "minimize": "Player minimieren",
+    "hide": "Player ausblenden",
     "restore": "Player anzeigen",
     "skipSegment": "{{type}} überspringen"
   },
@@ -274,15 +293,21 @@
     "groupPlayback": "Wiedergabe",
     "groupSegments": "Segmente",
     "groupViewNavigation": "Ansicht und Navigation",
+    "delete": "Entf",
+    "space": "Leertaste",
     "playPause": "Abspielen/Pause",
     "skipBackForward": "Vor-/Zurückspringen",
     "changeSkipTime": "Sprungzeit ändern",
     "setStartTime": "Startzeit setzen",
     "setEndTime": "Endzeit setzen",
+    "seekToStart": "Zur Startzeit springen",
+    "seekToEnd": "Zur Endzeit springen",
     "toggleMute": "Stumm umschalten",
     "toggleFullscreen": "Vollbild umschalten",
     "toggleSubtitles": "Untertitel umschalten",
     "saveAll": "Alle speichern",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen",
     "prevSegment": "Vorheriges Segment",
     "nextSegment": "Nächstes Segment",
     "prevEpisode": "Vorherige Episode",
@@ -298,18 +323,26 @@
     "episodeLoadError": "Episoden konnten nicht geladen werden",
     "episodes": "Episoden",
     "loadError": "Episoden konnten nicht geladen werden",
-    "episode": "Episode"
+    "episode": "Episode",
+    "seasons": "Staffeln",
+    "season": "Staffel {{number}}",
+    "specials": "Specials",
+    "episodeNumber": "Folge {{number}}",
+    "minutes": "{{count}} Min."
   },
   "search": {
     "open": "Suche öffnen",
     "title": "Suche",
     "placeholder": "Medien suchen...",
+    "placeholderIn": "{{library}} durchsuchen...",
     "clear": "Suche löschen",
     "results": "Suchergebnisse",
     "no_results": "Keine Ergebnisse gefunden",
     "start_typing": "Zum Suchen tippen...",
     "includeEpisodes": "Episoden in Suchergebnisse aufnehmen",
-    "includeEpisodesLabel": "Episoden"
+    "includeEpisodesLabel": "Episoden",
+    "tryEpisodes": "Auch Episoden durchsuchen",
+    "tryAllLibraries": "Alle Bibliotheken durchsuchen"
   },
   "settings": {
     "open": "Einstellungen öffnen",
@@ -325,7 +358,27 @@
       "disabled": "Deaktiviert - Wiedergabe privat halten",
       "description": "Wenn aktiviert, kann Jellyfin \"Aktuelle Wiedergabe\" anzeigen, die Fortsetzungsposition speichern und Medien als gesehen markieren."
     },
-    "privacyPolicy": "Datenschutzerklärung"
+    "privacyPolicy": "Datenschutzerklärung",
+    "title": "Einstellungen",
+    "description": "Einstellungen für diesen Browser",
+    "server": {
+      "title": "Serververbindung",
+      "connected": "Verbunden",
+      "loggedInAs": "Angemeldet als {{name}}",
+      "change": "Server wechseln",
+      "disconnect": "Trennen"
+    },
+    "directPlay": {
+      "title": "Direct-Play-Kompatibilität",
+      "check": "Kompatibilität prüfen",
+      "refresh": "Erneut prüfen",
+      "checking": "Wird geprüft…",
+      "containers": "Unterstützte Container",
+      "videoCodecs": "Video-Codecs",
+      "audioCodecs": "Audio-Codecs",
+      "supported": "Grün: wird direkt abgespielt",
+      "transcoded": "Rot: muss transkodiert werden (HLS)"
+    }
   },
   "navigation": {
     "back": "Zurück",
@@ -338,5 +391,15 @@
     "Recap": "Zusammenfassung",
     "Commercial": "Werbung",
     "Unknown": "Unbekannt"
+  },
+  "music": {
+    "unknownAlbum": "Unbekanntes Album",
+    "unknownArtist": "Unbekannter Interpret",
+    "track": "Titel {{number}}",
+    "trackCount_one": "{{count}} Titel",
+    "trackCount_other": "{{count}} Titel",
+    "noTracks": "Keine Titel zu diesem Album gefunden",
+    "noAlbums": "Keine Alben zu diesem Interpreten gefunden",
+    "albumsBy": "Alben von {{name}}"
   }
 }

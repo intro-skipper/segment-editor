@@ -10,13 +10,16 @@ import {
   isAborted,
   withApi,
 } from './core'
+import { jellyfinFetchJson } from './http'
 import { sanitizeUrl } from './security'
 import type {
   ApiOptions,
   AuthResult,
   ConnectionResult,
   Credentials,
+  JellyfinServer,
 } from './types'
+import type { SystemInfo } from '@/types/jellyfin'
 import { useApiStore } from '@/stores/api-store'
 import { AppError, ErrorCodes, isAbortError } from '@/lib/unified-error'
 
@@ -75,6 +78,19 @@ const DEFAULT_RESULT: ConnectionResult = {
   serverVersion: '',
 }
 
+export async function fetchServerVersion(
+  server: JellyfinServer,
+  options?: ApiOptions,
+): Promise<string | undefined> {
+  const data = await jellyfinFetchJson<SystemInfo>({
+    ...server,
+    endpoint: 'System/Info',
+    method: 'GET',
+    ...getRequestConfig(options),
+  })
+  return data.Version ?? undefined
+}
+
 /** Tests connection with explicit credentials. */
 export async function testConnectionWithCredentials(
   credentials: Credentials,
@@ -87,23 +103,19 @@ export async function testConnectionWithCredentials(
 
   try {
     const version = await withApi(
-      async ({ systemApi }) => {
-        const { data } = await systemApi.getSystemInfo(
-          getRequestConfig(options),
-        )
-        return data.Version ?? ''
-      },
+      (server) => fetchServerVersion(server, options),
       options,
       credentials,
     )
 
-    return { valid: true, authenticated: true, serverVersion: version }
+    return { valid: true, authenticated: true, serverVersion: version ?? '' }
   } catch (error) {
     if (isAbortError(error) || isAborted(options?.signal)) {
       return DEFAULT_RESULT
     }
 
-    if (AppError.from(error).code === ErrorCodes.UNAUTHORIZED) {
+    const { code } = AppError.from(error)
+    if (code === ErrorCodes.UNAUTHORIZED || code === ErrorCodes.FORBIDDEN) {
       return { valid: true, authenticated: false, serverVersion: '' }
     }
 

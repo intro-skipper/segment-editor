@@ -8,20 +8,28 @@
  * - search: Search filter string (nullable)
  */
 
-import { Suspense, lazy } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
+import FilterView from '@/components/filter/FilterView'
 import { FeatureErrorBoundary } from '@/components/ui/feature-error-boundary'
 import { MediaGridSkeleton } from '@/components/ui/loading-skeleton'
-
-const loadFilterView = () => import('@/components/filter/FilterView')
-const FilterView = lazy(loadFilterView)
+import { currentQueryIdentity } from '@/hooks/queries/query-identity'
+import {
+  collectionsQueryOptions,
+  itemsQueryOptions,
+  libraryPage,
+} from '@/services/items/queries'
+import { getCredentials } from '@/services/jellyfin'
+import { useSessionStore } from '@/stores/session-store'
 
 /** URL search params schema for the index route */
 const indexSearchSchema = z.object({
-  page: z.coerce.number().positive().int().optional().catch(1),
-  search: z.string().optional().catch(undefined),
+  page: z.catch(
+    z.optional(z.coerce.number().check(z.positive(), z.multipleOf(1))),
+    1,
+  ),
+  search: z.catch(z.optional(z.string()), undefined),
 })
 
 /** Loading skeleton for the index page. */
@@ -42,20 +50,33 @@ function IndexSkeleton() {
 }
 
 export const Route = createFileRoute('/')({
+  // Most visits start here, so its code comes with the entry.
+  codeSplitGroupings: [],
   component: IndexPage,
-  loader: () => {
-    void loadFilterView().catch(() => undefined)
-  },
   validateSearch: indexSearchSchema,
+  loaderDeps: ({ search }) => search,
+  // Starts the requests while the connection check is still running.
+  loader: ({ context: { queryClient }, deps }) => {
+    const { serverAddress, accessToken } = getCredentials()
+    if (!serverAddress || !accessToken) return
+    const identity = currentQueryIdentity()
+    void queryClient.prefetchQuery(collectionsQueryOptions.list(identity))
+    if (!deps.collection) return
+    const { pageSize } = useSessionStore.getState()
+    void queryClient.prefetchQuery(
+      itemsQueryOptions.list(
+        identity,
+        libraryPage(deps, deps.page ?? 1, pageSize),
+      ),
+    )
+  },
   pendingComponent: IndexSkeleton,
 })
 
 function IndexPage() {
   return (
     <FeatureErrorBoundary featureName="Media Browser" showNavigation={false}>
-      <Suspense fallback={<IndexSkeleton />}>
-        <FilterView />
-      </Suspense>
+      <FilterView />
     </FeatureErrorBoundary>
   )
 }

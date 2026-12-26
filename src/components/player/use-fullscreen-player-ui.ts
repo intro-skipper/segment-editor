@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useReducer, useRef } from 'react'
-import type { MouseEvent, TouchEvent } from 'react'
+import type { MouseEvent } from 'react'
 
 import { PLAYER_CONFIG } from '@/lib/constants'
 
@@ -75,7 +75,7 @@ interface FullscreenPlayerUiOptions {
 
 interface FullscreenPlayerUi extends FullscreenPlayerUiState {
   toggleVideoFitMode: () => void
-  handleVideoInteraction: (event: MouseEvent | TouchEvent) => void
+  handleVideoClick: (event: MouseEvent) => void
   handleFullscreenMouseMove: () => void
   handleContainerMouseLeave: () => void
 }
@@ -93,21 +93,13 @@ export function useFullscreenPlayerUi({
   const hideControlsTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   )
-  const lastInteractionTimeRef = useRef(0)
-  const singleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastClickTimeRef = useRef(0)
   const lastMouseMoveRef = useRef(0)
 
   const clearHideControlsTimer = () => {
     if (hideControlsTimeoutRef.current) {
       clearTimeout(hideControlsTimeoutRef.current)
       hideControlsTimeoutRef.current = null
-    }
-  }
-
-  const clearSingleTapTimer = () => {
-    if (singleTapTimerRef.current) {
-      clearTimeout(singleTapTimerRef.current)
-      singleTapTimerRef.current = null
     }
   }
 
@@ -149,56 +141,26 @@ export function useFullscreenPlayerUi({
   }
 
   /**
-   * Handler for both mouse clicks and touch taps.
-   * Uses the same double-click/tap detection logic for consistency.
-   *
-   * Behavior:
-   * - Outside fullscreen: single tap/click toggles play, double tap/click toggles play
-   * - In fullscreen: single tap/click shows OSD, double tap/click toggles fit mode
+   * Outside fullscreen a click or tap plays or pauses. In fullscreen it shows
+   * the controls, and two in a row change how the video fits the screen.
    */
-  const handleVideoInteraction = (event: MouseEvent | TouchEvent) => {
+  const handleVideoClick = (event: MouseEvent) => {
     const target = event.target instanceof Element ? event.target : null
-    if (target?.closest('[data-player-controls-overlay="true"]')) {
+    if (target?.closest('[data-player-controls-overlay="true"]')) return
+    // A click made by a key; Space and Enter have handlers of their own.
+    if (event.detail === 0) return
+
+    if (!isFullscreen) {
+      onTogglePlay()
       return
     }
-
-    // For touch events, prevent the subsequent click event from firing.
-    if ('changedTouches' in event) {
-      event.preventDefault()
-    } else {
-      // For mouse events, ignore synthetic clicks from touch (detail === 0).
-      if (event.detail === 0) return
-    }
-
+    resetHideControlsTimer()
     const now = Date.now()
-    const timeSinceLastInteraction = now - lastInteractionTimeRef.current
-    lastInteractionTimeRef.current = now
-
-    clearSingleTapTimer()
-
-    if (timeSinceLastInteraction < DOUBLE_TAP_THRESHOLD_MS) {
-      if (isFullscreen) {
-        toggleVideoFitMode()
-        // Show controls/OSD after changing fit mode so user gets feedback.
-        resetHideControlsTimer()
-      } else {
-        onTogglePlay()
-      }
-      // Set timestamp just before threshold window so the next tap
-      // won't be detected as another double-tap (prevents triple-tap).
-      lastInteractionTimeRef.current = now - (DOUBLE_TAP_THRESHOLD_MS + 1)
+    if (now - lastClickTimeRef.current < DOUBLE_TAP_THRESHOLD_MS) {
+      toggleVideoFitMode()
+      lastClickTimeRef.current = 0
     } else {
-      // Wait to see if this is a single tap/click or first of a double.
-      singleTapTimerRef.current = setTimeout(() => {
-        singleTapTimerRef.current = null
-        if (isFullscreen) {
-          // In fullscreen: single tap/click shows controls.
-          resetHideControlsTimer()
-        } else {
-          // Outside fullscreen: toggle play.
-          onTogglePlay()
-        }
-      }, DOUBLE_TAP_THRESHOLD_MS)
+      lastClickTimeRef.current = now
     }
   }
 
@@ -221,10 +183,17 @@ export function useFullscreenPlayerUi({
     }
   }
 
+  // Shortcuts work there too, and the controls show what they did.
+  const handleKeyDown = useEffectEvent(resetHideControlsTimer)
+  useEffect(() => {
+    if (!isFullscreen) return
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isFullscreen])
+
   useEffect(() => {
     return () => {
       clearHideControlsTimer()
-      clearSingleTapTimer()
     }
   }, [])
 
@@ -233,7 +202,7 @@ export function useFullscreenPlayerUi({
     showFullscreenControls,
     videoFitMode,
     toggleVideoFitMode,
-    handleVideoInteraction,
+    handleVideoClick,
     handleFullscreenMouseMove,
     handleContainerMouseLeave,
   }

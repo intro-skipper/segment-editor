@@ -4,18 +4,19 @@
  * Architecture:
  * - types.ts: Type definitions (no runtime code)
  * - security.ts: URL sanitization and validation
- * - core.ts: SDK client and API factory
- * - http.ts: fetch for endpoints the SDK does not cover
+ * - core.ts: Which server a request goes to, and as which client
+ * - http.ts: fetch for Jellyfin endpoints
+ * - connection.ts: Connection testing and credential management
+ *
+ * Imported directly by the connection setup, which loads on demand:
  * - auth.ts: Authentication flows
  * - discovery.ts: Server discovery
- * - connection.ts: Connection testing and credential management
  *
  * @module services/jellyfin
  */
 
-import { clearApiCache, setCredentialResolver } from './core'
+import { setCredentialResolver } from './core'
 import { getCredentials } from './connection'
-import { useApiStore } from '@/stores/api-store'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Initialization (runs once on module load)
@@ -23,16 +24,6 @@ import { useApiStore } from '@/stores/api-store'
 
 // Register credential resolver with core module
 setCredentialResolver(getCredentials)
-
-// Auto-clear API cache when credentials change
-useApiStore.subscribe((state, prev) => {
-  if (
-    state.serverAddress !== prev.serverAddress ||
-    state.apiKey !== prev.apiKey
-  ) {
-    clearApiCache()
-  }
-})
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public API - Types
@@ -68,20 +59,3 @@ export {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export { buildApiUrl } from './security'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Public API - Discovery
-// ─────────────────────────────────────────────────────────────────────────────
-
-export {
-  discoverServers,
-  findBestServer,
-  sortServersByScore,
-  getScoreDisplay,
-} from './discovery'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Public API - Authentication
-// ─────────────────────────────────────────────────────────────────────────────
-
-export { authenticate } from './auth'

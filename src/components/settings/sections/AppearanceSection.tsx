@@ -23,7 +23,8 @@ export function AppearanceSection() {
     { value: 'dark', label: t('app.theme.dark') },
     { value: 'light', label: t('app.theme.light') },
   ]
-  const title = t('app.theme.title')
+  const themeLabel = t('app.theme.title')
+  const colorsLabel = t('app.theme.colorMode')
   const monochromeLabel = t('app.theme.monochrome')
   const colorModeOptions: Array<SelectOption<ColorModeValue>> = [
     { value: 'color', label: t('app.theme.color') },
@@ -31,24 +32,29 @@ export function AppearanceSection() {
   ]
 
   return (
-    <SettingsSection icon={Palette} title={title}>
-      <div className="flex flex-col gap-2">
+    <SettingsSection icon={Palette} title={t('app.theme.appearance')}>
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+        <span className="text-sm">{themeLabel}</span>
         <SettingsSelect
           value={theme}
           onValueChange={setTheme}
           options={options}
-          aria-label={title}
+          aria-label={themeLabel}
         />
+        <span className="text-sm">{colorsLabel}</span>
         <SettingsSelect
           value={monochrome ? 'monochrome' : 'color'}
           onValueChange={(value) => {
             setMonochrome(value === 'monochrome')
           }}
           options={colorModeOptions}
-          aria-label={t('app.theme.colorMode')}
+          aria-label={colorsLabel}
           aria-describedby={descriptionId}
         />
-        <p id={descriptionId} className="text-xs text-muted-foreground">
+        <p
+          id={descriptionId}
+          className="col-start-2 text-xs text-muted-foreground"
+        >
           {t('app.theme.monochromeDescription')}
         </p>
       </div>

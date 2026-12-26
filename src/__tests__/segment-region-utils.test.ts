@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Segment } from '@/types/segment'
 import { MediaSegmentType } from '@/types/jellyfin'
 import {
+  getOverlaps,
   getSegmentColor,
   getSegmentCssVar,
   getSegmentRegions,
@@ -19,6 +20,21 @@ const segment = (
   type,
   startSeconds: start,
   endSeconds: end,
+})
+
+describe('getOverlaps', () => {
+  it('names the other segment on both, and on neither where they only touch', () => {
+    const overlaps = getOverlaps([
+      segment(0, 10, MediaSegmentType.Recap, 'recap'),
+      segment(10, 40, MediaSegmentType.Intro, 'intro'),
+      segment(30, 50, MediaSegmentType.Commercial, 'commercial'),
+    ])
+
+    expect([...overlaps]).toEqual([
+      ['intro', 'Commercial'],
+      ['commercial', 'Intro'],
+    ])
+  })
 })
 
 describe('getSegmentRegions', () => {

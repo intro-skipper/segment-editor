@@ -20,8 +20,7 @@ import type { RecommendedServerInfo } from '@/types/jellyfin'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
-import { getScoreDisplay } from '@/services/jellyfin'
-import { staggerDelay, STAGGER_SLOW } from '@/lib/animation-utils'
+import { getScoreDisplay } from '@/services/jellyfin/discovery'
 
 interface SelectStepProps {
   servers: Array<RecommendedServerInfo>
@@ -49,7 +48,6 @@ interface ServerItemProps {
   server: RecommendedServerInfo
   isSelected: boolean
   onSelect: () => void
-  index: number
   buttonRef?: (element: HTMLButtonElement | null) => void
   onKeyDown?: (event: React.KeyboardEvent<HTMLButtonElement>) => void
 }
@@ -58,7 +56,6 @@ function ServerItem({
   server,
   isSelected,
   onSelect,
-  index,
   buttonRef,
   onKeyDown,
 }: ServerItemProps) {
@@ -83,9 +80,7 @@ function ServerItem({
         isSelected
           ? 'bg-primary/10 text-primary'
           : 'hover:bg-muted/80 text-foreground',
-        'animate-in fade-in motion-safe:slide-in-from-bottom-2 fill-mode-both',
       )}
-      style={{ animationDelay: staggerDelay(index, STAGGER_SLOW) }}
     >
       <div className="flex items-start gap-3">
         <div
@@ -235,7 +230,6 @@ function ServerList({
           server={server}
           isSelected={selectedServer?.address === server.address}
           onSelect={() => onSelect(server)}
-          index={index}
           buttonRef={index === 0 ? focusFirstServerButton : undefined}
           onKeyDown={handleKeyDown}
         />

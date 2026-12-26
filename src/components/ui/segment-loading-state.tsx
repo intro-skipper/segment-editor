@@ -1,6 +1,6 @@
+import { useTranslation } from 'react-i18next'
 import { Skeleton } from './skeleton'
 import { cn } from '@/lib/utils'
-import { staggerDelay, STAGGER_SLOW } from '@/lib/animation-utils'
 
 interface SegmentLoadingStateProps {
   count?: number
@@ -11,21 +11,18 @@ export function SegmentLoadingState({
   count = 3,
   className,
 }: SegmentLoadingStateProps) {
+  const { t } = useTranslation()
   return (
     <output
       className={cn('flex flex-col gap-3', className)}
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="sr-only">Loading segments</span>
+      <span className="sr-only">{t('accessibility.loading')}</span>
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className={cn(
-            'p-4 rounded-2xl border border-border/50 bg-card',
-            'animate-in fade-in animation-duration-300',
-          )}
-          style={{ animationDelay: staggerDelay(i, STAGGER_SLOW) }}
+          className="p-4 rounded-2xl border border-border/50 bg-card"
         >
           <div className="flex items-center justify-between mbe-3">
             <Skeleton className="h-6 w-20 rounded-full" />

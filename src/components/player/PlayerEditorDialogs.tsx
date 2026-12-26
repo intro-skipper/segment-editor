@@ -1,9 +1,3 @@
-/**
- * The confirmation dialogs PlayerEditor opens: clipboard import and the
- * unsaved-changes navigation guard. Segment deletion reuses
- * SegmentDeleteConfirmDialog from SegmentEditDialog.
- */
-
 import { useEffect, useRef } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -72,6 +66,7 @@ export function ImportSegmentsDialog({
 }) {
   const { t } = useTranslation()
   const shownCount = useValueWhileOpen(open, existingCount)
+  const mergeRef = useRef<HTMLButtonElement>(null)
 
   return (
     <EditorAlertDialog
@@ -79,15 +74,16 @@ export function ImportSegmentsDialog({
       onDismiss={onDismiss}
       title={t('editor.importTitle')}
       description={t('editor.importDescription', { count: shownCount })}
+      initialFocus={mergeRef}
     >
       <AlertDialogCancel onClick={onDismiss}>
         {t('common.cancel', 'Cancel')}
       </AlertDialogCancel>
-      <AlertDialogAction variant="outline" onClick={onMerge}>
-        {t('editor.importMerge')}
-      </AlertDialogAction>
-      <AlertDialogAction onClick={onReplace}>
+      <AlertDialogAction variant="outline" onClick={onReplace}>
         {t('editor.importReplace')}
+      </AlertDialogAction>
+      <AlertDialogAction ref={mergeRef} onClick={onMerge}>
+        {t('editor.importMerge')}
       </AlertDialogAction>
     </EditorAlertDialog>
   )

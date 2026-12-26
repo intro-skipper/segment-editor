@@ -4,9 +4,12 @@
  * @module services/jellyfin/auth
  */
 
-import { getAuthenticationApi, getSystemApi } from '@jellyfin/sdk/lib/utils/api'
-import { createApi, getRequestConfig, isAborted } from './core'
+import { fetchServerVersion } from './connection'
+import { getRequestConfig, isAborted } from './core'
+import { jellyfinFetchJson } from './http'
+import { sanitizeUrl } from './security'
 import type { ApiOptions, AuthCredentials, AuthResult } from './types'
+import type { AuthenticationResult } from '@/types/jellyfin'
 import { ConnectionAuthSchema } from '@/lib/forms/connection-form'
 import { AppError, ErrorCodes, isAbortError } from '@/lib/unified-error'
 import type { ErrorCode } from '@/lib/unified-error'
@@ -61,14 +64,17 @@ export async function authenticate(
   )
   if (validationError) return { success: false, error: validationError }
 
-  const address = serverAddress.trim()
-  if (!address) return { success: false, error: 'Server address is required' }
+  if (!serverAddress.trim()) {
+    return { success: false, error: 'Server address is required' }
+  }
+  const baseUrl = sanitizeUrl(serverAddress)
+  if (!baseUrl) return { success: false, error: 'Invalid server address' }
 
   try {
     return credentials.method === 'apiKey'
-      ? await authWithApiKey(address, credentials.apiKey.trim(), options)
+      ? await authWithApiKey(baseUrl, credentials.apiKey.trim(), options)
       : await authWithUserPass(
-          address,
+          baseUrl,
           credentials.username.trim(),
           credentials.password,
           options,
@@ -79,70 +85,45 @@ export async function authenticate(
 }
 
 async function authWithApiKey(
-  serverAddress: string,
+  baseUrl: string,
   apiKey: string,
   options?: ApiOptions,
 ): Promise<AuthResult> {
-  const api = createApi(serverAddress, apiKey)
-  if (!api) return { success: false, error: 'Invalid server address' }
-
-  const { data } = await getSystemApi(api).getSystemInfo(
-    getRequestConfig(options),
-  )
-
+  const server = { baseUrl, accessToken: apiKey }
   return {
     success: true,
     accessToken: apiKey,
-    serverVersion: data.Version ?? undefined,
+    serverVersion: await fetchServerVersion(server, options),
   }
 }
 
 async function authWithUserPass(
-  serverAddress: string,
+  baseUrl: string,
   username: string,
   password: string,
   options?: ApiOptions,
 ): Promise<AuthResult> {
-  const api = createApi(serverAddress)
-  if (!api) return { success: false, error: 'Invalid server address' }
-
-  const { data } = await getAuthenticationApi(api).authenticateUserByName(
-    { authenticateUserByName: { Username: username, Pw: password } },
-    getRequestConfig(options),
-  )
+  const data = await jellyfinFetchJson<AuthenticationResult>({
+    baseUrl,
+    accessToken: '',
+    endpoint: 'Users/AuthenticateByName',
+    method: 'POST',
+    body: { Username: username, Pw: password },
+    ...getRequestConfig(options),
+  })
 
   const accessToken = data.AccessToken
   if (!accessToken) return { success: false, error: 'No access token received' }
-
-  const serverVersion = await fetchServerVersion(
-    serverAddress,
-    accessToken,
-    options,
-  )
 
   return {
     success: true,
     accessToken,
     userId: data.User?.Id ?? undefined,
     username: data.User?.Name ?? undefined,
-    serverVersion,
-  }
-}
-
-async function fetchServerVersion(
-  serverAddress: string,
-  accessToken: string,
-  options?: ApiOptions,
-): Promise<string | undefined> {
-  try {
-    const api = createApi(serverAddress, accessToken)
-    if (!api) return undefined
-    const { data } = await getSystemApi(api).getSystemInfo(
-      getRequestConfig(options),
-    )
-    return data.Version ?? undefined
-  } catch {
-    return undefined
+    serverVersion: await fetchServerVersion(
+      { baseUrl, accessToken },
+      options,
+    ).catch(() => undefined),
   }
 }
 

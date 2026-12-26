@@ -1,38 +1,41 @@
 // @refresh reset
 import { createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
+import i18n from '@/i18n/config'
+import { ItemParamsSchema } from '@/lib/schemas'
 import { currentQueryIdentity } from '@/hooks/queries/query-identity'
 import { itemsQueryOptions } from '@/services/items/queries'
+import { getPosterUrl } from '@/services/items/images'
+import { fetchBlobUrl } from '@/lib/cache-manager'
+import { getSeedColor } from '@/hooks/use-artwork-color'
+import { selectMonochrome, useAppStore } from '@/stores/app-store'
 import { segmentsQueryOptions } from '@/services/segments/queries'
-import { PlayerPage, PlayerSkeleton } from '@/components/routes/PlayerItemRoute'
+import { EpisodeNavigation } from '@/components/lazy-components'
+import { PlayerPage } from '@/components/routes/PlayerItemRoute'
+import { PlayerSkeleton } from '@/components/routes/PlayerSkeleton'
 import { DetailRouteErrorComponent } from '../-detail-route-error-component'
 import {
   assertItemFound,
   assertJellyfinCredentials,
 } from '../-detail-route-loader-utils'
 
-const jellyfinIdSchema = z
-  .string()
-  .regex(
-    /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i,
-    'Invalid item ID format',
-  )
-
-const playerParamsSchema = z.object({
-  itemId: jellyfinIdSchema,
-})
-
 const playerSearchSchema = z.object({
-  fetchSegments: z
-    .union([z.boolean(), z.string().transform((val) => val === 'true')])
-    .optional()
-    .transform((val) => val ?? true),
+  fetchSegments: z._default(
+    z.union([
+      z.boolean(),
+      z.pipe(
+        z.string(),
+        z.transform((val) => val === 'true'),
+      ),
+    ]),
+    true,
+  ),
 })
 
 export const Route = createFileRoute('/player/$itemId')({
   params: {
-    parse: (params) => playerParamsSchema.parse(params),
+    parse: (params) => ItemParamsSchema.parse(params),
     stringify: (params) => params,
   },
   validateSearch: playerSearchSchema,
@@ -45,18 +48,27 @@ export const Route = createFileRoute('/player/$itemId')({
     const identity = currentQueryIdentity()
 
     const segmentsPromise = deps.fetchSegments
-      ? queryClient.ensureQueryData(segmentsQueryOptions.list(identity, itemId))
+      ? queryClient
+          .ensureQueryData(segmentsQueryOptions.list(identity, itemId))
+          .catch((cause: unknown) => {
+            throw new Error(i18n.t('editor.segmentsNotLoaded'), { cause })
+          })
       : undefined
     void segmentsPromise?.catch(() => undefined)
-    const playerEditorModulePromise = import('@/components/player/PlayerEditor')
-    void playerEditorModulePromise.catch(() => undefined)
 
     const item = await queryClient.ensureQueryData(
       itemsQueryOptions.detail(identity, itemId),
     )
     assertItemFound(item, abortController.signal)
+    void EpisodeNavigation.preload?.()
+    const poster = getPosterUrl(item)
+    if (poster) {
+      void (selectMonochrome(useAppStore.getState())
+        ? fetchBlobUrl(poster)
+        : getSeedColor(poster))
+    }
 
-    await Promise.all([segmentsPromise, playerEditorModulePromise])
+    await segmentsPromise
   },
   errorComponent: DetailRouteErrorComponent,
   pendingComponent: PlayerSkeleton,

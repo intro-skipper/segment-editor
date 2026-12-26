@@ -1,9 +1,8 @@
 {
   "accessibility": {
-    "copySegment": "Copy segment to clipboard",
     "deleteSegment": "Delete segment",
-    "seekToStart": "Seek to start time",
-    "seekToEnd": "Seek to end time",
+    "seekToStart": "Show start in player",
+    "seekToEnd": "Show end in player",
     "playPause": "Play or pause video",
     "skipToMain": "Skip to main content",
     "mainContent": "Main content",
@@ -46,10 +45,11 @@
       "system": "System",
       "dark": "Dark",
       "light": "Light",
-      "colorMode": "Color mode",
+      "colorMode": "Colors",
       "monochrome": "Monochrome",
       "color": "Color",
-      "monochromeDescription": "Disable artwork and accent colors"
+      "monochromeDescription": "Monochrome turns off artwork and accent colors",
+      "appearance": "Appearance"
     },
     "locale": {
       "auto": "Auto",
@@ -76,9 +76,22 @@
       "authenticationFailed": "Authentication failed",
       "discoveryFailed": "Server discovery failed",
       "noServersFound": "No servers found at this address. Check the address and try again."
-    }
+    },
+    "unreachable": "Server not reachable",
+    "unreachableDescription": "{{address}} did not answer. Check that the server is running."
+  },
+  "itemType": {
+    "Movie": "Movie",
+    "Series": "Series",
+    "MusicArtist": "Artist",
+    "MusicAlbum": "Album",
+    "Audio": "Track",
+    "Episode": "Episode",
+    "Video": "Video"
   },
   "items": {
+    "previousPage": "Previous",
+    "nextPage": "Next",
     "filter": {
       "collection": "Collection",
       "selectCollection": "Select collection"
@@ -95,25 +108,23 @@
     "selectLibraryButton": "Browse {{name}} library",
     "showing": "Showing {{start}}-{{end}} of {{total}}",
     "noItems": "No items found",
+    "noMatches": "No results for “{{search}}”",
     "perPage": "Items per page",
-    "loadError": "Unable to load media items"
+    "loadError": "Unable to load media items",
+    "notFound": "Item not found"
   },
   "editor": {
     "videoVersion": "Video version",
     "saveSegment": "Save",
-    "deleteSure": "Are you sure to delete segment '{{Type}}'?",
-    "deleteSureTitle": "Delete Segment",
     "newSegment": "New Segment",
     "actions": "Segment actions",
     "paste": "Paste",
-    "slider": {
-      "title": "Slider Editor"
-    },
     "noSegments": "No Segments available, create one with '+'",
     "noSegmentsTitle": "No segments yet",
     "noSegmentsHint": "Create a segment or paste one from your clipboard.",
     "unsavedChanges": "Unsaved changes",
     "cannotSave": "This server cannot save segments for this item.",
+    "segmentsNotLoaded": "The segments could not be loaded.",
     "unsavedTitle": "Save changes before leaving?",
     "unsavedDescription": "You have unsaved segment edits.",
     "saveAndLeave": "Save & leave",
@@ -123,6 +134,10 @@
     "stay": "Stay",
     "leave": "Leave",
     "discard": "Discard",
+    "discarded": "Changes discarded",
+    "segmentDeleted": "{{type}} deleted",
+    "undo": "Undo",
+    "pasteFailed": "The browser does not let the page read the clipboard. Press {{keys}} instead.",
     "noSegmentInClipboard": "No segment in clipboard",
     "segmentCopiedToClipboard": "Segment copied to clipboard",
     "setStartToBeginning": "Set start to beginning",
@@ -131,7 +146,7 @@
     "segmentCount_other": "{{count}} segments",
     "saved": "All segments saved",
     "saveFailed": "Save segments failed",
-    "saveRetry": "Please try again",
+    "saveServerError": "The server reported an error ({{status}}). Please try again.",
     "saveConflict": "Segments changed on the server since they were loaded. Your edits are kept; save again to replace them.",
     "savePartial": "Only some of the changes were saved. Your edits are kept; save again to finish.",
     "clipboardEmpty": "Clipboard is empty",
@@ -143,6 +158,7 @@
     "importReplaced_other": "Replaced with {{count}} segments",
     "importAdded_one": "Added {{count}} segment",
     "importAdded_other": "Added {{count}} segments",
+    "importAlreadyThere": "{{count}} already in the list",
     "importSkipped": "{{count}} skipped",
     "importUnknownTypes": "unknown: {{types}}",
     "importTitle": "Import Segments",
@@ -156,15 +172,15 @@
     "copyFailed": "Clipboard access denied",
     "setStartTime": "Set start from player",
     "setEndTime": "Set end from player",
-    "delete": "Delete"
+    "delete": "Delete",
+    "moreActions": "More actions",
+    "noSegmentToSet": "Create a segment first with N",
+    "correctTime": "Correct the marked time before saving"
   },
-  "yes": "Yes",
-  "no": "No",
   "segment": {
     "start": "Start",
     "end": "End",
     "type": "Segment Type",
-    "edit": "Edit Segment",
     "duration": "Duration",
     "sliderGroup": "{{type}} segment range slider",
     "sliderDescription": "{{type}} segment from {{start}} to {{end}}, duration {{duration}}. Use arrow keys to adjust handles.",
@@ -173,15 +189,16 @@
     "timeline": {
       "label": "Segments: {{list}}",
       "empty": "No segments"
-    }
+    },
+    "setHere": "Set",
+    "show": "Show",
+    "dragHint": "Move away from the track for finer steps",
+    "overlaps": "Overlaps {{type}}"
   },
   "validation": {
-    "startNotNumber": "Start time must be a valid number",
-    "endNotNumber": "End time must be a valid number",
-    "startNegative": "Start time cannot be negative",
-    "endNegative": "End time cannot be negative",
-    "startNotBeforeEnd": "Start time must be less than end time",
-    "endAfterMedia": "End time exceeds media duration"
+    "notATime": "Enter a time such as 1:23.5",
+    "negative": "A time cannot be negative",
+    "afterMedia": "Past the end of the media"
   },
   "close": "Close",
   "back": "Back",
@@ -228,7 +245,7 @@
       "switchedToTranscode": "Switched to transcoded playback"
     },
     "error": {
-      "network": "Network error. Check your connection.",
+      "network": "The server did not send the video. Check that it is running.",
       "media": "Media playback error. Attempting recovery...",
       "unknown": "Unable to play video.",
       "directPlayFailed": "Direct playback failed. Switching to transcoded stream..."
@@ -258,6 +275,8 @@
     "skipDuration": "Skip Duration",
     "skipSeconds": "Skip {{time}} seconds",
     "skipOneFrame": "Skip 1 frame",
+    "skipBack": "Skip back {{size}}",
+    "skipForward": "Skip forward {{size}}",
     "subtitleOffset": "Subtitle Offset",
     "subtitleOffsetValue": "{{offset}}s",
     "subtitleEarlier": "Earlier",
@@ -266,7 +285,7 @@
     "keyboardShortcuts": "Keyboard Shortcuts",
     "playbackSpeed": "Playback Speed",
     "speedValue": "{{speed}}x speed",
-    "minimize": "Minimize player",
+    "hide": "Hide player",
     "restore": "Show player",
     "skipSegment": "Skip {{type}}"
   },
@@ -274,15 +293,21 @@
     "groupPlayback": "Playback",
     "groupSegments": "Segments",
     "groupViewNavigation": "View and navigation",
+    "delete": "Delete",
+    "space": "Space",
     "playPause": "Play/Pause",
     "skipBackForward": "Skip back/forward",
     "changeSkipTime": "Change skip time",
     "setStartTime": "Set start time",
     "setEndTime": "Set end time",
+    "seekToStart": "Go to start time",
+    "seekToEnd": "Go to end time",
     "toggleMute": "Toggle mute",
     "toggleFullscreen": "Toggle fullscreen",
     "toggleSubtitles": "Toggle subtitles",
     "saveAll": "Save all",
+    "undo": "Undo",
+    "redo": "Redo",
     "prevSegment": "Previous segment",
     "nextSegment": "Next segment",
     "prevEpisode": "Previous episode",
@@ -298,18 +323,26 @@
     "episodeLoadError": "Failed to load episodes",
     "episodes": "Episodes",
     "loadError": "Failed to load episodes",
-    "episode": "Episode"
+    "episode": "Episode",
+    "seasons": "Seasons",
+    "season": "Season {{number}}",
+    "specials": "Specials",
+    "episodeNumber": "Episode {{number}}",
+    "minutes": "{{count}} min"
   },
   "search": {
     "open": "Open search",
     "title": "Search",
     "placeholder": "Search media...",
+    "placeholderIn": "Search {{library}}...",
     "clear": "Clear search",
     "results": "Search results",
     "no_results": "No results found",
     "start_typing": "Start typing to search...",
     "includeEpisodes": "Include episodes in search results",
-    "includeEpisodesLabel": "Episodes"
+    "includeEpisodesLabel": "Episodes",
+    "tryEpisodes": "Search episodes too",
+    "tryAllLibraries": "Search all libraries"
   },
   "settings": {
     "open": "Open settings",
@@ -325,7 +358,27 @@
       "disabled": "Disabled - keep playback private",
       "description": "When enabled, Jellyfin can show Now Playing, save resume position, and mark media as played."
     },
-    "privacyPolicy": "Privacy Policy"
+    "privacyPolicy": "Privacy Policy",
+    "title": "Settings",
+    "description": "Preferences for this browser",
+    "server": {
+      "title": "Server connection",
+      "connected": "Connected",
+      "loggedInAs": "Logged in as {{name}}",
+      "change": "Change server",
+      "disconnect": "Disconnect"
+    },
+    "directPlay": {
+      "title": "Direct play compatibility",
+      "check": "Check compatibility",
+      "refresh": "Check again",
+      "checking": "Checking…",
+      "containers": "Supported containers",
+      "videoCodecs": "Video codecs",
+      "audioCodecs": "Audio codecs",
+      "supported": "Green: plays directly",
+      "transcoded": "Red: needs transcoding (HLS)"
+    }
   },
   "navigation": {
     "back": "Go back",
@@ -338,5 +391,15 @@
     "Recap": "Recap",
     "Commercial": "Commercial",
     "Unknown": "Unknown"
+  },
+  "music": {
+    "unknownAlbum": "Unknown album",
+    "unknownArtist": "Unknown artist",
+    "track": "Track {{number}}",
+    "trackCount_one": "{{count}} track",
+    "trackCount_other": "{{count}} tracks",
+    "noTracks": "No tracks found for this album",
+    "noAlbums": "No albums found for this artist",
+    "albumsBy": "Albums by {{name}}"
   }
 }

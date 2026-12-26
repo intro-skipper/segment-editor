@@ -59,7 +59,7 @@ function runLoader(
       context: { queryClient },
       cause,
       abortController: new AbortController(),
-    } as LoaderContext),
+    } as unknown as LoaderContext),
   ).then(() => {
     settled = true
   })

@@ -4,15 +4,6 @@
  * @module services/jellyfin/types
  */
 
-import type { Api } from '@jellyfin/sdk'
-import type {
-  getLibraryApi,
-  getLibraryStructureApi,
-  getSessionApi,
-  getShowApi,
-  getSystemApi,
-} from '@jellyfin/sdk/lib/utils/api'
-
 export interface Credentials {
   serverAddress: string
   accessToken: string
@@ -23,13 +14,10 @@ export interface ApiOptions {
   timeout?: number
 }
 
-export interface TypedApis {
-  api: Api
-  systemApi: ReturnType<typeof getSystemApi>
-  libraryApi: ReturnType<typeof getLibraryApi>
-  libraryStructureApi: ReturnType<typeof getLibraryStructureApi>
-  showApi: ReturnType<typeof getShowApi>
-  sessionApi: ReturnType<typeof getSessionApi>
+/** The server one request goes to; an empty token sends it signed out. */
+export interface JellyfinServer {
+  baseUrl: string
+  accessToken: string
 }
 
 interface ApiKeyCredentials {

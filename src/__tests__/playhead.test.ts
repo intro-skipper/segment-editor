@@ -17,6 +17,7 @@ import {
   FakeHls,
   failMedia,
   latestHls,
+  setPaused,
   settle,
 } from './helpers/playback-fakes'
 
@@ -55,6 +56,7 @@ function createPlayhead(segments: Array<Segment> = []) {
 }
 
 function playTo(video: HTMLVideoElement, seconds: number) {
+  setPaused(video, false)
   video.currentTime = seconds
   video.dispatchEvent(new Event('timeupdate'))
 }
@@ -169,9 +171,17 @@ describe('Playhead position', () => {
   it('reads the live element position, not the last published one', () => {
     const { video, playhead } = createPlayhead()
     playTo(video, 5)
-    video.currentTime = 5.3
+    video.currentTime = 5.4
 
-    expect(playhead.getCurrentTime()).toBe(5.3)
+    expect(playhead.getCurrentTime()).toBe(5.4)
+  })
+
+  it('stamps the frame on screen, not the next one', () => {
+    const { video, playhead } = createPlayhead()
+    video.currentTime = 5.4
+    expect(playhead.getSnappedTime()).toBe(5)
+    // MKV rounds frame times to the millisecond, so this frame starts early.
+    video.currentTime = 5.4995
     expect(playhead.getSnappedTime()).toBe(5.5)
   })
 
@@ -257,6 +267,91 @@ describe('Playhead position', () => {
   })
 })
 
+describe('Playhead preview', () => {
+  const setSeeking = (video: HTMLVideoElement, seeking: boolean) =>
+    Object.defineProperty(video, 'seeking', {
+      configurable: true,
+      value: seeking,
+    })
+
+  it('shows the newest position once the running seek ends', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    expect(video.currentTime).toBeCloseTo(5, 2)
+
+    setSeeking(video, true)
+    playhead.preview(6)
+    playhead.preview(7)
+    expect(video.currentTime).toBeCloseTo(5, 2)
+
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('seeked'))
+    expect(video.currentTime).toBeCloseTo(7, 2)
+  })
+
+  it('does not wait for a running seek with the last position', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    setSeeking(video, true)
+    playhead.preview(6)
+    playhead.preview(7, true)
+    expect(video.currentTime).toBeCloseTo(7, 2)
+  })
+
+  it('steps from the newest position while a held key outruns the seeks', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.seek(5)
+    setSeeking(video, true)
+    playhead.stepFrame(1)
+    playhead.stepFrame(1)
+    // Another seek now would cancel the one whose frame is about to show.
+    expect(video.currentTime).toBeCloseTo(5, 2)
+
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('seeked'))
+    expect(video.currentTime).toBeCloseTo(6, 2)
+  })
+
+  it('is at the newest position at once, and plays on from there', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    setSeeking(video, true)
+    playhead.preview(7)
+    expect(playhead.getSnappedTime()).toBe(7)
+    vi.advanceTimersByTime(120)
+    expect(playhead.getTimeline().currentTime).toBe(7)
+
+    setPaused(video, false)
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('seeked'))
+    expect(video.currentTime).toBeCloseTo(7, 2)
+  })
+
+  it('follows the video again when a load cancels the running seek', () => {
+    const { video, playhead } = createPlayhead()
+    setPaused(video, true)
+    playhead.preview(5)
+    setSeeking(video, true)
+    playhead.preview(7)
+
+    setSeeking(video, false)
+    video.dispatchEvent(new Event('emptied'))
+    playTo(video, 1)
+    expect(playhead.getCurrentTime()).toBe(1)
+  })
+
+  it('leaves a playing video alone', () => {
+    const { video, playhead } = createPlayhead()
+    playTo(video, 3)
+    playhead.preview(5)
+    expect(video.currentTime).toBe(3)
+  })
+})
+
 describe('Playhead segment skip', () => {
   it('offers the entered segment in button mode until it is skipped', () => {
     const { video, playhead } = createPlayhead([intro])
@@ -274,6 +369,19 @@ describe('Playhead segment skip', () => {
     playhead.skipSegment(intro)
     expect(video.currentTime).toBeCloseTo(20, 2)
     expect(playhead.getSkipOffer()).toBeNull()
+  })
+
+  it('neither skips nor offers while the paused video is moved into a segment', () => {
+    for (const segmentSkipMode of ['skip', 'button'] as const) {
+      useAppStore.setState({ segmentSkipMode })
+      const { video, playhead } = createPlayhead([intro])
+      setPaused(video, true)
+      video.currentTime = 12
+      video.dispatchEvent(new Event('timeupdate'))
+
+      expect(video.currentTime).toBe(12)
+      expect(playhead.getSkipOffer()).toBeNull()
+    }
   })
 
   it('withdraws the offer when playback leaves the segment', () => {

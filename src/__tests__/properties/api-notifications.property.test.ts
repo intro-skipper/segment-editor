@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as fc from 'fast-check'
 import { toast } from 'sonner'
 import type { NotificationType } from '@/lib/notifications'
-import { showError, showNotification, showSuccess } from '@/lib/notifications'
+import { showError, showNotification } from '@/lib/notifications'
 
 // Mock sonner toast
 vi.mock('sonner', () => ({
@@ -92,37 +92,7 @@ describe('API Operation Notifications', () => {
           expect(toast.error).toHaveBeenCalledTimes(1)
           expect(toast.error).toHaveBeenCalledWith(message, {
             description,
-            duration: 4000, // default duration
-          })
-
-          return true
-        },
-      ),
-      { numRuns: 100 },
-    )
-  })
-
-  /**
-   * Property: showSuccess convenience function works correctly
-   * For any message and optional description, showSuccess SHALL
-   * trigger a positive notification via toast.success.
-   */
-  it('showSuccess triggers toast.success', async () => {
-    await fc.assert(
-      fc.property(
-        fc.string({ minLength: 1, maxLength: 200 }),
-        fc.option(fc.string({ minLength: 1, maxLength: 500 }), {
-          nil: undefined,
-        }),
-        (message, description) => {
-          vi.clearAllMocks()
-
-          showSuccess(message, description)
-
-          expect(toast.success).toHaveBeenCalledTimes(1)
-          expect(toast.success).toHaveBeenCalledWith(message, {
-            description,
-            duration: 4000,
+            duration: 10_000,
           })
 
           return true
@@ -152,7 +122,7 @@ describe('API Operation Notifications', () => {
           expect(toast.error).toHaveBeenCalledTimes(1)
           expect(toast.error).toHaveBeenCalledWith(message, {
             description,
-            duration: 4000,
+            duration: 10_000,
           })
 
           return true
@@ -190,7 +160,7 @@ describe('API Operation Notifications', () => {
           expect(toast[toastMethod]).toHaveBeenCalledTimes(1)
           expect(toast[toastMethod]).toHaveBeenCalledWith(message, {
             description: undefined,
-            duration: 4000,
+            duration: type === 'negative' ? 10_000 : 4000,
           })
 
           return true
@@ -200,11 +170,6 @@ describe('API Operation Notifications', () => {
     )
   })
 
-  /**
-   * Property: Default duration is applied when not specified
-   * For any notification without explicit duration, the default
-   * duration of 4000ms SHALL be applied.
-   */
   it('applies default duration when not specified', async () => {
     await fc.assert(
       fc.property(
@@ -228,7 +193,7 @@ describe('API Operation Notifications', () => {
                 : type
           const [, options] = vi.mocked(toast[toastMethod]).mock.calls[0]
 
-          expect(options?.duration).toBe(4000)
+          expect(options?.duration).toBe(type === 'negative' ? 10_000 : 4000)
 
           return true
         },

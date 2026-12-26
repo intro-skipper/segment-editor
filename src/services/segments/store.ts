@@ -13,7 +13,7 @@
 import type { MediaSegmentDto } from '@/types/jellyfin'
 import type { Segment } from '@/types/segment'
 import type { ApiOptions } from '@/services/jellyfin'
-import type { JellyfinFetchOptions } from '@/services/jellyfin/http'
+import type { JellyfinServer } from '@/services/jellyfin/types'
 import { withApi } from '@/services/jellyfin'
 import { jellyfinFetchEmpty, jellyfinFetchJson } from '@/services/jellyfin/http'
 import { secondsToTicks, ticksToSeconds } from '@/lib/time-utils'
@@ -47,8 +47,6 @@ export const UNREAD_SNAPSHOT: SegmentSnapshot = {
 }
 
 const DEFAULT_SEGMENT_PROVIDER_ID = 'IntroSkipper'
-
-type Server = Pick<JellyfinFetchOptions, 'baseUrl' | 'accessToken'>
 
 // The SDK types Id as optional; a segment read without one gets a client Id.
 const toSegment = (dto: MediaSegmentDto): Segment => ({
@@ -100,16 +98,6 @@ const writeRetry = {
   maxDelay: API_CONFIG.MAX_RETRY_DELAY_MS,
 }
 
-const withServer = <T>(
-  fn: (server: Server) => Promise<T>,
-  options?: ApiOptions,
-): Promise<T> =>
-  withApi(
-    (apis) =>
-      fn({ baseUrl: apis.api.basePath, accessToken: apis.api.accessToken }),
-    options,
-  )
-
 /**
  * Reads from the editor endpoint, the authoritative baseline the atomic
  * replace needs. Older providers answer 405 there, so their segments come
@@ -121,11 +109,11 @@ export function readSegments(
   itemId: string,
   options?: ApiOptions,
 ): Promise<SegmentSnapshot> {
-  return withServer((server) => readFrom(server, itemId, options), options)
+  return withApi((server) => readFrom(server, itemId, options), options)
 }
 
 async function readFrom(
-  server: Server,
+  server: JellyfinServer,
   itemId: string,
   options?: ApiOptions,
 ): Promise<SegmentSnapshot> {
@@ -182,7 +170,7 @@ export function replaceSegments(
   }
   const { version } = from
   const owned = segments.map((segment) => ({ ...segment, itemId }))
-  return withServer((server) =>
+  return withApi((server) =>
     version.kind === 'bulk'
       ? putSegments(server, itemId, version.etag, owned)
       : recreateSegments(server, itemId, from.segments, owned),
@@ -190,7 +178,7 @@ export function replaceSegments(
 }
 
 async function putSegments(
-  server: Server,
+  server: JellyfinServer,
   itemId: string,
   etag: string,
   segments: Array<Segment>,
@@ -256,7 +244,7 @@ async function putSegments(
  * segment as user-made and then stops updating it.
  */
 async function recreateSegments(
-  server: Server,
+  server: JellyfinServer,
   itemId: string,
   existing: Array<Segment>,
   segments: Array<Segment>,
@@ -305,7 +293,7 @@ async function recreateSegments(
 // Not retried: when only the reply was lost, the MediaSegments API plugin would
 // store a second copy. The next save reads the server first and finishes.
 async function createSegment(
-  server: Server,
+  server: JellyfinServer,
   itemId: string,
   segment: Segment,
 ): Promise<Segment> {
@@ -321,7 +309,10 @@ async function createSegment(
   return toSegment(serverSegment)
 }
 
-async function deleteSegment(server: Server, segment: Segment): Promise<void> {
+async function deleteSegment(
+  server: JellyfinServer,
+  segment: Segment,
+): Promise<void> {
   const id = segment.id
   if (!isValidItemId(id)) {
     throw AppError.validation('Invalid segment ID')

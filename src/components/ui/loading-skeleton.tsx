@@ -1,9 +1,9 @@
+import { useTranslation } from 'react-i18next'
 /**
  * Media grid skeletons for async media content, laid out with the same
  * grid-cols-media columns as the media grid they stand in for.
  */
 
-import { staggerDelay, STAGGER_FAST } from '@/lib/animation-utils'
 import { cn } from '@/lib/utils'
 import { Skeleton } from './skeleton'
 
@@ -30,21 +30,16 @@ export function MediaGridSkeleton({
   count?: number
   className?: string
 }) {
+  const { t } = useTranslation()
   return (
     <output
       className={cn('grid grid-cols-media gap-fluid-md', className)}
       aria-live="polite"
       aria-busy="true"
     >
-      <span className="sr-only">Loading media items</span>
+      <span className="sr-only">{t('accessibility.loading')}</span>
       {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          className="animate-in fade-in animation-duration-300"
-          style={{ animationDelay: staggerDelay(i, STAGGER_FAST) }}
-        >
-          <MediaCardSkeleton />
-        </div>
+        <MediaCardSkeleton key={i} />
       ))}
     </output>
   )

@@ -188,10 +188,7 @@ describe('SubtitlePresenter JASSUB lifecycle', () => {
 
     failMedia(video)
     await settle()
-    expect(showError).toHaveBeenCalledWith(
-      'player.subtitle.error.jassubInit',
-      'Video error',
-    )
+    expect(showError).toHaveBeenCalledWith('player.subtitle.error.jassubInit')
     expect(engine.getSnapshot().strategy).toBe('hls')
 
     makeMeasurable(video)

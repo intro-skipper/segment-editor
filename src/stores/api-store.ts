@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 export type AuthMethod = 'apiKey' | 'userPass'
 
@@ -46,11 +46,11 @@ const initialState: ApiState = {
  * older build fall back to their defaults rather than entering the store raw.
  */
 const PersistedApiSchema = z.object({
-  serverAddress: z.string().catch(''),
-  apiKey: z.string().optional().catch(undefined),
-  authMethod: z.enum(['apiKey', 'userPass']).catch('apiKey'),
-  userId: z.string().optional().catch(undefined),
-  username: z.string().optional().catch(undefined),
+  serverAddress: z.catch(z.string(), ''),
+  apiKey: z.catch(z.optional(z.string()), undefined),
+  authMethod: z.catch(z.enum(['apiKey', 'userPass']), 'apiKey'),
+  userId: z.catch(z.optional(z.string()), undefined),
+  username: z.catch(z.optional(z.string()), undefined),
 })
 
 /** Sanitizes API key by trimming whitespace */

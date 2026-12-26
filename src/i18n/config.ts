@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 
+import { getEffectiveLocale, useAppStore } from '@/stores/app-store'
 import enUS from './locales/en-US.json'
 import de from './locales/de.json'
 import fr from './locales/fr.json'
@@ -14,44 +15,13 @@ const resources = {
   fr: { translation: fr satisfies typeof enUS },
 }
 
-/**
- * Detects the user's preferred locale from browser settings
- * Falls back to 'en-US' if no supported locale is found
- */
-function detectBrowserLocale(): SupportedLocale {
-  const browserLang = navigator.language || navigator.languages[0]
-
-  if (!browserLang) return 'en-US'
-
-  // Check for exact match first
-  const exact = supportedLocales.find((locale) => locale === browserLang)
-  if (exact) return exact
-
-  // Check for language code match (e.g., 'de-DE' -> 'de')
-  const langCode = browserLang.split('-')[0]
-  const match = supportedLocales.find(
-    (locale) => locale === langCode || locale.startsWith(`${langCode}-`),
-  )
-
-  return match || 'en-US'
-}
-
-/**
- * Gets the initial locale based on stored preference or browser detection
- */
-function getInitialLocale(): SupportedLocale {
-  const stored = localStorage.getItem('app-locale')
-
-  if (stored === 'auto' || !stored) {
-    return detectBrowserLocale()
-  }
-
-  return supportedLocales.find((locale) => locale === stored) ?? 'en-US'
-}
+i18n.on('languageChanged', (language) => {
+  document.documentElement.lang = language
+})
 
 void i18n.use(initReactI18next).init({
   resources,
-  lng: getInitialLocale(),
+  lng: getEffectiveLocale(useAppStore.getState().locale),
   fallbackLng: 'en-US',
   interpolation: {
     escapeValue: false, // React already escapes values

@@ -2,7 +2,7 @@
  * Items API service - Jellyfin media item fetching.
  *
  * Architecture:
- * - Uses withApi wrapper for consistent error/abort handling
+ * - Requests go through get(), for consistent error/abort handling
  * - Validation separated from API calls (SRP)
  * - Schema validation on responses for data integrity
  *
@@ -10,18 +10,20 @@
  * against Zod schemas to ensure data integrity.
  */
 
-import { ItemFields, SortOrder } from '@/types/jellyfin'
+import { BaseItemKind, ItemFields, SortOrder } from '@/types/jellyfin'
 import type {
   BaseItemDto,
-  BaseItemKind,
+  BaseItemDtoQueryResult,
   VirtualFolderInfo,
 } from '@/types/jellyfin'
 import type { ApiOptions } from '@/services/jellyfin'
 import { getRequestConfig, withApi } from '@/services/jellyfin'
+import { jellyfinFetchJson } from '@/services/jellyfin/http'
 import { AppError, logValidationWarning } from '@/lib/unified-error'
 import {
   BaseItemArraySchema,
   VirtualFolderArraySchema,
+  encodeUrlParam,
   isValidItemId,
 } from '@/lib/schemas'
 
@@ -80,7 +82,56 @@ const DETAIL_FIELDS = [
   ItemFields.Trickplay,
 ] as const
 
+/** What a search of every library finds: the kinds the app has a page for. */
+const OPENABLE_ITEM_TYPES = [
+  BaseItemKind.Movie,
+  BaseItemKind.Series,
+  BaseItemKind.Episode,
+  BaseItemKind.Video,
+  BaseItemKind.MusicVideo,
+  BaseItemKind.MusicArtist,
+  BaseItemKind.MusicAlbum,
+  BaseItemKind.Audio,
+] as const
+
 const SORT_ASCENDING = [SortOrder.Ascending] as const
+
+type QueryValue = string | number | boolean
+
+/** A list becomes one parameter per value, and undefined none. */
+function toQuery(
+  params: Record<string, QueryValue | ReadonlyArray<QueryValue> | undefined>,
+): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const [name, value] of Object.entries(params)) {
+    if (value === undefined) continue
+    for (const one of [value].flat()) query.append(name, String(one))
+  }
+  return query
+}
+
+const get = <T>(
+  endpoint: string,
+  params: Parameters<typeof toQuery>[0],
+  options?: ApiOptions,
+): Promise<T> =>
+  withApi(
+    (server) =>
+      jellyfinFetchJson<T>({
+        ...server,
+        endpoint,
+        method: 'GET',
+        query: toQuery(params),
+        ...getRequestConfig(options),
+      }),
+    options,
+  )
+
+const getItemPage = (
+  endpoint: string,
+  params: Parameters<typeof toQuery>[0],
+  options?: ApiOptions,
+) => get<BaseItemDtoQueryResult>(endpoint, params, options)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // API Operations
@@ -89,16 +140,16 @@ const SORT_ASCENDING = [SortOrder.Ascending] as const
 export async function getCollections(
   options?: ApiOptions,
 ): Promise<Array<VirtualFolderInfo>> {
-  return withApi(async (apis) => {
-    const { data } = await apis.libraryStructureApi.getVirtualFolders(
-      getRequestConfig(options),
-    )
-    const validation = VirtualFolderArraySchema.safeParse(data)
-    if (!validation.success) {
-      logValidationWarning('[Items] Collections', validation.error)
-    }
-    return data.filter((folder) => folder.CollectionType !== 'homevideos')
-  }, options)
+  const data = await get<Array<VirtualFolderInfo>>(
+    'Library/VirtualFolders',
+    {},
+    options,
+  )
+  const validation = VirtualFolderArraySchema.safeParse(data)
+  if (!validation.success) {
+    logValidationWarning('[Items] Collections', validation.error)
+  }
+  return data.filter((folder) => folder.CollectionType !== 'homevideos')
 }
 
 export async function getItems(
@@ -112,107 +163,83 @@ export async function getItems(
   }: GetItemsOptions,
   options?: ApiOptions,
 ): Promise<PagedItemsResult> {
-  requireParam(parentId, 'Parent ID')
-  requireValidId(parentId, 'Parent ID')
+  // Every library at once can only be searched, not listed.
+  if (parentId) requireValidId(parentId, 'Parent ID')
+  else requireParam(searchTerm, 'Search term')
 
-  return withApi(async (apis) => {
-    const { data } = await apis.libraryApi.getItems(
-      {
-        parentId,
-        searchTerm,
-        sortBy: ['AiredEpisodeOrder', 'SortName'],
-        sortOrder: [...SORT_ASCENDING],
-        isMissing: false,
-        excludeItemTypes,
-        recursive: !!searchTerm,
-        fields: includeMediaStreams
-          ? [
-              ItemFields.ChildCount,
-              ItemFields.RecursiveItemCount,
-              ItemFields.MediaStreams,
-              ItemFields.MediaSources,
-            ]
-          : [ItemFields.ChildCount, ItemFields.RecursiveItemCount],
-        limit,
-        startIndex,
-      },
-      getRequestConfig(options),
-    )
-    const items = validateItems(data.Items ?? [], 'getItems')
-    return {
-      items,
-      totalCount: data.TotalRecordCount ?? items.length,
-    }
-  }, options)
+  const data = await getItemPage(
+    'Items',
+    {
+      parentId: parentId || undefined,
+      includeItemTypes: parentId ? undefined : OPENABLE_ITEM_TYPES,
+      searchTerm,
+      sortBy: ['AiredEpisodeOrder', 'SortName'],
+      sortOrder: SORT_ASCENDING,
+      isMissing: false,
+      excludeItemTypes,
+      recursive: !!searchTerm,
+      fields: includeMediaStreams
+        ? [
+            ItemFields.ChildCount,
+            ItemFields.RecursiveItemCount,
+            ItemFields.MediaStreams,
+            ItemFields.MediaSources,
+          ]
+        : [ItemFields.ChildCount, ItemFields.RecursiveItemCount],
+      limit,
+      startIndex,
+    },
+    options,
+  )
+  const items = validateItems(data.Items ?? [], 'getItems')
+  return {
+    items,
+    totalCount: data.TotalRecordCount ?? items.length,
+  }
 }
 
-export async function getItemById(
-  itemId: string,
-  options?: ApiOptions,
-): Promise<BaseItemDto | null> {
+export async function getItemById(itemId: string): Promise<BaseItemDto | null> {
   requireParam(itemId, 'Item ID')
   requireValidId(itemId, 'Item ID')
 
-  return withApi(async (apis) => {
-    const { data } = await apis.libraryApi.getItems(
-      {
-        ids: [itemId],
-        fields: [...DETAIL_FIELDS],
-        enableUserData: false,
-      },
-      getRequestConfig(options),
-    )
-    const items = data.Items ?? []
-    validateItems(items, 'getItemById')
-    return items[0] ?? null
-  }, options)
+  const data = await getItemPage('Items', {
+    ids: [itemId],
+    fields: DETAIL_FIELDS,
+    enableUserData: false,
+  })
+  const items = data.Items ?? []
+  validateItems(items, 'getItemById')
+  return items[0] ?? null
 }
 
 export async function getSeasons(
   seriesId: string,
-  options?: ApiOptions,
 ): Promise<Array<BaseItemDto>> {
   requireParam(seriesId, 'Series ID')
   requireValidId(seriesId, 'Series ID')
 
-  return withApi(async (apis) => {
-    const { data } = await apis.showApi.getSeasons(
-      {
-        seriesId,
-        isMissing: false,
-        enableUserData: false,
-      },
-      getRequestConfig(options),
-    )
-    return validateItems(data.Items ?? [], 'getSeasons')
-  }, options)
+  const data = await getItemPage(`Shows/${encodeUrlParam(seriesId)}/Seasons`, {
+    isMissing: false,
+    enableUserData: false,
+  })
+  return validateItems(data.Items ?? [], 'getSeasons')
 }
 
 export async function getEpisodes(
   seriesId: string,
   seasonId: string,
-  options?: PaginationOptions,
-  apiOptions?: ApiOptions,
 ): Promise<Array<BaseItemDto>> {
   requireParam(seriesId, 'Series ID')
   requireParam(seasonId, 'Season ID')
   requireValidId(seriesId, 'Series ID')
   requireValidId(seasonId, 'Season ID')
 
-  return withApi(async (apis) => {
-    const { data } = await apis.showApi.getEpisodes(
-      {
-        seriesId,
-        seasonId,
-        isMissing: false,
-        enableUserData: false,
-        limit: options?.limit,
-        startIndex: options?.startIndex,
-      },
-      getRequestConfig(apiOptions),
-    )
-    return validateItems(data.Items ?? [], 'getEpisodes')
-  }, apiOptions)
+  const data = await getItemPage(`Shows/${encodeUrlParam(seriesId)}/Episodes`, {
+    seasonId,
+    isMissing: false,
+    enableUserData: false,
+  })
+  return validateItems(data.Items ?? [], 'getEpisodes')
 }
 
 export async function getAlbums(
@@ -222,19 +249,18 @@ export async function getAlbums(
   requireParam(artistId, 'Artist ID')
   requireValidId(artistId, 'Artist ID')
 
-  return withApi(async (apis) => {
-    const { data } = await apis.libraryApi.getItems(
-      {
-        artistIds: [artistId],
-        sortBy: ['ProductionYear', 'SortName'],
-        sortOrder: [...SORT_ASCENDING],
-        includeItemTypes: ['MusicAlbum'],
-        recursive: true,
-      },
-      getRequestConfig(options),
-    )
-    return validateItems(data.Items ?? [], 'getAlbums')
-  }, options)
+  const data = await getItemPage(
+    'Items',
+    {
+      artistIds: [artistId],
+      sortBy: ['ProductionYear', 'SortName'],
+      sortOrder: SORT_ASCENDING,
+      includeItemTypes: ['MusicAlbum'],
+      recursive: true,
+    },
+    options,
+  )
+  return validateItems(data.Items ?? [], 'getAlbums')
 }
 
 export async function getTracks(
@@ -245,18 +271,17 @@ export async function getTracks(
   requireParam(albumId, 'Album ID')
   requireValidId(albumId, 'Album ID')
 
-  return withApi(async (apis) => {
-    const { data } = await apis.libraryApi.getItems(
-      {
-        parentId: albumId,
-        sortBy: ['ParentIndexNumber', 'IndexNumber'],
-        sortOrder: [...SORT_ASCENDING],
-        enableUserData: false,
-        limit: options?.limit,
-        startIndex: options?.startIndex,
-      },
-      getRequestConfig(apiOptions),
-    )
-    return validateItems(data.Items ?? [], 'getTracks')
-  }, apiOptions)
+  const data = await getItemPage(
+    'Items',
+    {
+      parentId: albumId,
+      sortBy: ['ParentIndexNumber', 'IndexNumber'],
+      sortOrder: SORT_ASCENDING,
+      enableUserData: false,
+      limit: options?.limit,
+      startIndex: options?.startIndex,
+    },
+    apiOptions,
+  )
+  return validateItems(data.Items ?? [], 'getTracks')
 }

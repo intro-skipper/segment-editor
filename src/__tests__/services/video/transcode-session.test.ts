@@ -27,13 +27,9 @@ describe('transcode-session active encoding cleanup', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(getDeviceId).mockReturnValue('device-1')
-    vi.mocked(withApi).mockImplementation(async (callback) => {
-      // SAFETY: withApi hands its callback the full Jellyfin API set, but
-      // this path reaches only the raw client fields stubbed below.
-      return callback({
-        api: { basePath: 'https://jellyfin.example', accessToken: 'token' },
-      } as never)
-    })
+    vi.mocked(withApi).mockImplementation((callback) =>
+      callback({ baseUrl: 'https://jellyfin.example', accessToken: 'token' }),
+    )
   })
 
   it('stops active encoding with a DELETE to Videos/ActiveEncodings', async () => {

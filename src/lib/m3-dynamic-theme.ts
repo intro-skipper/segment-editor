@@ -1,8 +1,7 @@
 /**
  * Material 3 dynamic color scheme derived from item artwork.
  * Maps M3 dynamic color roles onto the app's shadcn theme tokens so any
- * component consuming the standard tokens picks up the dynamic scheme when
- * rendered inside a DynamicThemeScope.
+ * component consuming the standard tokens picks up the dynamic scheme.
  * The only module that imports material-color-utilities; use-artwork-color
  * loads it lazily so the library stays out of the initial chunk.
  */
@@ -10,10 +9,10 @@
 import {
   Hct,
   MaterialDynamicColors,
-  QuantizerCelebi,
   SchemeContent,
   Score,
   argbFromHex,
+  argbFromRgb,
   hexFromArgb,
 } from '@material/material-color-utilities'
 import type { DynamicColor } from '@material/material-color-utilities'
@@ -27,30 +26,36 @@ export type DynamicThemeVars = Record<string, string>
  */
 const SchemeVariant = SchemeContent
 
-const MAX_QUANTIZE_COLORS = 128
-
 /**
- * Quantizes sampled artwork pixels with QuantizerCelebi + Score (the Material
- * You source-color pipeline) to a single seed color, or null when every pixel
- * is translucent.
+ * The Material You source color of sampled artwork pixels, or null when every
+ * pixel is translucent. Groups them by the top four bits of each channel and
+ * scores each group's mean. Score weighs colors by how common their hue is, so
+ * the library's own quantizer, which blocks a phone for over 200 ms, would only
+ * refine the group borders.
  */
-export function quantizeSeed(imageData: ImageData): string | null {
-  const { data } = imageData
-  const pixels: Array<number> = []
+export function quantizeSeed({ data }: ImageData): string | null {
+  const groups = new Map<number, [r: number, g: number, b: number, n: number]>()
   for (let i = 0; i < data.length; i += 4) {
-    const alpha = data[i + 3]
-    if (alpha < 255) continue
-    pixels.push(
-      ((alpha << 24) | (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]) >>>
-        0,
+    if (data[i + 3] < 255) continue
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+    const [red, green, blue, count] = groups.get(key) ?? [0, 0, 0, 0]
+    groups.set(key, [red + r, green + g, blue + b, count + 1])
+  }
+  if (groups.size === 0) return null
+
+  const populations = new Map<number, number>()
+  for (const [red, green, blue, count] of groups.values()) {
+    populations.set(
+      argbFromRgb(
+        Math.round(red / count),
+        Math.round(green / count),
+        Math.round(blue / count),
+      ),
+      count,
     )
   }
-  if (pixels.length === 0) return null
-
-  const ranked = Score.score(
-    QuantizerCelebi.quantize(pixels, MAX_QUANTIZE_COLORS),
-  )
-  return hexFromArgb(ranked[0])
+  return hexFromArgb(Score.score(populations)[0])
 }
 
 const schemeCache = new Map<string, DynamicThemeVars>()

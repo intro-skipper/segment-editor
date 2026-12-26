@@ -10,14 +10,13 @@ import {
   useEpisodes,
 } from '@/services/items/queries'
 import { useQueryIdentity } from '@/hooks/queries/query-identity'
-import { NO_SEGMENTS, useSegments } from '@/services/segments/queries'
-import { useInView } from '@/hooks/use-in-view'
 import { ItemImage } from '@/components/media/ItemImage'
-import { SegmentTimeline } from '@/components/segment/SegmentTimeline'
+import { EpisodeSegmentTimeline } from '@/components/segment/EpisodeSegmentTimeline'
 import { Button } from '@/components/ui/button'
 import { InteractiveCard } from '@/components/ui/interactive-card'
 import { EpisodeListSkeleton } from '@/components/views/EpisodeListSkeleton'
 import { EmptyState } from '@/components/ui/empty-state'
+import { handleTablistKeyDown } from '@/lib/tablist-keyboard'
 import { cn } from '@/lib/utils'
 import { resolveSelectedSeasonId } from '@/lib/series-utils'
 import { ticksToSeconds } from '@/lib/time-utils'
@@ -43,15 +42,20 @@ const SeasonTabs = function SeasonTabsComponent({
   onSeasonSelect,
   onSeasonIntent,
 }: SeasonTabsProps) {
+  const { t } = useTranslation()
+
   return (
     <div
-      className="flex gap-2 md:gap-3 overflow-x-auto pbe-2 md:pbe-3 no-scrollbar relative z-10"
+      className="flex gap-2 md:gap-3 scroll-fade-end overflow-x-auto pbe-2 md:pbe-3 no-scrollbar relative z-10"
       role="tablist"
-      aria-label="Seasons"
+      onKeyDown={handleTablistKeyDown}
+      aria-label={t('series.seasons')}
     >
       {seasons.map((season, index) => {
         const isSelected = season.Id === selectedSeasonId
-        const label = season.Name ?? `Season ${season.IndexNumber ?? index + 1}`
+        const label =
+          season.Name ??
+          t('series.season', { number: season.IndexNumber ?? index + 1 })
 
         return (
           <Button
@@ -61,7 +65,9 @@ const SeasonTabs = function SeasonTabsComponent({
             variant={isSelected ? 'default' : 'secondary'}
             role="tab"
             aria-selected={isSelected}
-            aria-controls={`season-panel-${season.Id}`}
+            id={`season-${season.Id}`}
+            aria-controls="season-panel"
+            tabIndex={isSelected ? 0 : -1}
             onClick={() => season.Id && onSeasonSelect(season.Id)}
             onPointerEnter={() => season.Id && onSeasonIntent(season.Id)}
             onFocus={() => season.Id && onSeasonIntent(season.Id)}
@@ -70,46 +76,6 @@ const SeasonTabs = function SeasonTabsComponent({
           </Button>
         )
       })}
-    </div>
-  )
-}
-
-interface EpisodeSegmentTimelineProps {
-  episodeId: string
-  runtimeSeconds: number
-}
-
-/**
- * Prefetch margin for per-episode segment queries. Rows within this distance
- * of the viewport start fetching, so bars are ready as the user scrolls
- * while off-screen rows of large seasons don't fire requests on mount.
- */
-const SEGMENT_PREFETCH_ROOT_MARGIN = '600px 0px'
-
-function EpisodeSegmentTimeline({
-  episodeId,
-  runtimeSeconds,
-}: EpisodeSegmentTimelineProps) {
-  const { ref, inView } = useInView<HTMLDivElement>({
-    rootMargin: SEGMENT_PREFETCH_ROOT_MARGIN,
-  })
-  const { data, isPending, isError } = useSegments(episodeId, {
-    enabled: inView,
-  })
-
-  // Keep the observer target mounted for cached errors so entering the
-  // viewport can re-enable the query and retry it.
-  if (!episodeId) return null
-
-  return (
-    <div ref={ref} className="mbs-2 md:mbs-2.5">
-      {!isError && (
-        <SegmentTimeline
-          segments={data?.segments ?? NO_SEGMENTS}
-          runtimeSeconds={runtimeSeconds}
-          isLoading={isPending}
-        />
-      )}
     </div>
   )
 }
@@ -132,9 +98,10 @@ const EpisodeCard = function EpisodeCardComponent({
     ? Math.round(episode.RunTimeTicks / 600_000_000)
     : null
   const episodeName = episode.Name || episodeLabel
-  const ariaLabel = runtime
-    ? `${episodeLabel}: ${episodeName}, ${runtime} minutes`
-    : `${episodeLabel}: ${episodeName}`
+  const runtimeLabel = runtime && t('series.minutes', { count: runtime })
+  const ariaLabel = [`${episodeLabel}: ${episodeName}`, runtimeLabel]
+    .filter(Boolean)
+    .join(', ')
   const selectEpisode = () => {
     onEpisodeClick(episodeId)
   }
@@ -165,9 +132,10 @@ const EpisodeCard = function EpisodeCardComponent({
         </p>
         <p className="text-fluid-body truncate mbs-0.5 md:mbs-1 text-muted-foreground tabular-nums">
           {episode.Name ? episodeLabel : t('series.episode')}
-          {runtime && ` · ${runtime} min`}
+          {runtimeLabel && ` · ${runtimeLabel}`}
         </p>
         <EpisodeSegmentTimeline
+          className="mbs-2 md:mbs-2.5"
           episodeId={episodeId}
           runtimeSeconds={ticksToSeconds(episode.RunTimeTicks)}
         />
@@ -235,11 +203,7 @@ function SeasonEpisodes({ seriesId, season }: SeasonEpisodesProps) {
   }
 
   return (
-    <div
-      className="flex flex-col gap-2 md:gap-3"
-      role="tabpanel"
-      id={`season-panel-${season.Id}`}
-    >
+    <div className="flex flex-col gap-2 md:gap-3">
       {episodes.map((episode) => (
         <div
           key={episode.Id}
@@ -301,7 +265,12 @@ export function SeriesView({
         onSeasonIntent={prefetchSeason}
       />
 
-      <div className="mbs-2 md:mbs-4">
+      <div
+        className="mbs-2 md:mbs-4"
+        role="tabpanel"
+        id="season-panel"
+        aria-labelledby={`season-${resolvedSelectedSeasonId}`}
+      >
         {selectedSeason && series.Id && (
           <SeasonEpisodes
             key={selectedSeason.Id}

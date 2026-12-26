@@ -115,7 +115,7 @@ export class FakeHls implements HlsPlayer<HTMLVideoElement> {
   swapAudioCodecCalls = 0
   startLoadCalls = 0
 
-  constructor(readonly config: { startPosition: number }) {
+  constructor() {
     FakeHls.instances.push(this)
   }
   attachMedia(media: HTMLVideoElement) {

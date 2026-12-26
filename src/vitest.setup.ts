@@ -156,3 +156,8 @@ Object.defineProperty(globalThis, 'crypto', {
   },
   writable: true,
 })
+
+// jsdom does no layout, so it leaves scrollIntoView out.
+if (typeof Element !== 'undefined') {
+  Element.prototype.scrollIntoView = vi.fn()
+}

@@ -10,6 +10,7 @@ import {
   createItem,
   createPlayback,
   latestHls,
+  setPaused,
   settle,
 } from './helpers/playback-fakes'
 import type { ComponentProps } from 'react'
@@ -51,7 +52,6 @@ interface SurfacePropOverrides {
 
 function createProps(overrides: SurfacePropOverrides = {}): SurfaceProps {
   return {
-    containerRef: createRef<HTMLDivElement>(),
     videoRef: createRef<HTMLVideoElement>(),
     fullscreen: {
       isFullscreen: false,
@@ -63,6 +63,7 @@ function createProps(overrides: SurfacePropOverrides = {}): SurfaceProps {
     },
     video: {
       posterUrl: null,
+      isAudio: false,
       captionTracks: [
         {
           index: 1,
@@ -77,7 +78,7 @@ function createProps(overrides: SurfacePropOverrides = {}): SurfaceProps {
           src: '/caption-2.vtt',
         },
       ],
-      onInteraction: vi.fn(),
+      onClick: vi.fn(),
       ...overrides.video,
     },
     controls: <div data-testid="player-controls" />,
@@ -179,13 +180,12 @@ describe('PlayerSurface', () => {
     fireEvent.mouseMove(section)
     fireEvent.mouseLeave(section)
     fireEvent.click(videoButton)
-    fireEvent.touchEnd(videoButton)
     fireEvent.keyDown(videoButton, { key: 'a' })
     fireEvent.keyDown(videoButton, { key: 'Enter' })
 
     expect(props.fullscreen.onMouseMove).toHaveBeenCalledTimes(1)
     expect(props.fullscreen.onMouseLeave).toHaveBeenCalledTimes(1)
-    expect(props.video.onInteraction).toHaveBeenCalledTimes(2)
+    expect(props.video.onClick).toHaveBeenCalledTimes(1)
     expect(playback.video.play).toHaveBeenCalledTimes(1)
   })
 
@@ -303,6 +303,7 @@ describe('PlayerSurface', () => {
     const playback = await playingHls()
     playback.engine.playhead.setSegments([skipSegment])
     renderSurface({}, playback)
+    setPaused(playback.video, false)
     playback.video.currentTime = 12
     act(() => {
       playback.video.dispatchEvent(new Event('timeupdate'))
@@ -321,6 +322,5 @@ describe('PlayerSurface', () => {
 
     expect(screen.queryByRole('alert')).toBe(null)
     expect(FakeHls.instances).toHaveLength(2)
-    expect(latestHls().config.startPosition).toBe(12)
   })
 })

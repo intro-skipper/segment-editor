@@ -23,7 +23,8 @@ import {
 import { elementAt, lookup } from '@/lib/utils'
 import type { RangeRules, SegmentRange } from '@/lib/segment-range'
 import { placeRange } from '@/lib/segment-range'
-import { showError, showSuccess } from '@/lib/notifications'
+import { showError, showNotification } from '@/lib/notifications'
+import { useApiStore } from '@/stores/api-store'
 import { AppError, ErrorCodes, REQUEST_FAILED } from '@/lib/unified-error'
 import { handleQueryError } from '@/hooks/queries/query-error-handling'
 
@@ -53,18 +54,28 @@ export type SegmentPatch = Partial<
 interface Draft {
   itemId: string
   segments: Array<Segment> | null
-  activeIndex: number
+  /** Null until a segment is chosen; until then the first of `preferredType` is active. */
+  activeIndex: number | null
+  /** The type worked on last, which the next item starts with. */
+  preferredType: Segment['type']
   /**
    * The snapshot the draft started from; saving writes from it, so a change
    * made elsewhere meanwhile is a conflict, not silently overwritten.
    * 'reread' after a failed save: the server may hold part of that save.
    */
   base: SegmentSnapshot | 'reread'
+  /** The segment being typed in or nudged; its edits undo as one step. */
+  inProgressId: string | null
+  /** The draft before the last step; null at the first. */
+  undoTo: Draft | null
+  /** The draft the last undo left; null once another edit follows it. */
+  redoTo: Draft | null
 }
 
 interface Edit {
   segments: Array<Segment>
   activeIndex: number
+  inProgressId?: string | null
 }
 
 interface SaveInput {
@@ -75,12 +86,33 @@ interface SaveInput {
   segments: Array<Segment>
 }
 
-const emptyDraft = (itemId: string): Draft => ({
+const emptyDraft = (
+  itemId: string,
+  preferredType: Segment['type'] = undefined,
+): Draft => ({
   itemId,
   segments: null,
-  activeIndex: 0,
+  activeIndex: null,
+  preferredType,
   base: UNREAD_SNAPSHOT,
+  inProgressId: null,
+  undoTo: null,
+  redoTo: null,
 })
+
+/** Without edits, and none undone or discarded either. */
+const isUntouched = ({ segments, undoTo, redoTo }: Draft): boolean =>
+  !segments && !undoTo && !redoTo
+
+const activeIndexOf = (
+  { activeIndex, preferredType }: Draft,
+  segments: ReadonlyArray<Segment>,
+): number =>
+  activeIndex ??
+  Math.max(
+    0,
+    segments.findIndex(({ type }) => type === preferredType),
+  )
 
 /** Insertion point after every segment that starts earlier, or ends no later at the same start. */
 function findInsertionIndex(
@@ -138,9 +170,8 @@ const INPUT_PRECISION_SECONDS = 0.0005
 
 /**
  * `next` with the boundaries that moved away from `from` placed under the
- * rules. A boundary the edit left alone keeps its exact old value, so saving
- * the edit dialog unchanged or changing only the type keeps what the server
- * holds.
+ * rules. A boundary the edit left alone keeps its exact old value, so changing
+ * only the type or the other boundary keeps what the server holds.
  */
 function placeMoved(
   from: SegmentRange,
@@ -205,7 +236,7 @@ export function useSegmentEditSession(
   )
 
   const [draft, setDraft] = React.useState(() => emptyDraft(itemId))
-  if (draft.itemId !== itemId) setDraft(emptyDraft(itemId))
+  if (draft.itemId !== itemId) setDraft(emptyDraft(itemId, draft.preferredType))
 
   const { t } = useTranslation()
   // Set at once, while `isSaving` follows with the next render.
@@ -235,15 +266,30 @@ export function useSegmentEditSession(
         segmentsKeys.list(savedAs, id),
         saved,
       )
-      showSuccess(t('editor.saved'))
+      showNotification({
+        type: 'positive',
+        message: t('editor.saved'),
+        // Gone before the next episode's rows are worked on, which it covers on phones.
+        duration: 2000,
+      })
     },
     onError: (cause) => {
       const error = AppError.from(cause)
       if (error.code === ErrorCodes.CANCELLED) return
       handleQueryError(error, { operation: 'Save segments' })
-      const key = error.recoverable
-        ? 'editor.saveRetry'
-        : lookup(SAVE_ERROR_KEYS, error.code)
+      if (error.recoverable) {
+        const { status } = error
+        showError(
+          t('editor.saveFailed'),
+          status === undefined
+            ? t('connection.unreachableDescription', {
+                address: useApiStore.getState().serverAddress,
+              })
+            : t('editor.saveServerError', { status }),
+        )
+        return
+      }
+      const key = lookup(SAVE_ERROR_KEYS, error.code)
       // Without a key, the message is the server's own explanation, if it gave one.
       const explanation =
         error.message === REQUEST_FAILED ? undefined : error.message
@@ -259,25 +305,73 @@ export function useSegmentEditSession(
   const isSaving = saveMutation.isPending
 
   const segments = draft.segments ?? serverSegments
+  const currentActiveIndex = activeIndexOf(draft, segments)
   const canSave = snapshot?.version.kind !== 'unsupported'
   // A draft stays unsaved until its save settles, even if it meanwhile
   // matches the server set: the save in flight may still write older edits.
-  const isDirty =
-    draft.segments !== null &&
-    (isSaving || !isSameSegmentSet(draft.segments, serverSegments))
+  const isDirty = isSaving
+    ? !isUntouched(draft)
+    : draft.segments !== null &&
+      !isSameSegmentSet(draft.segments, serverSegments)
 
-  const edit = (apply: (current: Edit) => Edit | null): void => {
+  /** `from` as a step to come back to, which a save in between must not change. */
+  const toStep = (from: Draft): Draft =>
+    from.segments === null && snapshot
+      ? { ...from, segments: serverSegments }
+      : from
+
+  /** `to`, saving from what `from` started from, or following the server again. */
+  const stepTo = (from: Draft, to: Draft): Draft => {
+    if (to.segments === null) return to
+    const base =
+      from.segments === null ? (snapshot ?? UNREAD_SNAPSHOT) : from.base
+    const isAtStart =
+      base !== 'reread' && isSameSegmentSet(to.segments, base.segments)
+    return { ...to, base, segments: isAtStart ? null : to.segments }
+  }
+
+  /** `apply` also gets the segments from before the step in progress. */
+  const edit = (
+    apply: (current: Edit, beforeStep: ReadonlyArray<Segment>) => Edit | null,
+  ): void => {
     setDraft((previous) => {
-      const next = apply({
-        segments: previous.segments ?? serverSegments,
-        activeIndex: previous.activeIndex,
-      })
+      const beforeStep = previous.undoTo?.segments ?? serverSegments
+      const current = previous.segments ?? serverSegments
+      const next = apply(
+        {
+          segments: current,
+          activeIndex: activeIndexOf(previous, current),
+          inProgressId: previous.inProgressId,
+        },
+        beforeStep,
+      )
       if (next === null) return previous
       const base =
         previous.segments === null
           ? (snapshot ?? UNREAD_SNAPSHOT)
           : previous.base
-      return { ...previous, ...next, base }
+      const { segments: edited, activeIndex, inProgressId = null } = next
+      // A step runs from the first edit in progress to the one that ends it.
+      const continuesStep =
+        previous.inProgressId !== null &&
+        edited[activeIndex]?.id === previous.inProgressId
+      const isStepEmpty =
+        continuesStep &&
+        inProgressId === null &&
+        isSameSegmentSet(edited, beforeStep)
+      if (isStepEmpty && previous.undoTo) {
+        return stepTo(previous, previous.undoTo)
+      }
+      return {
+        itemId: previous.itemId,
+        segments: edited,
+        activeIndex,
+        preferredType: edited[activeIndex]?.type ?? previous.preferredType,
+        base,
+        inProgressId,
+        undoTo: continuesStep ? previous.undoTo : toStep(previous),
+        redoTo: null,
+      }
     })
   }
 
@@ -289,18 +383,47 @@ export function useSegmentEditSession(
     edit(({ segments: current }) => insertSorted(current, segment))
   }
 
-  const update = (target: SegmentTarget, patch: SegmentPatch): void => {
-    edit(({ segments: current, activeIndex }) => {
+  /**
+   * `patch` is the changed fields, or derives them from the segment. An edit
+   * `inProgress`, one that typing or a held arrow key will follow up, keeps the
+   * segment's place in the list, so its focused control does not move.
+   */
+  const update = (
+    target: SegmentTarget,
+    patch: SegmentPatch | ((segment: Segment) => SegmentPatch),
+    { inProgress = false }: { inProgress?: boolean } = {},
+  ): void => {
+    edit(({ segments: current, activeIndex, inProgressId }, beforeStep) => {
       const index = resolveIndex(current, activeIndex, target)
       const segment = elementAt(current, index)
       if (segment === undefined) return null
-      const patched = { ...segment, ...patch }
+      // Typing passes through times that move the other boundary for a moment.
+      const from =
+        (inProgressId === segment.id &&
+          beforeStep.find(({ id }) => id === segment.id)) ||
+        segment
+      const patched = {
+        ...segment,
+        ...(typeof patch === 'function' ? patch(segment) : patch),
+      }
       const updated = withRange(
         patched,
-        placeMoved(rangeOf(segment), rangeOf(patched), rules),
+        placeMoved(rangeOf(from), rangeOf(patched), rules),
       )
-      if (isSameSegmentSet([segment], [updated])) return null
-      return insertSorted(current.toSpliced(index, 1), updated)
+      const isUnchanged = isSameSegment(segment, updated)
+      if (inProgress) {
+        return isUnchanged
+          ? null
+          : {
+              segments: current.with(index, updated),
+              activeIndex: index,
+              inProgressId: segment.id,
+            }
+      }
+      const placed = insertSorted(current.toSpliced(index, 1), updated)
+      const changesNothing =
+        isUnchanged && placed.activeIndex === index && !inProgressId
+      return changesNothing ? null : placed
     })
   }
 
@@ -337,23 +460,30 @@ export function useSegmentEditSession(
     )
   }
 
+  const activate = (previous: Draft, activeIndex: number): Draft => ({
+    ...previous,
+    activeIndex,
+    preferredType: (previous.segments ?? serverSegments)[activeIndex]?.type,
+  })
+
   // Rows call this on every pointerdown and focus inside them; returning the
   // same state for an unchanged index lets React skip the re-render.
   const select = (index: number): void => {
     setDraft((previous) =>
-      previous.activeIndex === index
-        ? previous
-        : { ...previous, activeIndex: index },
+      previous.activeIndex === index ? previous : activate(previous, index),
     )
   }
 
   /** Moves the active segment by `delta`, wrapping at either end. */
   const step = (delta: 1 | -1): void => {
     setDraft((previous) => {
-      const count = (previous.segments ?? serverSegments).length
-      const activeIndex =
-        count === 0 ? 0 : (previous.activeIndex + delta + count) % count
-      return { ...previous, activeIndex }
+      const current = previous.segments ?? serverSegments
+      const count = current.length
+      if (count === 0) return previous
+      return activate(
+        previous,
+        (activeIndexOf(previous, current) + delta + count) % count,
+      )
     })
   }
 
@@ -370,13 +500,22 @@ export function useSegmentEditSession(
         base: draft.base,
         segments: saving,
       })
-    } catch {
+    } catch (error) {
       // onError reported it; the draft stays for another try. A draft that
       // started before the server set loaded keeps only adding segments.
+      if (draft.base === UNREAD_SNAPSHOT) return
+      // Unless the server refused the write, it may hold edits undone since.
+      const { status = 0 } = AppError.from(error)
+      const isRefused = status >= 400 && status < 500
+      const before = isRefused ? null : serverSegments
       setDraft((previous) =>
-        previous.itemId !== itemId || previous.base === UNREAD_SNAPSHOT
+        previous.itemId !== itemId || isUntouched(previous)
           ? previous
-          : { ...previous, base: 'reread' },
+          : {
+              ...previous,
+              segments: previous.segments ?? before,
+              base: 'reread',
+            },
       )
       return
     }
@@ -384,23 +523,49 @@ export function useSegmentEditSession(
     // flight stay unsaved, now on top of what it wrote.
     setDraft((previous) => {
       if (previous.itemId !== itemId) return previous
-      return previous.segments === saving
+      // The item was left and opened again since, so nothing was undone in it.
+      if (isUntouched(previous)) return previous
+      return previous.segments && isSameSegmentSet(previous.segments, saving)
         ? { ...previous, segments: null }
-        : { ...previous, base: saved }
+        : {
+            ...previous,
+            // Without edits, they were all undone since, and the save was not.
+            segments: previous.segments ?? serverSegments,
+            base: saved,
+          }
     })
   }
 
   const discard = (): void => {
-    setDraft(emptyDraft(itemId))
+    setDraft((previous) => ({
+      ...emptyDraft(itemId, previous.preferredType),
+      undoTo: previous,
+    }))
+  }
+
+  /** Takes back the last edit, removal, import or discard, also after a save. */
+  const undo = (): void => {
+    setDraft((previous) =>
+      previous.undoTo === null
+        ? previous
+        : { ...stepTo(previous, previous.undoTo), redoTo: toStep(previous) },
+    )
+  }
+
+  const redo = (): void => {
+    setDraft((previous) =>
+      previous.redoTo === null ? previous : stepTo(previous, previous.redoTo),
+    )
   }
 
   return {
     segments,
-    activeIndex: draft.activeIndex,
+    activeIndex: currentActiveIndex,
     isLoading: query.isLoading,
     canSave,
     isDirty,
     isSaving,
+    canUndo: draft.undoTo !== null,
     create,
     update,
     remove,
@@ -409,5 +574,7 @@ export function useSegmentEditSession(
     step,
     save,
     discard,
+    undo,
+    redo,
   }
 }

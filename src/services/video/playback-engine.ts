@@ -86,7 +86,7 @@ export interface PlaybackSnapshot {
 
 /** Callbacks the host keeps current; the engine reads them when it needs them. */
 export interface PlaybackHost {
-  /** Direct play gave way to HLS within one load: the fallback or a transcoded audio track. */
+  /** Direct play gave way to HLS within one load, which can play now: the fallback or a transcoded audio track. */
   onSwitchedToTranscode?: () => void
   t: (key: ParseKeys) => string
 }
@@ -258,15 +258,14 @@ export class PlaybackEngine<
   /**
    * Plays `item`, or stops playing when null; while disconnected it only
    * records it. The same (item, media source) only swaps in the newer item
-   * object; a new media source of the same item carries the position,
-   * speed and subtitle offset over, and another item starts from the
-   * beginning at the default speed and no offset.
+   * object; a new media source of the same item carries the position and
+   * subtitle offset over, and another item starts from the beginning without
+   * an offset. The speed stays.
    */
   load(item: BaseItemDto | null): void {
     if (item?.Id !== this.wanted?.Id) {
       this.carry.current = null
       this.playhead.reset()
-      this.setSpeedIndex(DEFAULT_PLAYBACK_SPEED_INDEX)
       this.subtitles.setOffset(0)
     }
     this.wanted = item
@@ -328,27 +327,17 @@ export class PlaybackEngine<
     this.setSpeedIndex(this.snapshot.speedIndex + direction)
   }
 
-  /** Clears the error and tries again: the config if it never resolved, else the source. */
+  /**
+   * Starts the load over at the current position: the source that failed may be
+   * the HLS fallback, while direct play works again by now.
+   */
   retry = (): void => {
     const load = this.current
     if (!load) return
 
-    if (!load.started) {
-      this.begin(load.item, load.itemId, load.mediaSourceId)
-      return
-    }
-
-    this.setStatus({ kind: 'ready' })
-    load.networkRetries = 0
-    this.captureCarry()
-    if (this.snapshot.strategy === 'hls') {
-      // Rebuild hls.js from scratch: after a fatal error the instance (and
-      // its MediaSource) may be beyond repair. Resume from the position.
-      this.releaseSource()
-      void this.startHls(load, this.carry.current?.time || -1)
-    } else {
-      this.media.current?.load()
-    }
+    if (load.started) this.captureCarry()
+    this.unload()
+    this.begin(load.item, load.itemId, load.mediaSourceId, true)
   }
 
   /**
@@ -445,8 +434,8 @@ export class PlaybackEngine<
 
   /**
    * Unloads after React let go of the element, so the position comes from
-   * the playhead and the play state from the snapshot. JASSUB, the speed and
-   * the subtitle offset last only as long as the element.
+   * the playhead and the play state from the snapshot. JASSUB and the
+   * subtitle offset last only as long as the element.
    */
   private detach() {
     this.connected = false
@@ -458,11 +447,15 @@ export class PlaybackEngine<
     }
     this.unload()
     this.subtitles.stop()
-    this.setSpeedIndex(DEFAULT_PLAYBACK_SPEED_INDEX)
     this.subtitles.setOffset(0)
   }
 
-  private begin(item: BaseItemDto, itemId: string, mediaSourceId: string) {
+  private begin(
+    item: BaseItemDto,
+    itemId: string,
+    mediaSourceId: string,
+    keepsTracks = false,
+  ) {
     const load: Load = {
       item,
       itemId,
@@ -472,7 +465,7 @@ export class PlaybackEngine<
       started: false,
     }
     this.current = load
-    this.tracks.load(load)
+    this.tracks.load(load, keepsTracks)
     this.update({ itemId, status: { kind: 'resolving' } })
     void this.resolve(load)
   }
@@ -528,7 +521,6 @@ export class PlaybackEngine<
       strategy,
     })
     this.update({ strategy, videoUrl: url, status: { kind: 'ready' } })
-    if (switchedToTranscode) this.host.onSwitchedToTranscode?.()
     this.tracks.sourceApplied(strategy)
     void this.reporter.start(
       this.carry.current ? secondsToTicks(this.carry.current.time) : undefined,
@@ -537,6 +529,13 @@ export class PlaybackEngine<
     const media = this.media.current
     if (!media) return
     const { signal } = load.controller
+    if (switchedToTranscode) {
+      media.addEventListener(
+        'canplay',
+        () => this.host.onSwitchedToTranscode?.(),
+        { once: true, signal },
+      )
+    }
     if (strategy === 'direct') {
       media.addEventListener('error', this.handleDirectError, { signal })
       media.src = url
@@ -551,11 +550,11 @@ export class PlaybackEngine<
         },
       }
     } else {
-      void this.startHls(load, -1)
+      void this.startHls(load)
     }
   }
 
-  private async startHls(load: Load, startPosition: number): Promise<void> {
+  private async startHls(load: Load): Promise<void> {
     let HlsClass: HlsPlayerClass<H>
     try {
       HlsClass = await this.loadHls()
@@ -578,7 +577,6 @@ export class PlaybackEngine<
       HlsClass,
       media,
       this.snapshot.videoUrl,
-      startPosition,
       this.handleHlsHealth,
     )
     this.hlsRef.current = this.source.hls
@@ -600,7 +598,10 @@ export class PlaybackEngine<
     } else {
       this.setStatus({
         kind: 'failed',
-        error: this.error('unknown_error', 'player.error.unknown'),
+        error:
+          health.error === 'network_error'
+            ? this.error('network_error', 'player.error.network')
+            : this.error('unknown_error', 'player.error.unknown'),
       })
     }
   }

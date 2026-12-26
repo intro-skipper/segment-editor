@@ -55,9 +55,9 @@ export default function SettingsDialog({
     >
       <DialogContent className="sm:max-w-md gap-0 p-0 overflow-clip">
         <DialogCloseButton />
-        <SettingsHeader title={`${t('app.title')} Settings`} />
+        <SettingsHeader title={t('settings.title')} />
 
-        <div className="max-h-(--spacing-popup-max-height) overflow-y-auto px-3 pbe-3">
+        <div className="max-h-(--spacing-dialog-body-max-height) scroll-shade overflow-y-auto px-3 pbe-3">
           {!pluginMode && <ServerConnectionSection />}
           <AppearanceSection />
           <LanguageSection />
@@ -85,6 +85,8 @@ export default function SettingsDialog({
 }
 
 function SettingsHeader({ title }: { title: string }) {
+  const { t } = useTranslation()
+
   return (
     <div className="flex items-center gap-3 px-5 pbs-5 pbe-3 pe-14">
       <IconDisc tone="primary">
@@ -93,7 +95,7 @@ function SettingsHeader({ title }: { title: string }) {
       <div className="min-w-0">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription id="settings-description" className="sr-only">
-          Configure your preferences
+          {t('settings.description')}
         </DialogDescription>
       </div>
     </div>

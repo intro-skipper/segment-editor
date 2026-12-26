@@ -18,7 +18,8 @@ import type { BaseItemDto } from '@/types/jellyfin'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { useItems } from '@/services/items/queries'
+import { useCollections, useItems } from '@/services/items/queries'
+import { useSessionStore } from '@/stores/session-store'
 import { useVirtualWindow } from '@/hooks/use-virtual-window'
 import { cn } from '@/lib/utils'
 import { navigateToMediaItem, preloadMediaRoute } from '@/lib/navigation-utils'
@@ -40,6 +41,8 @@ const EXCLUDED_ITEM_TYPE_LOOKUP = new Set(EXCLUDED_ITEM_TYPES)
 
 interface CommandPaletteProps {
   open: boolean
+  /** What was typed before this showed. */
+  typedAhead: string
   onOpenChange: (open: boolean) => void
   onOpenChangeComplete: (open: boolean) => void
 }
@@ -48,7 +51,6 @@ interface CommandPaletteState {
   search: string
   debouncedSearch: string
   selectedIndex: number
-  includeEpisodes: boolean
 }
 
 type CommandPaletteAction =
@@ -56,13 +58,11 @@ type CommandPaletteAction =
   | { type: 'searchCleared' }
   | { type: 'debouncedSearchChanged'; value: string }
   | { type: 'selectedIndexChanged'; value: number }
-  | { type: 'episodeInclusionToggled' }
 
 const COMMAND_PALETTE_INITIAL_STATE: CommandPaletteState = {
   search: '',
   debouncedSearch: '',
   selectedIndex: 0,
-  includeEpisodes: false,
 }
 
 function commandPaletteReducer(
@@ -78,12 +78,6 @@ function commandPaletteReducer(
       return { ...state, debouncedSearch: action.value }
     case 'selectedIndexChanged':
       return { ...state, selectedIndex: action.value }
-    case 'episodeInclusionToggled':
-      return {
-        ...state,
-        includeEpisodes: !state.includeEpisodes,
-        selectedIndex: 0,
-      }
   }
 }
 
@@ -99,11 +93,32 @@ const ITEM_ICONS: Partial<Record<BaseItemKind, typeof Film>> = {
   [BaseItemKind.Audio]: Mic2,
 }
 
+/** What tells results of the same name apart. */
+function getResultContext(item: BaseItemDto): string {
+  const {
+    ParentIndexNumber: season,
+    IndexNumber: episode,
+    ProductionYear: year,
+  } = item
+  const parts = [
+    item.SeriesName,
+    item.Type === BaseItemKind.Episode &&
+      season != null &&
+      episode != null &&
+      `S${season}E${episode}`,
+    item.AlbumArtist,
+    item.Type === BaseItemKind.Audio && item.Album,
+    year,
+  ]
+  return parts.filter(Boolean).join(' · ')
+}
+
 function SearchResultItem({
   item,
   optionId,
   isSelected,
   itemIndex,
+  resultCount,
   onSelect,
   onIntent,
 }: {
@@ -111,10 +126,12 @@ function SearchResultItem({
   optionId: string
   isSelected: boolean
   itemIndex: number
+  resultCount: number
   onSelect: (item: BaseItemDto) => void
   onIntent: (item: BaseItemDto) => void
 }) {
   const Icon = (item.Type && ITEM_ICONS[item.Type]) ?? Film
+  const context = getResultContext(item)
   const selectResult = () => {
     onSelect(item)
   }
@@ -122,7 +139,12 @@ function SearchResultItem({
   return (
     <button
       id={optionId}
-      data-result-index={itemIndex}
+      role="option"
+      aria-selected={isSelected}
+      aria-posinset={itemIndex + 1}
+      aria-setsize={resultCount}
+      // The search field keeps the focus and the arrow keys move the selection.
+      tabIndex={-1}
       data-interactive-transition="true"
       type="button"
       onClick={selectResult}
@@ -133,8 +155,6 @@ function SearchResultItem({
           : 'hover:bg-muted/80 text-foreground',
       )}
       onPointerEnter={() => onIntent(item)}
-      onFocus={() => onIntent(item)}
-      aria-current={isSelected ? 'true' : undefined}
     >
       <div
         className={cn(
@@ -155,9 +175,9 @@ function SearchResultItem({
         >
           {item.Name ?? 'Unknown'}
         </p>
-        {item.ProductionYear != null && item.ProductionYear > 0 && (
-          <p className="text-xs text-muted-foreground mbs-0.5 tabular-nums">
-            {item.ProductionYear}
+        {context && (
+          <p className="text-xs text-muted-foreground mbs-0.5 truncate tabular-nums">
+            {context}
           </p>
         )}
       </div>
@@ -220,6 +240,7 @@ function getVisibleWindow(
 }
 
 function CommandPaletteSearchField({
+  placeholder,
   inputRef,
   search,
   onSearchChange,
@@ -229,66 +250,68 @@ function CommandPaletteSearchField({
   isLoading,
   hasResults,
   activeDescendantId,
+  onKeyDown,
 }: {
+  placeholder: string
   inputRef: React.RefObject<HTMLInputElement | null>
   search: string
   onSearchChange: (e: React.ChangeEvent<HTMLInputElement>) => void
   onClearSearch: () => void
   includeEpisodes: boolean
-  onToggleEpisodes: () => void
+  /** Missing where there are no episodes. */
+  onToggleEpisodes: (() => void) | undefined
   isLoading: boolean
   hasResults: boolean
   activeDescendantId: string | undefined
+  onKeyDown: (e: React.KeyboardEvent) => void
 }) {
   const { t } = useTranslation()
   const FieldIcon = isLoading ? Loader : Search
 
   return (
-    <div className="relative border-be border-border/50 p-4 overflow-clip">
+    <div className="flex items-center gap-2 border-be border-border/50 p-4">
       <FieldIcon
-        className="absolute inset-s-7 inset-bs-1/2 -translate-y-1/2 size-5 text-muted-foreground pointer-events-none"
+        className="ms-3 size-5 shrink-0 text-muted-foreground"
         aria-hidden
       />
       <input
         ref={inputRef}
         value={search}
         onChange={onSearchChange}
-        placeholder={t('search.placeholder', 'Search media…')}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-expanded={hasResults}
+        placeholder={placeholder}
         name="media-search"
         autoComplete="off"
         spellCheck={false}
-        className={cn(
-          'w-full min-w-0 max-w-full box-border bg-transparent ps-10 h-11 sm:h-10 text-base outline-hidden placeholder:text-muted-foreground',
-          search ? 'pe-28 sm:pe-34' : 'pe-20 sm:pe-24',
-        )}
+        className="h-11 w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground sm:h-10"
         aria-haspopup="listbox"
-        aria-label={t('search.placeholder', 'Search media…')}
+        aria-label={placeholder}
         aria-controls={hasResults ? 'search-results' : undefined}
         aria-activedescendant={activeDescendantId}
         aria-autocomplete="list"
       />
-      <Button
-        type="button"
-        variant={includeEpisodes ? 'default' : 'secondary'}
-        size="xs"
-        className={cn(
-          'absolute inset-bs-1/2 -translate-y-1/2 h-8 sm:h-7',
-          search ? 'inset-e-13 sm:inset-e-14' : 'inset-e-4 sm:inset-e-5',
-        )}
-        onClick={onToggleEpisodes}
-        aria-pressed={includeEpisodes}
-        aria-label={t(
-          'search.includeEpisodes',
-          'Include episodes in search results',
-        )}
-      >
-        {t('search.includeEpisodesLabel', 'Episodes')}
-      </Button>
+      {onToggleEpisodes && (
+        <Button
+          type="button"
+          variant={includeEpisodes ? 'default' : 'outline'}
+          size="xs"
+          className="h-8 sm:h-7"
+          onClick={onToggleEpisodes}
+          aria-pressed={includeEpisodes}
+          aria-label={t(
+            'search.includeEpisodes',
+            'Include episodes in search results',
+          )}
+        >
+          {t('search.includeEpisodesLabel', 'Episodes')}
+        </Button>
+      )}
       {search && (
         <Button
           variant="ghost"
           size="icon-sm"
-          className="absolute inset-e-4 sm:inset-e-5 inset-bs-1/2 -translate-y-1/2"
           onClick={onClearSearch}
           aria-label={t('search.clear', 'Clear search')}
         >
@@ -306,6 +329,8 @@ function CommandPaletteResults({
   listHeight,
   selectedIndex,
   showNoResults,
+  onSearchEpisodesToo,
+  onSearchAllLibraries,
   listRef,
   onSelect,
   onIntent,
@@ -317,12 +342,30 @@ function CommandPaletteResults({
   selectedIndex: number
   /** A completed search matched nothing (vs. the "start typing" prompt). */
   showNoResults: boolean
+  /** Missing when episodes are searched, or there are none. */
+  onSearchEpisodesToo: (() => void) | undefined
+  /** Missing when all libraries are searched. */
+  onSearchAllLibraries: (() => void) | undefined
   listRef: (element: HTMLDivElement | null) => void
   onSelect: (item: BaseItemDto) => void
   onIntent: (item: BaseItemDto) => void
 }) {
   const { t } = useTranslation()
   const { totalListHeight, visibleStartIndex, visibleItems } = visibleWindow
+  const widerSearches = (onSearchEpisodesToo || onSearchAllLibraries) && (
+    <div className="mbs-1 flex flex-wrap justify-center gap-2">
+      {onSearchEpisodesToo && (
+        <Button variant="outline" onClick={onSearchEpisodesToo}>
+          {t('search.tryEpisodes')}
+        </Button>
+      )}
+      {onSearchAllLibraries && (
+        <Button variant="outline" onClick={onSearchAllLibraries}>
+          {t('search.tryAllLibraries')}
+        </Button>
+      )}
+    </div>
+  )
 
   return (
     <div className="px-2 pbe-2">
@@ -340,10 +383,13 @@ function CommandPaletteResults({
           id="search-results"
           ref={listRef}
           className="overflow-y-auto"
-          style={{ height: listHeight }}
+          // The rest is the field, the heading, the buttons and a margin around the dialog.
+          style={{ height: `min(${listHeight}px, 100svh - 17rem)` }}
+          role="listbox"
           aria-label={t('search.results', 'Search results')}
         >
           <div
+            role="presentation"
             style={
               shouldVirtualize
                 ? { height: totalListHeight, position: 'relative' }
@@ -356,6 +402,7 @@ function CommandPaletteResults({
               return (
                 <div
                   key={key}
+                  role="presentation"
                   style={
                     shouldVirtualize
                       ? {
@@ -371,6 +418,7 @@ function CommandPaletteResults({
                     optionId={`search-result-${key}`}
                     isSelected={index === selectedIndex}
                     itemIndex={index}
+                    resultCount={resultItems.length}
                     onSelect={onSelect}
                     onIntent={onIntent}
                   />
@@ -387,14 +435,17 @@ function CommandPaletteResults({
               ? t('search.no_results', 'No results found')
               : t('search.start_typing', 'Start typing to search…')
           }
+          action={showNoResults && widerSearches}
         />
       )}
+      {resultItems.length > 0 && widerSearches}
     </div>
   )
 }
 
 export default function CommandPalette({
   open,
+  typedAhead,
   onOpenChange,
   onOpenChangeComplete,
 }: CommandPaletteProps) {
@@ -408,11 +459,14 @@ export default function CommandPalette({
   if (prefetchedItemIdsRef.current === null) {
     prefetchedItemIdsRef.current = new Set<string>()
   }
-  const [state, dispatch] = useReducer(
-    commandPaletteReducer,
-    COMMAND_PALETTE_INITIAL_STATE,
-  )
-  const { search, debouncedSearch, selectedIndex, includeEpisodes } = state
+  const [state, dispatch] = useReducer(commandPaletteReducer, {
+    ...COMMAND_PALETTE_INITIAL_STATE,
+    search: typedAhead,
+  })
+  const { search, debouncedSearch, selectedIndex } = state
+  const [searchesAll, setSearchesAll] = useState(false)
+  const includeEpisodes = useSessionStore((s) => s.searchEpisodes)
+  const setSearchEpisodes = useSessionStore((s) => s.setSearchEpisodes)
   const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
     null,
   )
@@ -445,14 +499,24 @@ export default function CommandPalette({
     }
   }, [trimmedSearch, open])
 
+  const searchedCollection = searchesAll ? undefined : selectedCollection
   const { data: itemsData, isFetching } = useItems({
-    parentId: selectedCollection ?? '',
+    parentId: searchedCollection ?? '',
     nameFilter: debouncedSearch || undefined,
     excludeItemTypes: excludedItemTypes,
     limit: SEARCH_RESULT_LIMIT,
     includeMediaStreams: false,
-    enabled: open && !!selectedCollection && canSearch,
+    enabled: open && canSearch,
   })
+  const { data: collections } = useCollections({
+    enabled: open && !!searchedCollection,
+  })
+  const library = collections?.find(
+    ({ ItemId }) => ItemId === searchedCollection,
+  )
+  const libraryName = library?.Name
+  const canHaveEpisodes =
+    library?.CollectionType !== 'movies' && library?.CollectionType !== 'music'
   const resultItems = getResultItems(itemsData, excludedItemTypes)
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -464,7 +528,8 @@ export default function CommandPalette({
   }
 
   const handleEpisodeInclusionToggle = () => {
-    dispatch({ type: 'episodeInclusionToggled' })
+    setSearchEpisodes(!includeEpisodes)
+    dispatch({ type: 'selectedIndexChanged', value: 0 })
   }
 
   const listHeight =
@@ -493,12 +558,12 @@ export default function CommandPalette({
       const itemTop = nextIndex * ITEM_HEIGHT
       const itemBottom = itemTop + ITEM_HEIGHT
       const viewportTop = list.scrollTop
-      const viewportBottom = viewportTop + listHeight
+      const viewportBottom = viewportTop + list.clientHeight
 
       if (itemTop < viewportTop) {
         list.scrollTop = itemTop
       } else if (itemBottom > viewportBottom) {
-        list.scrollTop = itemBottom - listHeight
+        list.scrollTop = itemBottom - list.clientHeight
       }
     }
   }
@@ -565,6 +630,16 @@ export default function CommandPalette({
     }
   }
 
+  const searchEpisodesToo = () => {
+    handleEpisodeInclusionToggle()
+    inputRef.current?.focus()
+  }
+  const searchAllLibraries = () => {
+    setSearchesAll(true)
+    dispatch({ type: 'selectedIndexChanged', value: 0 })
+    inputRef.current?.focus()
+  }
+
   const activeDescendantId = resultItems[safeIndex]
     ? `search-result-${getResultItemKey(resultItems[safeIndex], safeIndex)}`
     : undefined
@@ -577,19 +652,26 @@ export default function CommandPalette({
     >
       <DialogContent
         className="sm:max-w-lg gap-0 p-0 overflow-clip"
-        onKeyDown={handleKeyDown}
         aria-label={t('search.title', 'Search')}
       >
         <CommandPaletteSearchField
+          placeholder={
+            libraryName
+              ? t('search.placeholderIn', { library: libraryName })
+              : t('search.placeholder', 'Search media…')
+          }
           inputRef={inputRef}
           search={search}
           onSearchChange={handleSearchChange}
           onClearSearch={handleClearSearch}
           includeEpisodes={includeEpisodes}
-          onToggleEpisodes={handleEpisodeInclusionToggle}
+          onToggleEpisodes={
+            canHaveEpisodes ? handleEpisodeInclusionToggle : undefined
+          }
           isLoading={isFetching && canSearch}
           hasResults={resultItems.length > 0}
           activeDescendantId={activeDescendantId}
+          onKeyDown={handleKeyDown}
         />
 
         <CommandPaletteResults
@@ -599,6 +681,12 @@ export default function CommandPalette({
           listHeight={listHeight}
           selectedIndex={safeIndex}
           showNoResults={!isFetching && canSearch && search !== ''}
+          onSearchEpisodesToo={
+            canHaveEpisodes && !includeEpisodes ? searchEpisodesToo : undefined
+          }
+          onSearchAllLibraries={
+            searchedCollection === undefined ? undefined : searchAllLibraries
+          }
           listRef={setSearchResultsElement}
           onSelect={handleSelect}
           onIntent={handleIntent}

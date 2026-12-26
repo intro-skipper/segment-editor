@@ -3,6 +3,7 @@
  */
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type * as ItemsQueries from '@/services/items/queries'
 import type { UseItemsOptions } from '@/services/items/queries'
 import { isTranslationOptions, resolveTranslation } from './helpers/i18n-mock'
 import type { TranslationArg } from './helpers/i18n-mock'
@@ -11,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BaseItemDto, VirtualFolderInfo } from '@/types/jellyfin'
 import { BaseItemKind } from '@/types/jellyfin'
 import FilterView from '@/components/filter/FilterView'
+import { useApiStore } from '@/stores/api-store'
 import { useSessionStore } from '@/stores/session-store'
 
 const navigateMock = vi.hoisted(() => vi.fn())
@@ -27,6 +29,7 @@ const pluginModeState = vi.hoisted(() => ({
     isPlugin: false,
     hasCredentials: true,
     isConnected: true,
+    isReachable: true,
     isValidating: false,
     hasValidated: true,
   },
@@ -89,7 +92,8 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
-vi.mock('@/services/items/queries', () => ({
+vi.mock('@/services/items/queries', async (importOriginal) => ({
+  ...(await importOriginal<typeof ItemsQueries>()),
   useCollections: () => collectionsQueryState.current,
   useItems: (options: UseItemsOptions) => {
     useItemsOptionsMock(options)
@@ -171,6 +175,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: true,
+      isReachable: true,
       isValidating: false,
       hasValidated: true,
     }
@@ -197,6 +202,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: false,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: false,
     }
@@ -215,6 +221,7 @@ describe('FilterView', () => {
       isPlugin: true,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: false,
     }
@@ -232,6 +239,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: true,
       hasValidated: false,
     }
@@ -253,6 +261,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: false,
     }
@@ -271,6 +280,7 @@ describe('FilterView', () => {
       isPlugin: false,
       hasCredentials: true,
       isConnected: false,
+      isReachable: true,
       isValidating: false,
       hasValidated: true,
     }
@@ -286,6 +296,24 @@ describe('FilterView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
 
     expect(useSessionStore.getState().settingsOpen).toBe(true)
+  })
+
+  it('names the server that did not answer instead of asking to set it up', () => {
+    useApiStore.setState({ serverAddress: 'https://jellyfin.example' })
+    pluginModeState.current = {
+      isPlugin: false,
+      hasCredentials: true,
+      isConnected: false,
+      isReachable: false,
+      isValidating: false,
+      hasValidated: true,
+    }
+
+    render(<FilterView />)
+
+    expect(screen.getByText('connection.unreachable')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
+    expect(screen.queryByText('Not Connected')).toBeNull()
   })
 
   it('renders libraries and resets filter search when selecting one', () => {
@@ -313,7 +341,7 @@ describe('FilterView', () => {
         page: undefined,
         search: undefined,
       },
-      replace: true,
+      replace: false,
     })
   })
 
@@ -325,7 +353,7 @@ describe('FilterView', () => {
 
     const { rerender } = render(<FilterView />)
 
-    expect(screen.getByText('Loading media items')).toBeTruthy()
+    expect(screen.getByText('accessibility.loading')).toBeTruthy()
 
     setCollectionsQuery({
       data: undefined,
@@ -377,7 +405,7 @@ describe('FilterView', () => {
     render(<FilterView />)
 
     expect(screen.getByRole('status').textContent).toBe('Showing 1-24 of 48')
-    expect(screen.getByRole('grid', { name: 'Media items' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Media items' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Alien' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Aliens' })).toBeTruthy()
 
@@ -412,11 +440,11 @@ describe('FilterView', () => {
 
     render(<FilterView />)
 
-    expect(screen.getByRole('grid', { name: 'Media items' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Media items' })).toBeTruthy()
     expect(screen.getAllByText('Blade Runner').length).toBeGreaterThan(0)
 
     fireEvent.click(
-      screen.getByRole('gridcell', {
+      screen.getByRole('button', {
         name: 'accessibility.mediaCard.playMovie',
       }),
     )
@@ -446,11 +474,11 @@ describe('FilterView', () => {
 
     render(<FilterView />)
 
-    const grid = screen.getByRole('grid', { name: 'Media items' })
-    const firstRow = screen.getByRole('gridcell', {
+    const grid = screen.getByRole('list', { name: 'Media items' })
+    const firstRow = screen.getByRole('button', {
       name: 'accessibility.mediaCard.playMovie',
     })
-    const secondRow = screen.getByRole('gridcell', {
+    const secondRow = screen.getByRole('button', {
       name: 'accessibility.mediaCard.playEpisode',
     })
 
@@ -485,7 +513,7 @@ describe('FilterView', () => {
 
     render(<FilterView />)
 
-    const grid = screen.getByRole('grid', { name: 'Media items' })
+    const grid = screen.getByRole('list', { name: 'Media items' })
     grid.style.gridTemplateColumns = '160px 160px 160px'
 
     fireEvent.focus(grid)
@@ -569,7 +597,9 @@ describe('FilterView', () => {
     ).toBe('page')
     expect(screen.getByRole('button', { name: 'Page 6' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Page 10' })).toBeTruthy()
-    expect(screen.getAllByText('More pages')).toHaveLength(2)
+    expect(
+      document.querySelectorAll('[data-slot="pagination-ellipsis"]'),
+    ).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Page 5' }))
 

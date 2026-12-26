@@ -1,6 +1,6 @@
+import type { ParseKeys } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { formatForDisplay } from '@tanstack/react-hotkeys'
-import type React from 'react'
 
 import { PLAYER_SHORTCUT_GROUPS } from '@/lib/player-shortcuts'
 import {
@@ -10,6 +10,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
+/** The names of the keys whose symbols few people know, as translation keys. */
+const NAMED_KEYS: Partial<Record<string, ParseKeys>> = {
+  [formatForDisplay('Space')]: 'shortcuts.space',
+  [formatForDisplay('Delete')]: 'shortcuts.delete',
+}
+
 const SHORTCUT_GROUPS_DISPLAY = PLAYER_SHORTCUT_GROUPS.map((group) => ({
   labelKey: group.labelKey,
   shortcuts: group.shortcuts.map((shortcut) => ({
@@ -18,27 +24,21 @@ const SHORTCUT_GROUPS_DISPLAY = PLAYER_SHORTCUT_GROUPS.map((group) => ({
   })),
 }))
 
-/** Every player-page shortcut, grouped by task. Pass the fullscreen element as `container` in fullscreen; otherwise it portals to body, above any open dialog. */
 export function PlayerShortcutsDialog({
   open,
   onOpenChange,
-  container,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  container: React.RefObject<HTMLElement | null> | undefined
 }) {
   const { t } = useTranslation()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        container={container}
-        className="sm:max-w-(--spacing-dialog-wide-max-width)"
-      >
+      <DialogContent className="sm:max-w-(--spacing-dialog-wide-max-width)">
         <DialogCloseButton />
         <DialogTitle>{t('player.keyboardShortcuts')}</DialogTitle>
-        <div className="flex max-h-(--spacing-popup-max-height) flex-wrap gap-x-8 gap-y-6 overflow-y-auto">
+        <div className="flex max-h-(--spacing-popup-max-height) flex-wrap gap-x-8 gap-y-6 overflow-y-auto scroll-shade">
           {SHORTCUT_GROUPS_DISPLAY.map((group) => (
             <section key={group.labelKey} className="flex-1 basis-52">
               <h3 className="text-xs font-semibold mbe-1">
@@ -52,9 +52,10 @@ export function PlayerShortcutsDialog({
                   >
                     <dt className="min-w-0">{t(shortcut.labelKey)}</dt>
                     <dd className="flex shrink-0 gap-1">
-                      {shortcut.displayKeys.map((key) => (
-                        <kbd key={key}>{key}</kbd>
-                      ))}
+                      {shortcut.displayKeys.map((key) => {
+                        const name = NAMED_KEYS[key]
+                        return <kbd key={key}>{name ? t(name) : key}</kbd>
+                      })}
                     </dd>
                   </div>
                 ))}

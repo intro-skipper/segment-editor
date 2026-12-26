@@ -1,24 +1,14 @@
 /**
- * Core Jellyfin SDK client and API factory.
- * Single Responsibility: SDK initialization and API instance management.
+ * Which Jellyfin server a request goes to, and as which client.
  * @module services/jellyfin/core
  */
 
-import { Jellyfin } from '@jellyfin/sdk'
-import {
-  getLibraryApi,
-  getLibraryStructureApi,
-  getSessionApi,
-  getShowApi,
-  getSystemApi,
-} from '@jellyfin/sdk/lib/utils/api'
 import { sanitizeUrl } from './security'
-import type { Api } from '@jellyfin/sdk'
 import type {
   ApiOptions,
   Credentials,
   JellyfinApiClient,
-  TypedApis,
+  JellyfinServer,
 } from './types'
 import { generateUUID } from '@/lib/segment-utils'
 import { AppError, ErrorCodes } from '@/lib/unified-error'
@@ -35,8 +25,6 @@ export const PLUGIN_ROUTER_BASE_PATH = PLUGIN_CONFIGURATION_PATH
 export const PLUGIN_ROUTER_ENTRY =
   '/configurationpage?name=Segment%20Editor' as const
 
-let jellyfinInstance: Jellyfin | null = null
-let apiCache: { key: string; apis: TypedApis } | null = null
 let credentialResolver: (() => Credentials | null) | null = null
 
 /** Sets the credential resolver for automatic credential lookup. */
@@ -132,66 +120,19 @@ export function getStandaloneEditorUrl(): string {
     : `/${APP_BASE_ROUTE}`
 }
 
-export function getJellyfinClient(): Jellyfin {
-  if (!jellyfinInstance) {
-    const plugin = getPluginApiClient()
-    jellyfinInstance = new Jellyfin({
-      clientInfo: {
-        name: plugin?.appName?.() ?? CLIENT_INFO.name,
-        version: plugin?.appVersion?.() ?? CLIENT_INFO.version,
-      },
-      deviceInfo: {
-        name: plugin?.deviceName?.() ?? getDeviceName(),
-        id: plugin?.deviceId?.() ?? getDeviceId(),
-      },
-    })
-  }
-  return jellyfinInstance
-}
-
-function createTypedApis(api: Api): TypedApis {
+/** The names this client reports to the server, Jellyfin's own when it runs as a plugin. */
+export function getClientIdentity() {
+  const plugin = getPluginApiClient()
   return {
-    api,
-    systemApi: getSystemApi(api),
-    libraryApi: getLibraryApi(api),
-    libraryStructureApi: getLibraryStructureApi(api),
-    showApi: getShowApi(api),
-    sessionApi: getSessionApi(api),
+    clientInfo: {
+      name: plugin?.appName?.() ?? CLIENT_INFO.name,
+      version: plugin?.appVersion?.() ?? CLIENT_INFO.version,
+    },
+    deviceInfo: {
+      name: plugin?.deviceName?.() ?? getDeviceName(),
+      id: plugin?.deviceId?.() ?? getDeviceId(),
+    },
   }
-}
-
-/** Creates a raw API instance without caching. */
-export function createApi(
-  serverAddress: string,
-  accessToken?: string,
-): Api | null {
-  const base = sanitizeUrl(serverAddress)
-  return base ? getJellyfinClient().createApi(base, accessToken) : null
-}
-
-/** Gets or creates a cached TypedApis instance for the given credentials. */
-function getTypedApis(credentials: Credentials): TypedApis | null {
-  const key = `${credentials.serverAddress}:${credentials.accessToken}`
-
-  if (apiCache?.key === key) return apiCache.apis
-
-  const base = sanitizeUrl(credentials.serverAddress)
-  if (!base) {
-    apiCache = null
-    return null
-  }
-
-  const api = getJellyfinClient().createApi(
-    base,
-    credentials.accessToken || undefined,
-  )
-  const apis = createTypedApis(api)
-  apiCache = { key, apis }
-  return apis
-}
-
-export function clearApiCache(): void {
-  apiCache = null
 }
 
 export const isAborted = (signal?: AbortSignal): boolean =>
@@ -214,11 +155,11 @@ export function getRequestConfig(
 }
 
 /**
- * Runs `fn` against the Jellyfin APIs for `credentials` or the resolved ones.
+ * Runs `fn` against the server of `credentials` or of the resolved ones.
  * Rejects with an AppError: CANCELLED when aborted, API_UNAVAILABLE without a usable server.
  */
 export async function withApi<T>(
-  fn: (apis: TypedApis) => Promise<T>,
+  fn: (server: JellyfinServer) => Promise<T>,
   options?: ApiOptions,
   credentials?: Credentials,
 ): Promise<T> {
@@ -233,11 +174,11 @@ export async function withApi<T>(
   }
 
   const creds = credentials ?? credentialResolver?.() ?? null
-  const apis = creds && getTypedApis(creds)
-  if (!apis) throw AppError.unavailable()
+  const baseUrl = sanitizeUrl(creds?.serverAddress)
+  if (!creds || !baseUrl) throw AppError.unavailable()
 
   try {
-    return await fn(apis)
+    return await fn({ baseUrl, accessToken: creds.accessToken })
   } catch (error) {
     throw AppError.from(error)
   }

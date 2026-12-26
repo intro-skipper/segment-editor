@@ -21,9 +21,6 @@ const interactiveCardVariants = cva(
 
 type InteractiveCardProps = React.ComponentProps<'button'> &
   VariantProps<typeof interactiveCardVariants> & {
-    animate?: boolean
-    /** Stagger offset for the entrance animation; only read when `animate` is set. */
-    animationDelay?: string
     'data-grid-index'?: number
   }
 
@@ -34,27 +31,14 @@ type InteractiveCardProps = React.ComponentProps<'button'> &
  */
 export function InteractiveCard({
   variant,
-  animate = false,
-  animationDelay,
   className,
-  style,
   ...props
 }: InteractiveCardProps) {
-  // Applied before `style` so a caller-supplied delay still wins.
-  const animationStyle: React.CSSProperties | undefined =
-    animate && animationDelay ? { animationDelay } : undefined
-
   return (
     <button
       type="button"
       data-interactive-transition="true"
-      className={cn(
-        interactiveCardVariants({ variant }),
-        animate &&
-          'animate-in fade-in motion-safe:slide-in-from-bottom-2 fill-mode-both',
-        className,
-      )}
-      style={{ ...animationStyle, ...style }}
+      className={cn(interactiveCardVariants({ variant }), className)}
       {...props}
     />
   )

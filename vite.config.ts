@@ -5,17 +5,68 @@ import tailwindcss from '@tailwindcss/vite'
 import { devtools } from '@tanstack/devtools-vite'
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import type { Plugin } from 'vite'
+import type { Plugin, Rolldown } from 'vite'
+
+/** The files of the player page that the entry does not import. */
+function getPlayerFiles(bundle: Rolldown.OutputBundle): Array<string> {
+  const chunks = Object.values(bundle)
+  // The page already links what the entry imports.
+  const linked = new Set(
+    chunks.flatMap((chunk) =>
+      chunk.type === 'chunk' && chunk.isEntry
+        ? [chunk.fileName, ...chunk.imports]
+        : [],
+    ),
+  )
+  const files = new Set<string>()
+  const add = (fileName: string) => {
+    const chunk = bundle[fileName]
+    if (chunk.type !== 'chunk' || linked.has(fileName) || files.has(fileName))
+      return
+    files.add(fileName)
+    chunk.imports.forEach(add)
+  }
+  for (const chunk of chunks) {
+    if (
+      chunk.type === 'chunk' &&
+      chunk.moduleIds.some((id) =>
+        /\/(PlayerItemRoute|EpisodeNavigation)\.tsx$/.test(id),
+      )
+    )
+      add(chunk.fileName)
+  }
+  return [...files]
+}
 
 /**
  * Left out of the plugin build: its release job copies every link except icons
  * into Jellyfin's page.
  */
-export const manifestLink: Plugin = {
-  name: 'manifest-link',
-  transformIndexHtml: () => [
-    { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' } },
-  ],
+export const standaloneHead: Plugin = {
+  name: 'standalone-head',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (_html, { bundle }) => [
+      {
+        tag: 'link',
+        attrs: { rel: 'manifest', href: '/manifest.webmanifest' },
+      },
+      {
+        tag: 'script',
+        // The saved theme, for what shows before the app has run.
+        children: `{const s=JSON.parse(localStorage.getItem('segment-editor-app')??'{}').state,c=document.documentElement;if(s?.theme==='light'||s?.theme==='dark'){c.classList.add(s.theme);c.style.colorScheme=s.theme}if(s?.monochrome)c.classList.add('monochrome')}`,
+      },
+      // The router asks for the player's files only once the entry has run.
+      ...(bundle
+        ? [
+            {
+              tag: 'script',
+              children: `if(location.pathname.includes('/player/')){document.documentElement.classList.add('opens-player');for(const f of ${JSON.stringify(getPlayerFiles(bundle))})document.head.append(Object.assign(document.createElement('link'),{rel:'modulepreload',href:'/'+f}))}`,
+            },
+          ]
+        : []),
+    ],
+  },
 }
 
 // https://vitejs.dev/config/
@@ -30,7 +81,7 @@ export default defineConfig({
     babel({
       presets: [reactCompilerPreset()],
     }),
-    manifestLink,
+    standaloneHead,
     tailwindcss(),
   ],
   resolve: {
@@ -63,39 +114,15 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
+          // Chrome runs the first page's code in shorter tasks from two files.
           groups: [
             {
-              name: 'react-vendor',
-              test: /[\\/]node_modules[\\/](react|react-dom|zod)[\\/]/,
+              name: 'libraries',
+              tags: ['$initial'],
+              test: /[\\/]node_modules[\\/]/,
             },
-            {
-              name: 'tanstack-vendor',
-              test: /[\\/]node_modules[\\/]@tanstack[\\/](react-form|react-hotkeys|react-query|react-router)[\\/]/,
-            },
-            {
-              name: 'ui-vendor',
-              test: /[\\/]node_modules[\\/](@base-ui[\\/]react|lucide-react|sonner|class-variance-authority|clsx|tailwind-merge)[\\/]/,
-            },
-            {
-              name: 'media-vendor',
-              test: /[\\/]node_modules[\\/]fast-blurhash[\\/]/,
-            },
-            {
-              name: 'hls-vendor',
-              test: /[\\/]node_modules[\\/]hls\.js[\\/]/,
-            },
-            {
-              name: 'subtitle-vendor',
-              test: /[\\/]node_modules[\\/]jassub[\\/]/,
-            },
-            {
-              name: 'jellyfin-vendor',
-              test: /[\\/]node_modules[\\/](@jellyfin[\\/]sdk|axios)[\\/]/,
-            },
-            {
-              name: 'i18n-vendor',
-              test: /[\\/]node_modules[\\/](i18next|react-i18next)[\\/]/,
-            },
+            // Without it, what the first page shares gets many small files.
+            { name: 'app', tags: ['$initial'] },
           ],
         },
       },

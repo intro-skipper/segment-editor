@@ -27,17 +27,22 @@ const primaryPointer = { pointerId: 1, isPrimary: true }
 /** A 100 second scrubber on a 100px track, so clientX equals seconds and percent. */
 function renderScrubber({
   onSeek,
+  onPreview,
   chapters,
+  currentTime = 10,
 }: {
   onSeek: (time: number) => void
+  onPreview?: (time: number) => void
   chapters?: Array<ChapterInfo>
+  currentTime?: number
 }) {
   render(
     <PlayerScrubber
-      currentTime={10}
+      currentTime={currentTime}
       duration={100}
       chapters={chapters}
       onSeek={onSeek}
+      onPreview={onPreview}
     />,
   )
 
@@ -104,6 +109,43 @@ describe('PlayerScrubber', () => {
     expect(progressBar.style.width).toBe('100%')
   })
 
+  it('names the chapter and goes to the next and the previous one on Page Up and Page Down', () => {
+    const onSeek = vi.fn()
+    const chapters = [0, 10, 40].map((seconds) => ({
+      Name: `Chapter at ${seconds}`,
+      StartPositionTicks: seconds * 10_000_000,
+    }))
+    renderScrubber({ onSeek, chapters })
+    const range = screen.getByRole('slider', { name: 'Video progress' })
+    expect(range.getAttribute('aria-valuetext')).toBe(
+      '00:10.000 of 01:40.000, Chapter at 10',
+    )
+
+    fireEvent.keyDown(range, { key: 'PageUp' })
+    fireEvent.keyDown(range, { key: 'PageDown' })
+
+    expect(onSeek.mock.calls).toEqual([[40], [0]])
+  })
+
+  it.each([
+    ['the previous one, however close, from the start of a chapter', 40.5, 40],
+    ['the previous one just after the start of a chapter', 10.9, 0],
+    ['the start of the chapter from further into it', 60, 40.5],
+  ])('goes on Page Down to %s', (_name, currentTime, target) => {
+    const onSeek = vi.fn()
+    const chapters = [0, 10, 40, 40.5].map((seconds) => ({
+      Name: `Chapter at ${seconds}`,
+      StartPositionTicks: seconds * 10_000_000,
+    }))
+    renderScrubber({ onSeek, chapters, currentTime })
+
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Video progress' }), {
+      key: 'PageDown',
+    })
+
+    expect(onSeek.mock.calls).toEqual([[target]])
+  })
+
   it('falls back to zero bounds for non-finite media times', () => {
     render(
       <PlayerScrubber
@@ -145,11 +187,15 @@ describe('PlayerScrubber', () => {
 
   it('follows the pointer while dragging and seeks once when it ends', () => {
     const onSeek = vi.fn()
-    const { scrubber, progressBar } = renderScrubber({ onSeek })
+    const onPreview = vi.fn()
+    const { scrubber, progressBar } = renderScrubber({ onSeek, onPreview })
 
+    fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 10 })
+    expect(onPreview).not.toHaveBeenCalled()
     fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 20 })
     fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 80 })
 
+    expect(onPreview).toHaveBeenLastCalledWith(80)
     expect(progressBar.style.width).toBe('80%')
     expect(onSeek).not.toHaveBeenCalled()
 
@@ -196,19 +242,28 @@ describe('PlayerScrubber', () => {
     expect(onSeek).not.toHaveBeenCalled()
   })
 
-  it('seeks exactly once when a chapter marker is clicked', () => {
+  it("goes to a chapter's start when pressed next to its mark, and names it", () => {
     const onSeek = vi.fn()
-    renderScrubber({
+    const { scrubber } = renderScrubber({
       onSeek,
       chapters: [{ Name: 'Intro', StartPositionTicks: 50 * 10_000_000 }],
     })
 
-    const marker = screen.getByRole('button', { name: 'Intro' })
-    fireEvent.pointerDown(marker, { ...primaryPointer, clientX: 51 })
-    fireEvent.pointerUp(marker, { ...primaryPointer, clientX: 51 })
-    fireEvent.click(marker)
+    fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 40 })
+    expect(screen.queryByText('Intro')).toBeNull()
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 52 })
+    expect(screen.getByText('Intro')).toBeTruthy()
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 52 })
+    expect(onSeek.mock.calls).toEqual([[50]])
 
-    expect(onSeek).toHaveBeenCalledTimes(1)
-    expect(onSeek).toHaveBeenCalledWith(50)
+    // A drag past the mark does not stick to it.
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 40 })
+    fireEvent.pointerMove(scrubber, { ...primaryPointer, clientX: 51 })
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 51 })
+    expect(onSeek).toHaveBeenLastCalledWith(51)
+
+    fireEvent.pointerDown(scrubber, { ...primaryPointer, clientX: 75 })
+    fireEvent.pointerUp(scrubber, { ...primaryPointer, clientX: 75 })
+    expect(onSeek).toHaveBeenLastCalledWith(75)
   })
 })

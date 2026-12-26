@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
+import { useTranslation } from 'react-i18next'
 import { Disc3 } from 'lucide-react'
 
 import type { BaseItemDto } from '@/types/jellyfin'
@@ -22,9 +23,12 @@ const AlbumCard = function AlbumCardComponent({
   albumId,
   onAlbumSelect,
 }: AlbumCardProps) {
-  const albumName = album.Name || 'Unknown Album'
+  const { t } = useTranslation()
+  const albumName = album.Name || t('music.unknownAlbum')
   const year = album.ProductionYear ? ` (${album.ProductionYear})` : ''
-  const ariaLabel = `View album: ${albumName}${year}`
+  const ariaLabel = t('accessibility.mediaCard.viewAlbum', {
+    name: `${albumName}${year}`,
+  })
 
   const handleSelectAlbum = () => {
     onAlbumSelect(albumId)
@@ -63,9 +67,11 @@ const AlbumCard = function AlbumCardComponent({
 }
 
 export function ArtistView({ artist, albums }: ArtistViewProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate({ from: '/artist/$itemId' })
 
-  const artistName = artist.Name || albums[0]?.AlbumArtist || 'Unknown Artist'
+  const artistName =
+    artist.Name || albums[0]?.AlbumArtist || t('music.unknownArtist')
   const handleAlbumClick = (albumId: string) => {
     void navigate({ to: '/album/$itemId', params: { itemId: albumId } })
   }
@@ -73,14 +79,11 @@ export function ArtistView({ artist, albums }: ArtistViewProps) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       {albums.length === 0 ? (
-        <EmptyState
-          icon={<Disc3 />}
-          message="No albums found for this artist"
-        />
+        <EmptyState icon={<Disc3 />} message={t('music.noAlbums')} />
       ) : (
         <ul
           className="grid grid-cols-media gap-fluid-md"
-          aria-label={`${albums.length} albums by ${artistName}`}
+          aria-label={t('music.albumsBy', { name: artistName })}
         >
           {albums.map((album) => (
             <li

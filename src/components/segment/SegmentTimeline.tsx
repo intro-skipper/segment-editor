@@ -68,7 +68,7 @@ export function SegmentTimeline({
     <div
       role="img"
       aria-label={label}
-      className="relative h-1.5 rounded-full overflow-clip bg-primary/15"
+      className="relative h-1.5 rounded-full overflow-clip bg-primary/15 forced-color-adjust-none"
     >
       {regions.map((region) => (
         <div

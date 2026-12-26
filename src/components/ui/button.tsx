@@ -15,6 +15,8 @@ function Button({
       data-slot="button"
       data-interactive-transition="true"
       className={cn(buttonVariants({ variant, size, className }))}
+      // An icon says less than its name, so sighted users get the name too.
+      title={size?.startsWith('icon') ? props['aria-label'] : undefined}
       {...props}
     />
   )

@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BaseItemDto } from '@/types/jellyfin'
@@ -10,6 +16,7 @@ import { BaseItemKind } from '@/types/jellyfin'
 import type { AdjacentEpisodes } from '@/lib/adjacent-episodes'
 import { EPISODE_HOTKEYS } from '@/lib/player-shortcuts'
 import EpisodeNavigation from '@/components/header/EpisodeNavigation'
+import { NextEpisodeButton } from '@/components/player/NextEpisodeButton'
 import { resolveTranslation } from './helpers/i18n-mock'
 import type { TranslationArg } from './helpers/i18n-mock'
 
@@ -99,51 +106,24 @@ describe('EpisodeNavigation', () => {
     cleanup()
   })
 
-  it('shows only a next arrow, naming its target and shortcut', () => {
+  it('loads the next episode ahead', () => {
     render(<EpisodeNavigation currentEpisode={current} />)
 
-    const nextButton = screen.getByRole('button', {
-      name: 'Next episode: S1E3 Last',
-    })
-
-    expect(nextButton.hasAttribute('disabled')).toBe(false)
-    expect(nextButton.getAttribute('title')).toBe(
-      `S1E3 Last (${EPISODE_HOTKEYS.nextEpisode})`,
-    )
-    expect(screen.queryByRole('button', { name: /previous/i })).toBeNull()
-  })
-
-  it('disables the next arrow at the end of the series', () => {
-    adjacentRef.current = { previous, next: null }
-    render(<EpisodeNavigation currentEpisode={current} />)
-
-    const nextButton = screen.getByRole('button', { name: 'Next episode' })
-    expect(nextButton.hasAttribute('disabled')).toBe(true)
-  })
-
-  it('navigates to the next episode on click and preloads it on hover', () => {
-    render(<EpisodeNavigation currentEpisode={current} />)
-
-    const nextButton = screen.getByRole('button', {
-      name: 'Next episode: S1E3 Last',
-    })
-
-    fireEvent.pointerEnter(nextButton)
     expect(preloadRouteMock).toHaveBeenCalledWith(expectedRoute('ep-3'))
-
-    fireEvent.click(nextButton)
-    expect(navigateMock).toHaveBeenCalledWith(expectedRoute('ep-3'))
   })
 
-  it('binds both hotkeys and makes them no-ops without a target', () => {
+  it('binds both hotkeys and makes them no-ops without a target', async () => {
     adjacentRef.current = { previous, next: null }
     render(<EpisodeNavigation currentEpisode={current} />)
 
     registeredHandler(EPISODE_HOTKEYS.nextEpisode)()
-    expect(navigateMock).not.toHaveBeenCalled()
-
     registeredHandler(EPISODE_HOTKEYS.previousEpisode)()
-    expect(navigateMock).toHaveBeenCalledWith(expectedRoute('ep-1'))
+
+    await waitFor(() => {
+      expect(navigateMock.mock.calls).toEqual([
+        [{ ...expectedRoute('ep-1'), replace: true }],
+      ])
+    })
   })
 
   it('renders nothing for items that are not episodes', () => {
@@ -154,5 +134,46 @@ describe('EpisodeNavigation', () => {
     )
 
     expect(container.firstChild).toBeNull()
+  })
+})
+
+describe('NextEpisodeButton', () => {
+  beforeEach(() => {
+    navigateMock.mockReset()
+    adjacentRef.current = { previous, next }
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('names the next episode and its shortcut, and goes there', async () => {
+    render(<NextEpisodeButton episode={current} isDirty={false} />)
+
+    const button = screen.getByRole('button', {
+      name: 'player.nextEpisode: S1E3 Last',
+    })
+    expect(button.getAttribute('title')).toBe(
+      `S1E3 Last (${EPISODE_HOTKEYS.nextEpisode})`,
+    )
+
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(navigateMock).toHaveBeenCalledWith({
+        ...expectedRoute('ep-3'),
+        replace: true,
+      })
+    })
+  })
+
+  it('is disabled at the end of the series', () => {
+    adjacentRef.current = { previous, next: null }
+    render(<NextEpisodeButton episode={current} isDirty={false} />)
+
+    expect(
+      screen
+        .getByRole('button', { name: 'player.nextEpisode' })
+        .hasAttribute('disabled'),
+    ).toBe(true)
   })
 })

@@ -9,7 +9,7 @@ import {
   getFrameStepTargetTime,
   getSkipStepSeconds,
 } from '@/lib/player-timing-utils'
-import { snapToFrame } from '@/lib/time-utils'
+import { shownFrameStart, snapToFrame } from '@/lib/time-utils'
 
 const PUBLISH_INTERVAL_MS = 120
 
@@ -24,6 +24,8 @@ const SEEK_LEAD_SECONDS = 0.001
 export interface PlayheadMedia {
   currentTime: number
   readonly duration: number
+  readonly paused: boolean
+  readonly seeking: boolean
   readonly buffered: {
     readonly length: number
     end: (index: number) => number
@@ -66,6 +68,8 @@ export class Playhead {
   /** The segment entered in button mode, as it was then. */
   private offer: Segment | null = null
   private playbackReady = false
+  /** The position to seek to once the running seek ends; already the published one. */
+  private nextPreview: number | null = null
 
   constructor(
     private readonly media: { readonly current: PlayheadMedia | null },
@@ -93,23 +97,25 @@ export class Playhead {
     return this.segments.rangeById.get(offer.id)?.segment ?? null
   }
 
-  /** The live position; where a seek left the element, the position it asked for. */
+  /** The live position; where a seek leads or left the element, the position it asked for. */
   getCurrentTime = (): number => {
     if (this.carry.current) return this.carry.current.time
+    if (this.nextPreview !== null) return this.nextPreview
     const time = this.media.current?.currentTime ?? 0
     const { currentTime } = this.timeline
     const isAtSeek = Math.abs(time - SEEK_LEAD_SECONDS - currentTime) < 1e-5
     return isAtSeek ? currentTime : time
   }
 
-  /** The live position snapped to the source's frames, for timestamps. */
+  /** The start of the frame on screen, for timestamps. */
   getSnappedTime = (): number =>
-    snapToFrame(this.getCurrentTime(), this.frameStepSeconds)
+    shownFrameStart(this.getCurrentTime(), this.frameStepSeconds)
 
   seek = (seconds: number): void => {
     const media = this.media.current
     if (!media) return
 
+    this.nextPreview = null
     this.clearPublishTimer()
     if (this.carry.current) this.carry.current.time = seconds
     media.currentTime = seconds + SEEK_LEAD_SECONDS
@@ -117,22 +123,39 @@ export class Playhead {
     this.publish({ currentTime: seconds })
   }
 
+  /**
+   * Follows a boundary being moved, or a held key, with the paused video. Seeks
+   * run one at a time, so the newest position shows instead of none. The last
+   * one does not wait for a frame nobody needs.
+   */
+  preview = (seconds: number, isLast = false): void => {
+    const media = this.media.current
+    if (!media?.paused) return
+    if (isLast || !media.seeking) {
+      this.seek(seconds)
+      return
+    }
+    this.nextPreview = seconds
+    this.publishSoon()
+  }
+
   stepFrame = (direction: -1 | 1): void => {
-    this.seek(
-      getFrameStepTargetTime(
-        this.getCurrentTime(),
-        direction,
-        this.frameStepSeconds,
-        this.timeline.duration || Infinity,
-      ),
+    const target = getFrameStepTargetTime(
+      this.getCurrentTime(),
+      direction,
+      this.frameStepSeconds,
+      this.timeline.duration || Infinity,
     )
+    // A held key steps faster than the video seeks.
+    if (this.media.current?.paused) this.preview(target)
+    else this.seek(target)
   }
 
   /** Moves by the skip size at `skipTimeIndex`, snapped, within [0, duration]. */
   skip = (direction: -1 | 1, skipTimeIndex: number): void => {
     const step = getSkipStepSeconds(skipTimeIndex, this.frameStepSeconds)
     const target = snapToFrame(
-      this.getCurrentTime() + direction * step,
+      this.getSnappedTime() + direction * step,
       this.frameStepSeconds,
     )
     this.seek(
@@ -168,6 +191,8 @@ export class Playhead {
       signal,
     })
     media?.addEventListener('progress', this.handleProgress, { signal })
+    media?.addEventListener('seeked', this.handleSeeked, { signal })
+    media?.addEventListener('emptied', this.handleEmptied, { signal })
 
     const unsubscribe = useAppStore.subscribe((state, previous) => {
       if (
@@ -182,11 +207,13 @@ export class Playhead {
       controller.abort()
       unsubscribe()
       this.clearPublishTimer()
+      this.nextPreview = null
     }
   }
 
   /** Starts a new item at zero. */
   reset(): void {
+    this.nextPreview = null
     this.publish({ currentTime: 0, duration: 0, buffered: 0 })
   }
 
@@ -198,15 +225,18 @@ export class Playhead {
 
   private readonly handleTimeUpdate = () => {
     if (!this.media.current) return
-    const time = this.getCurrentTime()
-    this.trackSegments(time)
+    this.trackSegments(this.getCurrentTime())
+    this.publishSoon()
+  }
 
+  /** Publishes the live position, now or once the interval has passed. */
+  private publishSoon() {
     if (this.publishTimer !== null) return
     const now = performance.now()
     const elapsed = now - this.lastPublishAt
     if (elapsed >= PUBLISH_INTERVAL_MS) {
       this.lastPublishAt = now
-      this.publish({ currentTime: time })
+      this.publish({ currentTime: this.getCurrentTime() })
       return
     }
 
@@ -216,6 +246,16 @@ export class Playhead {
       this.lastPublishAt = performance.now()
       this.publish({ currentTime: this.getCurrentTime() })
     }, PUBLISH_INTERVAL_MS - elapsed)
+  }
+
+  private readonly handleSeeked = () => {
+    // Also once playback has started, which must go on from there.
+    if (this.nextPreview !== null) this.seek(this.nextPreview)
+  }
+
+  private readonly handleEmptied = () => {
+    // A load cancels the running seek, so its 'seeked' never comes.
+    this.nextPreview = null
   }
 
   private readonly handleDurationChange = () => {
@@ -230,11 +270,15 @@ export class Playhead {
     }
   }
 
-  /** Offers (button mode) or skips (skip mode) each segment once as playback enters it. */
+  /**
+   * Offers (button mode) or skips (skip mode) each segment once as playback
+   * enters it. While paused it does neither, so a frame can be looked at.
+   */
   private trackSegments(time: number) {
     const mode = useAppStore.getState().segmentSkipMode
     const { ranges } = this.segments
-    if (mode === 'disabled' || ranges.length === 0) {
+    const isPaused = this.media.current?.paused
+    if (mode === 'disabled' || ranges.length === 0 || isPaused) {
       if (this.activeSegmentId !== null) this.rearm()
       return
     }

@@ -11,8 +11,6 @@ import type { VirtualFolderInfo } from '@/types/jellyfin'
 import { getServerBaseUrl } from '@/services/jellyfin'
 import { useBlobUrl } from '@/hooks/useBlobUrl'
 import { InteractiveCard } from '@/components/ui/interactive-card'
-import { cn } from '@/lib/utils'
-import { staggerDelay, STAGGER_FAST } from '@/lib/animation-utils'
 
 interface LibraryCardProps {
   /** The library/collection item */
@@ -24,7 +22,6 @@ interface LibraryCardProps {
   /** Optional CSS classes */
   className?: string
   /** Index for animation stagger */
-  index?: number
 }
 
 export const LibraryCard = function LibraryCardComponent({
@@ -32,11 +29,9 @@ export const LibraryCard = function LibraryCardComponent({
   Icon,
   onSelect,
   className,
-  index = 0,
 }: LibraryCardProps) {
   const { t } = useTranslation()
   const [imageError, setImageError] = useState(false)
-  const [imageLoaded, setImageLoaded] = useState(false)
   const [useBlobFallback, setUseBlobFallback] = useState(false)
 
   // Construct the direct image URL for the library
@@ -52,7 +47,6 @@ export const LibraryCard = function LibraryCardComponent({
 
   const handleImageError = () => {
     if (!useBlobFallback && rawImageUrl) {
-      setImageLoaded(false)
       setUseBlobFallback(true)
       return
     }
@@ -69,16 +63,11 @@ export const LibraryCard = function LibraryCardComponent({
     defaultValue: `Browse ${collection.Name || 'Unknown'} library`,
   })
 
-  // Derived values
-  const animationDelay = staggerDelay(index, STAGGER_FAST)
-
   return (
     <InteractiveCard
       variant="tile"
       onClick={selectLibrary}
       aria-label={accessibleLabel}
-      animate
-      animationDelay={animationDelay}
       className={className}
     >
       {/* Library Image - 16:9 aspect ratio */}
@@ -91,12 +80,8 @@ export const LibraryCard = function LibraryCardComponent({
             width={480}
             height={270}
             decoding="async"
-            onLoad={() => setImageLoaded(true)}
             onError={handleImageError}
-            className={cn(
-              'absolute inset-0 w-full h-full object-cover transition-opacity duration-300',
-              imageLoaded ? 'opacity-100' : 'opacity-0',
-            )}
+            className="absolute inset-0 w-full h-full object-cover"
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">

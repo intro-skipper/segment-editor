@@ -17,6 +17,20 @@
   }
 }
 
+/* A phone held sideways has no room for bars that stay. */
+@custom-variant short (@media (height < 30rem));
+
+/* The player beside the segments, where the screen is too low for a large
+   picture with several segments below it, or much wider than high */
+@custom-variant side {
+  @media ((height < 40rem) and (width >= 40rem)) or ((height < 64rem) and (width >= 64rem)) or ((width >= 64rem) and (aspect-ratio >= 3/2)) {
+    @slot;
+  }
+}
+
+/* Room for the pinned player and two segments below it */
+@custom-variant tall (@media (height >= 40rem));
+
 /* Every color token holds its light and dark value. The theme switches by
    setting color-scheme (app-store writes it on <html>), never by redefining
    tokens. Theme classes all sit on <html>, so aliases such as
@@ -59,13 +73,13 @@
   --border: light-dark(oklch(0.8299 0.0334 44.32), oklch(0.3992 0.0291 47.97));
   --input: var(--border);
   --ring: var(--primary);
-  /* Status colors, fixed across brand, artwork, and monochrome themes (Tailwind green/yellow/blue 600 light, 400 dark) */
-  --success: light-dark(oklch(62.7% 0.194 149.214), oklch(79.2% 0.209 151.711));
-  --warning: light-dark(oklch(68.1% 0.162 75.834), oklch(85.2% 0.199 91.936));
-  --info: light-dark(oklch(54.6% 0.245 262.881), oklch(70.7% 0.165 254.624));
+  /* Status colors, fixed across brand, artwork, and monochrome themes (Tailwind 400 in dark; in light green and yellow 800 and blue 700, readable as text on their own tint) */
+  --success: light-dark(oklch(44.8% 0.119 151.328), oklch(79.2% 0.209 151.711));
+  --warning: light-dark(oklch(47.6% 0.114 61.907), oklch(85.2% 0.199 91.936));
+  --info: light-dark(oklch(48.8% 0.243 264.376), oklch(70.7% 0.165 254.624));
   /* Segment type colors, slightly brighter in dark mode */
   --segment-intro: light-dark(oklch(0.723 0.191 142.5), oklch(0.75 0.18 142.5));
-  --segment-outro: light-dark(oklch(0.627 0.265 303.9), oklch(0.68 0.24 303.9));
+  --segment-outro: light-dark(oklch(0.58 0.25 303.9), oklch(0.68 0.24 303.9));
   --segment-preview: light-dark(oklch(0.841 0.238 116), oklch(0.86 0.22 116));
   --segment-recap: light-dark(oklch(0.795 0.184 86), oklch(0.82 0.17 86));
   --segment-commercial: light-dark(
@@ -93,10 +107,79 @@
   --spacing-dialog-max-width: calc(100% - 2rem);
   --spacing-dialog-wide-max-width: min(48rem, calc(100% - 2rem));
   --spacing-empty-state-min-height: 50svh;
+  /* Leaves room for the header, the timeline, the controls, the action bar and
+     two segments, from 64.25rem on three. */
+  --spacing-player-max-height: max(
+    14rem,
+    min(100svh - 31.25rem, max(26rem, 100svh - 38.25rem))
+  );
+  --spacing-toast-offset: 5rem;
+  --spacing-header: 4.8125rem;
+  /* From the edge of a segment row to the zero of its track */
+  --spacing-track-inset: 1.6875rem;
   /* Scroll areas inside menus and dialogs */
   --spacing-popup-max-height: min(30rem, 60dvh);
+  /* Between the header and the footer of a dialog as tall as the page allows */
+  --spacing-dialog-body-max-height: min(46rem, 100dvh - 11rem);
   /* Touch target minimum size (WCAG 2.5.5) */
   --spacing-touch-target-min: 2.75rem;
+}
+
+/* What is scrolled to or focused stops clear of the bars that stay. As a margin
+   of the content, not a scroll-padding, which would also scroll the page when a
+   control of such a bar gets the focus. */
+:root {
+  @media (width >= 40rem) {
+    --spacing-track-inset: 1.9375rem;
+  }
+
+  --cover-start: calc(var(--spacing-header) + 1rem);
+  --cover-end: 4.5rem;
+
+  /* Rows are higher there. Two of them fit. */
+  @media (pointer: coarse) {
+    --spacing-player-max-height: max(14rem, 100svh - 43rem);
+  }
+
+  @media (height < 30rem) {
+    --cover-start: 1rem;
+    --cover-end: 4rem;
+  }
+
+  /* Beside the segments, the player fits below the header without scrolling. */
+  @media (height < 30rem) and (width >= 40rem) {
+    --spacing-player-max-height: max(8rem, 100svh - 12rem);
+  }
+  @media ((30rem <= height < 40rem) and (width >= 40rem)) or ((30rem <= height < 64rem) and (width >= 64rem)) or ((height >= 30rem) and (width >= 64rem) and (aspect-ratio >= 3/2)) {
+    --spacing-player-max-height: calc(100svh - 15rem);
+  }
+}
+
+/* Where the segments are below the player */
+@media ((height >= 40rem) and (width < 64rem)) or ((height >= 64rem) and (aspect-ratio < 3/2)) {
+  [data-pinned-player] ~ * {
+    --cover-start: calc(
+      var(--spacing-header) + min(56.25vw, var(--spacing-player-max-height)) +
+        10.25rem
+    );
+
+    /* The header scrolls away there. */
+    @media (width < 40rem) {
+      --cover-start: calc(
+        min(56.25vw, var(--spacing-player-max-height)) + 8.5rem
+      );
+    }
+  }
+}
+
+main :is(a[href], button, input, [tabindex], .segment-row):not([data-stays] *) {
+  scroll-margin-block: var(--cover-start) var(--cover-end);
+}
+
+/* The player covers the app then, with its controls at the bottom. */
+#segment-editor-root:fullscreen {
+  overflow: hidden;
+  --spacing-toast-offset: 9rem;
 }
 
 /* The build polyfills light-dark() from these rules, so the inline
@@ -110,20 +193,21 @@
 }
 
 .monochrome {
+  --input: light-dark(oklch(0.7 0 none), oklch(0.47 0 none));
   --background: light-dark(oklch(1 0 none), oklch(0.1797 0 none));
   --foreground: light-dark(oklch(0.2101 0 none), oklch(0.8109 0 none));
   --card: light-dark(oklch(1 0 none), oklch(0.1822 0 none));
   --popover: light-dark(oklch(1 0 none), oklch(0.2101 0 none));
   --muted: light-dark(oklch(0.967 0 none), oklch(0.252 0 none));
-  --muted-foreground: light-dark(oklch(0.551 0 none), oklch(0.6268 0 none));
+  --muted-foreground: light-dark(oklch(0.52 0 none), oklch(0.6268 0 none));
   --border: light-dark(oklch(0.9276 0 none), oklch(0.252 0 none));
   --primary: light-dark(oklch(0.48 0 none), oklch(0.76 0 none));
   --primary-foreground: light-dark(oklch(0.985 0 none), oklch(0.18 0 none));
-  --secondary: light-dark(oklch(0.62 0 none), oklch(0.58 0 none));
-  --secondary-foreground: var(--primary-foreground);
+  --secondary: light-dark(oklch(0.87 0 none), oklch(0.4 0 none));
+  --secondary-foreground: light-dark(oklch(0.21 0 none), oklch(0.95 0 none));
   --segment-intro: oklch(0.42 0 none);
   --segment-outro: oklch(0.5 0 none);
-  --segment-preview: oklch(0.58 0 none);
+  --segment-preview: oklch(0.555 0 none);
   --segment-recap: oklch(0.66 0 none);
   --segment-commercial: light-dark(oklch(0.34 0 none), oklch(0.74 0 none));
   --segment-unknown: light-dark(oklch(0.54 0 none), oklch(0.6 0 none));
@@ -179,7 +263,7 @@
   --spacing-episode-thumb: clamp(4rem, 2rem + 10vw, 6rem);
   --text-fluid-body: clamp(0.875rem, 0.7857rem + 0.4464vw, 1rem);
   --text-fluid-body--line-height: 1.5;
-  --text-fluid-title: clamp(1.5rem, 1.125rem + 1.875vw, 1.875rem);
+  --text-fluid-title: clamp(1.125rem, 0.75rem + 1.875vw, 1.875rem);
   --text-fluid-title--line-height: 1.25;
   --text-fluid-display: clamp(1.875rem, 1.5rem + 1.875vw, 2.25rem);
   --text-fluid-display--line-height: 1.15;
@@ -303,6 +387,56 @@
     auto-fill,
     minmax(min(10.25rem, (100% - var(--spacing-fluid-md)) / 2), 1fr)
   );
+}
+
+/* A page's name; a phone has room for half of one line, so it takes two there. */
+@utility page-title {
+  @apply truncate font-display text-fluid-title font-semibold tracking-tight max-sm:line-clamp-2 max-sm:text-base/tight max-sm:whitespace-normal;
+}
+
+/* A control that may get narrower than a touch target, so its row never wraps */
+@utility touch-shrink {
+  --touch-min-inline-size: 0;
+}
+
+/* Shades the edges a scroll area can still scroll past */
+@utility scroll-shade {
+  background-image:
+    linear-gradient(var(--popover) 40%, transparent),
+    linear-gradient(transparent, var(--popover) 60%),
+    linear-gradient(oklch(0 0 none / 0.35), transparent),
+    linear-gradient(transparent, oklch(0 0 none / 0.35));
+  background-position: top, bottom, top, bottom;
+  background-size:
+    100% 3rem,
+    100% 3rem,
+    100% 0.75rem,
+    100% 0.75rem;
+  background-attachment: local, local, scroll, scroll;
+  background-repeat: no-repeat;
+}
+
+/* Tab follows the order on screen, where `order` differs from the source. */
+@utility visual-reading-order {
+  reading-flow: flex-visual;
+}
+
+/* Skips the layout and paint of rows out of view, about as tall as one segment.
+   The message of an unusable time reaches past its row, so that row shows. */
+@utility segment-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 7.5rem;
+
+  &:has([aria-invalid='true']) {
+    content-visibility: visible;
+  }
+}
+
+/* A row of tabs that scrolls sideways fades out at its end; the padding keeps
+   the last tab clear of the fade. */
+@utility scroll-fade-end {
+  padding-inline-end: 2rem;
+  mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
 }
 
 /* Vertical range input whose track fills from the bottom up */
@@ -445,15 +579,14 @@
     a[href]
   ) {
     min-block-size: var(--spacing-touch-target-min);
-    min-inline-size: var(--spacing-touch-target-min);
+    min-inline-size: var(
+      --touch-min-inline-size,
+      var(--spacing-touch-target-min)
+    );
   }
 }
 
 /* Segment slider handles */
-.segment-handle {
-  touch-action: none;
-}
-
 /* The custom pill (.segment-handle-visual) is the only intended handle
    visual; element-level appearance-none does not remove the native thumb,
    so reset the pseudo-elements or the browser paints its default circular
@@ -474,15 +607,29 @@
   background: transparent;
 }
 
-.segment-handle-hit-area {
-  inline-size: 0.875rem;
+/* Each handle lies outside its boundary and reaches at most to the middle of
+   the segment (--to-middle), so the two never cover each other. */
+.segment-handle {
+  outline-color: transparent; /* The pill shows the focus. */
+  --reach: 0.625rem;
+  inset-block: 0;
   block-size: 100%;
-  translate: -50% -50%;
+  inline-size: calc(0.875rem + min(var(--reach), var(--to-middle)));
 
   @media (pointer: coarse) {
-    inline-size: var(--spacing-touch-target-min);
-    block-size: var(--spacing-touch-target-min);
+    inset-block: -0.375rem;
+    block-size: calc(100% + 0.75rem);
+    --reach: 0.75rem;
+    inline-size: calc(2rem + min(var(--reach), var(--to-middle)));
   }
+}
+
+.segment-handle-start {
+  inset-inline-end: calc(-1 * min(var(--reach), var(--to-middle)));
+}
+
+.segment-handle-end {
+  inset-inline-start: calc(-1 * min(var(--reach), var(--to-middle)));
 }
 
 /* Deliberately no will-change here: these transitions only run for
@@ -496,6 +643,17 @@
   @media (prefers-reduced-motion: no-preference) {
     transition-property: filter, box-shadow, scale;
   }
+}
+
+.segment-row:has(.segment-handle:hover) .drag-hint {
+  @media (hover: hover) and (pointer: fine) {
+    display: block;
+  }
+}
+
+.segment-handle:focus-visible + .segment-handle-visual {
+  outline: 2px solid var(--foreground);
+  outline-offset: 1px;
 }
 
 /* Touch screens keep the pill still: a finger covers it anyway. */

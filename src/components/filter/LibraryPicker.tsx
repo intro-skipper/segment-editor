@@ -58,7 +58,7 @@ export function LibraryPicker({
             defaultValue: 'Select a Library',
           })}
         >
-          {collections?.map((collection, index) => {
+          {collections?.map((collection) => {
             const Icon = getCollectionIcon(collection.Name || '')
             return (
               <LibraryCard
@@ -66,7 +66,6 @@ export function LibraryPicker({
                 collection={collection}
                 Icon={Icon}
                 onSelect={onCollectionChange}
-                index={index}
                 className="w-full sm:w-72 md:w-80"
               />
             )

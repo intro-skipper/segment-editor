@@ -3,7 +3,11 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getDynamicThemeVars, useArtworkColor } from '@/hooks/use-artwork-color'
+import {
+  getDynamicThemeVars,
+  useArtworkColor,
+  useArtworkTheme,
+} from '@/hooks/use-artwork-color'
 import type * as ConstantsModule from '@/lib/constants'
 import { blobCache } from '@/lib/cache-manager'
 import { useAppStore } from '@/stores/app-store'
@@ -105,6 +109,39 @@ afterEach(() => {
   blobCache.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('useArtworkTheme', () => {
+  it('keeps the last artwork’s colours until the next one’s are known or fail', async () => {
+    const primary = () =>
+      document.documentElement.style.getPropertyValue('--primary')
+    const url = (name: string) => `https://example.test/theme-${name}.jpg`
+    for (const name of ['a', 'b', 'c']) blobCache.set(url(name), `blob:${name}`)
+    const themeProps: { image?: string | null } = { image: url('a') }
+    const theme = renderHook(({ image }) => useArtworkTheme(image), {
+      initialProps: themeProps,
+    })
+    await completeImage('blob:a', 1)
+    await waitFor(() => expect(primary()).not.toBe(''))
+    const shown = primary()
+
+    theme.rerender({ image: url('b') })
+    expect(primary()).toBe(shown)
+
+    await waitFor(() =>
+      expect(imageInstances.some(({ src }) => src === 'blob:b')).toBe(true),
+    )
+    act(() => imageInstances.find(({ src }) => src === 'blob:b')?.onerror?.())
+    await waitFor(() => expect(primary()).toBe(''))
+
+    theme.rerender({ image: url('c') })
+    await completeImage('blob:c', 1)
+    await waitFor(() => expect(primary()).toBe(shown))
+    theme.rerender({ image: undefined })
+    expect(primary()).toBe(shown)
+    theme.rerender({ image: null })
+    expect(primary()).toBe('')
+  })
 })
 
 describe('useArtworkColor', () => {

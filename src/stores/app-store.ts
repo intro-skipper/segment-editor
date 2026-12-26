@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { persist } from 'zustand/middleware'
 
 export type Theme = 'auto' | 'dark' | 'light'
@@ -50,17 +51,19 @@ interface AppActions {
   setJellyfinPlaybackSyncEnabled: (enabled: boolean) => void
 }
 
-type AppStore = AppState & AppActions
+export type AppStore = AppState & AppActions
+
+const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+export const isDarkTheme = (theme: Theme): boolean =>
+  theme === 'auto' ? darkModeQuery.matches : theme === 'dark'
 
 const applyTheme = (theme: Theme): void => {
   if (typeof document === 'undefined') return
   try {
     const root = document.documentElement
     root.classList.remove('light', 'dark')
-    const prefersDark = window.matchMedia(
-      '(prefers-color-scheme: dark)',
-    ).matches
-    const resolved = theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme
+    const resolved = isDarkTheme(theme) ? 'dark' : 'light'
     root.classList.add(resolved)
     root.style.colorScheme = resolved
   } catch {
@@ -94,12 +97,12 @@ const detectBrowserLocale = (): ResolvedLocale => {
  * three live modes would catch `'auto'` to a default and lose the rewrite.
  */
 const LegacyPersistedAppSchema = z.looseObject({
-  segmentSkipMode: z
-    .enum(['button', 'skip', 'disabled', 'auto'])
-    .optional()
-    .catch(undefined),
-  jellyfinPlaybackSyncEnabled: z.boolean().optional().catch(undefined),
-  monochrome: z.boolean().optional().catch(undefined),
+  segmentSkipMode: z.catch(
+    z.optional(z.enum(['button', 'skip', 'disabled', 'auto'])),
+    undefined,
+  ),
+  jellyfinPlaybackSyncEnabled: z.catch(z.optional(z.boolean()), undefined),
+  monochrome: z.catch(z.optional(z.boolean()), undefined),
 })
 
 const initialState: AppState = {
@@ -205,6 +208,22 @@ export const useAppStore = create<AppStore>()(
     },
   ),
 )
+
+darkModeQuery.addEventListener('change', () =>
+  applyTheme(useAppStore.getState().theme),
+)
+
+/** Whether the page is dark, by the setting or the system. */
+export function useIsDark(): boolean {
+  const theme = useAppStore(selectTheme)
+  return useSyncExternalStore(
+    (listener) => {
+      darkModeQuery.addEventListener('change', listener)
+      return () => darkModeQuery.removeEventListener('change', listener)
+    },
+    () => isDarkTheme(theme),
+  )
+}
 
 export const getEffectiveLocale = (locale: Locale): ResolvedLocale =>
   locale === 'auto' ? detectBrowserLocale() : locale

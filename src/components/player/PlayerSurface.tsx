@@ -1,10 +1,5 @@
-import type {
-  KeyboardEvent,
-  MouseEvent,
-  ReactNode,
-  RefObject,
-  TouchEvent,
-} from 'react'
+import { useEffect, useState } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode, RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader, RefreshCw, SkipForward } from 'lucide-react'
 
@@ -20,8 +15,6 @@ import type { VideoPlayerError } from '@/services/video/playback-error'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 
-type VideoInteractionHandler = (event: MouseEvent | TouchEvent) => void
-
 interface PlayerSurfaceFullscreenState {
   isFullscreen: boolean
   showControls: boolean
@@ -33,11 +26,12 @@ interface PlayerSurfaceFullscreenState {
 interface PlayerSurfaceVideoState {
   posterUrl: string | null
   captionTracks: Array<NativeCaptionTrack>
-  onInteraction: VideoInteractionHandler
+  /** Only the cover shows, in a low frame. */
+  isAudio: boolean
+  onClick: (event: MouseEvent) => void
 }
 
 interface PlayerSurfaceProps {
-  containerRef: RefObject<HTMLDivElement | null>
   videoRef: RefObject<HTMLVideoElement | null>
   fullscreen: PlayerSurfaceFullscreenState
   video: PlayerSurfaceVideoState
@@ -73,13 +67,17 @@ function PlayerVideoButton({
       type="button"
       tabIndex={0}
       className={cn(
-        'relative block w-full border-0 bg-transparent p-0 text-start text-inherit',
+        'relative block w-full touch-manipulation border-0 bg-transparent p-0 text-start text-inherit',
         isFullscreen
           ? cn('w-full h-full', showControls ? 'cursor-default' : 'cursor-none')
-          : 'aspect-video cursor-pointer rounded-2xl bg-black',
+          : cn(
+              'cursor-pointer rounded-2xl bg-black',
+              video.isAudio
+                ? 'h-40'
+                : 'aspect-video max-h-(--spacing-player-max-height)',
+            ),
       )}
-      onClick={video.onInteraction}
-      onTouchEnd={video.onInteraction}
+      onClick={video.onClick}
       onKeyDown={handleKeyDown}
       aria-label={t('player.videoPlayer')}
     >
@@ -177,6 +175,40 @@ function PlayerErrorOverlay({
   )
 }
 
+const LATE_FRAME_MS = 500
+
+/** Whether the picture is older than the position: a seek or a stall that takes long. */
+function useIsFrameLate(videoRef: RefObject<HTMLVideoElement | null>): boolean {
+  const [isLate, setIsLate] = useState(false)
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const listen = (types: Array<string>, listener: () => void) => {
+      for (const type of types)
+        video.addEventListener(type, listener, { signal: controller.signal })
+    }
+    listen(['seeking', 'waiting'], () => {
+      if (timer === undefined)
+        timer = setTimeout(() => setIsLate(true), LATE_FRAME_MS)
+    })
+    // A drag starts the next seek as one ends, so each has its own timer.
+    listen(['seeked', 'playing', 'pause', 'emptied', 'error'], () => {
+      clearTimeout(timer)
+      timer = undefined
+      setIsLate(false)
+    })
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [videoRef])
+
+  return isLate
+}
+
 interface PlayerLoadingOverlayProps {
   isRecovering: boolean
   isFullscreen: boolean
@@ -191,7 +223,7 @@ function PlayerLoadingOverlay({
   return (
     <output
       className={cn(
-        'absolute inset-0 flex items-center justify-center bg-black/60',
+        'pointer-events-none absolute inset-0 flex items-center justify-center bg-black/60',
         !isFullscreen && 'rounded-2xl',
       )}
       aria-live="polite"
@@ -275,9 +307,17 @@ function FullscreenControlsOverlay({
   )
 }
 
+/** Says that the picture is not the current one yet, without covering it. */
+function LateFrameMark() {
+  return (
+    <span className="pointer-events-none absolute inset-e-3 inset-bs-3 rounded-full bg-black/60 p-1.5 text-white">
+      <Loader className="size-4" aria-hidden="true" />
+    </span>
+  )
+}
+
 /** The video with its overlays (error, loading, segment skip), the timeline and the controls, windowed or fullscreen. */
 export function PlayerSurface({
-  containerRef,
   videoRef,
   fullscreen,
   video,
@@ -289,11 +329,20 @@ export function PlayerSurface({
   const status = usePlayback((s) => s.status)
   const skipOffer = useSkipOffer()
   const isRecovering = status.kind === 'recovering'
+  const isFrameLate = useIsFrameLate(videoRef)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className={cn(
+        'flex flex-col gap-3 bg-background sm:gap-4 short:gap-3',
+        // Pinned, it would hold the fullscreen player below the header.
+        !fullscreen.isFullscreen &&
+          'tall:sticky tall:inset-bs-(--spacing-header) tall:z-20 tall:-mx-px tall:-mbs-4 tall:-mbe-2 tall:px-px tall:pbs-4 tall:pbe-2 tall:max-sm:inset-bs-0 side:sticky side:inset-bs-(--cover-start)',
+      )}
+      data-pinned-player
+      data-stays
+    >
       <section
-        ref={containerRef}
         aria-label={t('player.videoPlayer')}
         className={cn(
           'relative',
@@ -316,6 +365,8 @@ export function PlayerSurface({
             onRetry={engine.retry}
           />
         ) : null}
+
+        {isFrameLate && status.kind === 'ready' ? <LateFrameMark /> : null}
 
         {status.kind === 'resolving' || isRecovering ? (
           <PlayerLoadingOverlay
@@ -344,13 +395,8 @@ export function PlayerSurface({
         </div>
       </section>
 
-      {!fullscreen.isFullscreen ? (
-        <>
-          {timelineScrubber}
-
-          {controls}
-        </>
-      ) : null}
+      {!fullscreen.isFullscreen && timelineScrubber}
+      {!fullscreen.isFullscreen && controls}
     </div>
   )
 }
