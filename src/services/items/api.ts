@@ -198,22 +198,15 @@ export async function getItems(
   }
 }
 
-export async function getItemById(
-  itemId: string,
-  options?: ApiOptions,
-): Promise<BaseItemDto | null> {
+export async function getItemById(itemId: string): Promise<BaseItemDto | null> {
   requireParam(itemId, 'Item ID')
   requireValidId(itemId, 'Item ID')
 
-  const data = await getItemPage(
-    'Items',
-    {
-      ids: [itemId],
-      fields: DETAIL_FIELDS,
-      enableUserData: false,
-    },
-    options,
-  )
+  const data = await getItemPage('Items', {
+    ids: [itemId],
+    fields: DETAIL_FIELDS,
+    enableUserData: false,
+  })
   const items = data.Items ?? []
   validateItems(items, 'getItemById')
   return items[0] ?? null
@@ -221,44 +214,31 @@ export async function getItemById(
 
 export async function getSeasons(
   seriesId: string,
-  options?: ApiOptions,
 ): Promise<Array<BaseItemDto>> {
   requireParam(seriesId, 'Series ID')
   requireValidId(seriesId, 'Series ID')
 
-  const data = await getItemPage(
-    `Shows/${encodeUrlParam(seriesId)}/Seasons`,
-    {
-      isMissing: false,
-      enableUserData: false,
-    },
-    options,
-  )
+  const data = await getItemPage(`Shows/${encodeUrlParam(seriesId)}/Seasons`, {
+    isMissing: false,
+    enableUserData: false,
+  })
   return validateItems(data.Items ?? [], 'getSeasons')
 }
 
 export async function getEpisodes(
   seriesId: string,
   seasonId: string,
-  options?: PaginationOptions,
-  apiOptions?: ApiOptions,
 ): Promise<Array<BaseItemDto>> {
   requireParam(seriesId, 'Series ID')
   requireParam(seasonId, 'Season ID')
   requireValidId(seriesId, 'Series ID')
   requireValidId(seasonId, 'Season ID')
 
-  const data = await getItemPage(
-    `Shows/${encodeUrlParam(seriesId)}/Episodes`,
-    {
-      seasonId,
-      isMissing: false,
-      enableUserData: false,
-      limit: options?.limit,
-      startIndex: options?.startIndex,
-    },
-    apiOptions,
-  )
+  const data = await getItemPage(`Shows/${encodeUrlParam(seriesId)}/Episodes`, {
+    seasonId,
+    isMissing: false,
+    enableUserData: false,
+  })
   return validateItems(data.Items ?? [], 'getEpisodes')
 }
 

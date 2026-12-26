@@ -23,6 +23,7 @@ import { Suspense, createElement } from 'react'
 import type { ReactNode } from 'react'
 import type { BaseItemDto } from '@/types/jellyfin'
 import type * as ItemsApi from '@/services/items/api'
+import type { ApiOptions } from '@/services/jellyfin'
 import {
   currentQueryIdentity,
   dropPreviousIdentities,
@@ -34,8 +35,10 @@ import {
   artistQueryOptions,
   itemsQueryOptions,
   seriesQueryOptions,
+  useEpisodes,
   useItem,
   useItems,
+  useSeasons,
 } from '@/services/items/queries'
 import { collectionsKeys } from '@/services/items/query-keys'
 import { segmentsQueryOptions } from '@/services/segments/queries'
@@ -60,6 +63,15 @@ vi.mock('@/services/items/api', async (importOriginal) => {
   return {
     ...(await importOriginal<typeof ItemsApi>()),
     getItemById: vi.fn(answer),
+    // These read the signal they get, as the real requests do.
+    getSeasons: async (id: string, options?: ApiOptions) => {
+      void options?.signal
+      return [await answer(id)]
+    },
+    getEpisodes: async (_: string, id: string, options?: ApiOptions) => {
+      void options?.signal
+      return [await answer(id)]
+    },
     getItems: vi.fn(async ({ parentId }: { parentId: string }) => ({
       items: [await answer(parentId)],
       totalCount: 1,
@@ -142,6 +154,46 @@ afterEach(() => {
     apiKey: undefined,
     validAuth: false,
   })
+})
+
+describe('queries that a loader or another query waits for', () => {
+  it.each([
+    [
+      'item',
+      () => useItem(ITEM_ID),
+      (client: QueryClient, identity: QueryIdentity) =>
+        client.fetchQuery(itemsQueryOptions.detail(identity, ITEM_ID)),
+    ],
+    [
+      'seasons',
+      () => useSeasons('series'),
+      (client: QueryClient, identity: QueryIdentity) =>
+        client.fetchQuery(seriesQueryOptions.seasons(identity, 'series')),
+    ],
+    [
+      'episodes',
+      () => useEpisodes('series', 'season'),
+      (client: QueryClient, identity: QueryIdentity) =>
+        client.fetchQuery(
+          seriesQueryOptions.episodes(identity, 'series', 'season'),
+        ),
+    ],
+  ])(
+    'still deliver the %s when the component that watched them is gone',
+    async (_, useWatched, load) => {
+      signIn(SERVER_A)
+      const release = holdRequests()
+      const { unmount, queryClient } = renderQuery<{ data: unknown }>(
+        useWatched,
+      )
+      const loaded = load(queryClient, currentQueryIdentity())
+
+      unmount()
+      release()
+
+      await expect(loaded).resolves.toBeTruthy()
+    },
+  )
 })
 
 describe('query identity', () => {

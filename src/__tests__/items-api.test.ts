@@ -5,11 +5,11 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { getCollections, getItems, getSeasons } from '@/services/items/api'
+import { getAlbums, getCollections, getItems } from '@/services/items/api'
 import { useApiStore } from '@/stores/api-store'
 import { ErrorCodes, isAbortError } from '@/lib/unified-error'
 
-const SERIES_ID = '6872cc2e33a9909b7b2d07ab03abcb03'
+const ITEM_ID = '6872cc2e33a9909b7b2d07ab03abcb03'
 
 afterEach(() => {
   useApiStore.setState({ serverAddress: '', apiKey: undefined })
@@ -25,19 +25,19 @@ describe('items API', () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(
-        Response.json({ Items: [{ Id: SERIES_ID }], TotalRecordCount: 40 }),
+        Response.json({ Items: [{ Id: ITEM_ID }], TotalRecordCount: 40 }),
       )
 
     await expect(
-      getItems({ parentId: SERIES_ID, limit: 24, startIndex: 24 }),
-    ).resolves.toEqual({ items: [{ Id: SERIES_ID }], totalCount: 40 })
+      getItems({ parentId: ITEM_ID, limit: 24, startIndex: 24 }),
+    ).resolves.toEqual({ items: [{ Id: ITEM_ID }], totalCount: 40 })
 
     const url = new URL(String(fetchMock.mock.calls[0][0]))
     expect(url.origin + url.pathname).toBe(
       'http://localhost:8096/jellyfin/Items',
     )
     expect([...url.searchParams]).toEqual([
-      ['parentId', SERIES_ID],
+      ['parentId', ITEM_ID],
       ['sortBy', 'AiredEpisodeOrder'],
       ['sortBy', 'SortName'],
       ['sortOrder', 'Ascending'],
@@ -64,7 +64,7 @@ describe('items API', () => {
       apiKey: 'key',
     })
 
-    const error: unknown = await getSeasons(SERIES_ID, {
+    const error: unknown = await getAlbums(ITEM_ID, {
       signal: AbortSignal.abort(),
     }).catch((e: unknown) => e)
 
@@ -79,7 +79,7 @@ describe('items API', () => {
     })
     const controller = new AbortController()
 
-    const pending = getSeasons(SERIES_ID, { signal: controller.signal })
+    const pending = getAlbums(ITEM_ID, { signal: controller.signal })
     controller.abort()
     const error: unknown = await pending.catch((e: unknown) => e)
 

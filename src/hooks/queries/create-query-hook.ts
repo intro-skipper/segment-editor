@@ -45,9 +45,10 @@ export function createStandardQueryOptions<TData>({
 }: StandardQueryOptions<TData>): StandardQueryResult<TData> {
   return {
     queryKey,
-    queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+    // Passed on whole, as merely reading its signal makes a query cancellable.
+    queryFn: async (context) => {
       try {
-        return await queryFn({ signal })
+        return await queryFn(context)
       } catch (e) {
         throw QueryError.from(e)
       }

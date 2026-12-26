@@ -111,26 +111,28 @@ export const itemsQueryOptions = {
   detail: (identity: QueryIdentity, itemId: string) =>
     createStandardQueryOptions({
       queryKey: itemsKeys.detail(identity, itemId),
-      queryFn: (context) => getItemById(itemId, context),
+      // Not cancellable: the header can let go of it while a loader waits.
+      queryFn: () => getItemById(itemId),
       cacheDuration: 'LONG',
       operation: 'Fetch item',
     }),
 } as const
 
 export const seriesQueryOptions = {
+  // Seasons and episodes are not cancellable: the episode menu can let go of
+  // them while `adjacentEpisodes` waits.
   /** The series' seasons in Series Order. */
   seasons: (identity: QueryIdentity, seriesId: string) =>
     createStandardQueryOptions({
       queryKey: seriesKeys.seasons(identity, seriesId),
-      queryFn: async (context) =>
-        inSeriesOrder(await getSeasons(seriesId, context)),
+      queryFn: async () => inSeriesOrder(await getSeasons(seriesId)),
       cacheDuration: 'LONG',
       operation: 'Fetch seasons',
     }),
   episodes: (identity: QueryIdentity, seriesId: string, seasonId: string) =>
     createStandardQueryOptions({
       queryKey: seriesKeys.episodes(identity, seriesId, seasonId),
-      queryFn: (context) => getEpisodes(seriesId, seasonId, undefined, context),
+      queryFn: () => getEpisodes(seriesId, seasonId),
       cacheDuration: 'LONG',
       operation: 'Fetch episodes',
     }),
